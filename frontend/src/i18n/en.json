@@ -47,6 +47,8 @@
     "footer": "Self-hosted · Open source · AGPL-3.0"
   },
   "setup": {
+    "registration_code": "One-time registration code",
+    "code_required": "Enter the registration code for this account.",
     "title": "Initial setup",
     "step": "Step {{n}} of 3",
     "steps_user1": "User 1",
@@ -575,7 +577,8 @@
     "current_password_required":  "Current password is required",
     "current_password_invalid":   "Invalid current password",
     "new_password_too_short":     "New password is too short (12 characters min.)",
-    "registration_closed":        "Registrations are closed on this instance.",
+    "registration_closed":        "Registration is closed.",
+    "invalid_registration_code": "This registration code is invalid or has already been used.",
     "already_have_group":         "You already have a group",
     "invalid_invite_code":        "Invalid invite code",
     "group_full":                 "Group is already full",

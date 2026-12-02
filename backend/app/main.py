@@ -17,11 +17,14 @@ from . import models
 from .auth import get_current_user_optional
 from .routers import auth, passkeys, months, charges, setup, export, stats, settings, categories, payment_methods, users, groups, budget, push, bank, search
 from .scheduler import create_scheduler
+from .registration import initialize_slots
 
 models.Base.metadata.create_all(bind=engine)
 
 # ── Migrations SQLite ──────────────────────────────────────────────────────────
 with engine.connect() as _conn:
+    initialize_slots(_conn)
+    _conn.commit()
     # Colonnes charges
     for _col, _type in [
         ("installments_total", "INTEGER NOT NULL DEFAULT 1"),

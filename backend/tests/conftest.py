@@ -1,3 +1,4 @@
+import hashlib
 import os
 os.environ["SECRET_KEY"] = "test-only-secret-key-for-pytest-not-for-production"
 os.environ.setdefault("MAX_GROUPS", "100")   # certains tests créent deux groupes
@@ -12,6 +13,8 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from app.database import Base, get_db
+from app.models import RegistrationSlot
+from app.registration import initialize_slots
 from app.limiter import limiter
 from fastapi import APIRouter
 from app.routers import auth, users, groups, months, charges, budget, categories, payment_methods
@@ -61,6 +64,10 @@ def db():
     Base.metadata.create_all(bind=engine)
     Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = Session()
+    initialize_slots(session)
+    for slot in session.query(RegistrationSlot):
+        slot.code_hash = hashlib.sha256(code_for_slot(slot.id).encode()).hexdigest()
+    session.commit()
     try:
         yield session
     finally:
@@ -77,8 +84,16 @@ def client(db):
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
+def code_for_slot(slot):
+    return f"test-only-registration-slot-{slot}"
+
+
 def register(client, username, password="password1234"):
-    r = client.post("/api/users/register", json={"username": username, "password": password})
+    slot = getattr(client, "next_registration_slot", 1)
+    r = client.post("/api/users/register", json={
+        "username": username, "password": password, "registration_code": code_for_slot(slot),
+    })
+    client.next_registration_slot = slot + 1
     assert r.status_code == 201, r.text
     return r.json()["access_token"]
 

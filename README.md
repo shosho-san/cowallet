@@ -61,7 +61,7 @@
 - **English & French** - interface language switchable in settings
 - **Rate-limited login** - brute-force protection on the auth endpoint
 - **Password policy** - minimum 12 characters
-- **First-run setup** - no config file needed, just open the app
+- **First-run setup** - two one-time registration codes issued on the host
 
 ## Screenshots
 
@@ -95,7 +95,7 @@ services:
     container_name: cowallet
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - PUID=1000
       - PGID=1000
@@ -104,11 +104,17 @@ services:
       - <host_folder_data>:/data
 ```
 
-Then start with `docker compose up -d`. The app is available at `http://localhost:8000`. Point your reverse proxy (Traefik, nginx, Caddy…) to port 8000 of the `cowallet` container.
+Set PUID and PGID to the numeric IDs of your service account. Give that account read/write access to the data folder and existing SQLite files before starting. Back up the database before upgrading an existing deployment. Then start with `docker compose up -d`. The app is available at `http://localhost:8000`. Point your reverse proxy (Traefik, nginx, Caddy…) to port 8000 of the `cowallet` container.
 
 ### 2. First run
 
-Open the app in your browser - you'll be guided through a setup wizard to create two user accounts and configure the default split ratio.
+The instance accepts two accounts in total. With the container running, generate the codes for the remaining places from the Docker host. Replace the example UID and GID with the service account's actual IDs.
+
+```bash
+docker compose exec --user 1000:1000 cowallet python -m app.registration
+```
+
+Give one code to each person for individual registration, or enter both codes in the two-person wizard at `/setup`. Running the command again replaces unused codes. The second successful registration closes enrollment automatically. Deleting a user does not reopen a place. On upgrade, existing accounts count toward the two places. An instance that previously completed the two-person wizard is already closed.
 
 ## Bank Sync
 
@@ -185,10 +191,11 @@ All variables are optional. The app runs without any of them.
 | Variable | Description |
 |----------|-------------|
 | `SECRET_KEY` | JWT signing key - auto-generated and persisted on first run if not set |
-| `PUID` | User ID to run the backend process as (default: 0 / root) |
-| `PGID` | Group ID to run the backend process as (default: 0 / root) |
+| `PUID` | User ID to run the backend process as (default: 1000) |
+| `PGID` | Group ID to run the backend process as (default: 1000) |
 | `APP_LANG` | Default language for seeded data: `en` (default) or `fr`. Sets the language of default categories and payment methods on first setup. |
-| `MAX_GROUPS` | Maximum number of groups allowed to register. Defaults to `1`. Set to a higher value to allow multiple couples on the same instance. |
+| `ALLOW_REGISTRATION` | Set to `0` to close registration early. Both individual registration and setup honor this setting. |
+| `MAX_GROUPS` | Maximum number of groups. Defaults to `1`. Registration is limited to two lifetime places independently of this setting. |
 | `ENABLEBANKING_APP_ID` | Enable Banking app ID - required for bank sync |
 | `ENABLEBANKING_PRIVATE_KEY_PATH` | Path to the RSA private key inside the container - required for bank sync |
 | `AUTO_IMPORT` | Set to `0` to disable the automatic morning import (e.g. on a test instance sharing the bank connection: banks limit reads to about 4 per day) |

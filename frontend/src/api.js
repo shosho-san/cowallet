@@ -85,7 +85,7 @@ export const api = {
   passkeyRegisterOptions: (password, name) => request('/passkeys/register/options', { method: 'POST', body: JSON.stringify({ password, name }) }),
   passkeyRegisterVerify: (challenge_id, name, credential) => request('/passkeys/register/verify', { method: 'POST', body: JSON.stringify({ challenge_id, name, credential }) }),
   deletePasskey:        (credential_id, password) => request(`/passkeys/${encodeURIComponent(credential_id)}`, { method: 'DELETE', body: JSON.stringify({ password }) }),
-  register:        (u, p)       => request('/users/register', { method: 'POST', body: JSON.stringify({ username: u, password: p }) }),
+  register:        (u, p, registration_code) => request('/users/register', { method: 'POST', body: JSON.stringify({ username: u, password: p, registration_code }) }),
   deleteAccount:   (password)   => request('/users/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
 
   getMyGroup:      ()           => request('/groups/me'),

@@ -1,46 +1,30 @@
-name: Build & Push Docker Image
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [main, develop]
-    tags: ['v*']
-
+name: Publish scanned Docker image
+on: workflow_call
 jobs:
-  build-and-push:
+  promote:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+      - uses: actions/download-artifact@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Set image tag
-        id: tag
+          name: release-oci
+          path: release
+      - name: Publish the verified OCI digest
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ "${{ github.ref_name }}" = "main" ]; then
-            echo "tag=latest" >> $GITHUB_OUTPUT
-          else
-            echo "tag=${{ github.ref_name }}" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/cowallet:${{ steps.tag.outputs.tag }}
-            ghcr.io/${{ github.repository_owner }}/cowallet:${{ github.sha }}
+          set -euo pipefail
+          command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          digest=$(cat release/digest.txt)
+          actual=$(skopeo inspect --raw oci-archive:release/image.tar | sha256sum | cut -d' ' -f1)
+          test "$digest" = "sha256:$actual"
+          printf '%s' "$GHCR_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          skopeo copy --preserve-digests oci-archive:release/image.tar "docker://$image:$GITHUB_SHA"
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then tag=latest; fi
+          skopeo copy --preserve-digests "docker://$image@$digest" "docker://$image:$tag"
+          actual=$(skopeo inspect --raw "docker://$image:$tag" | sha256sum | cut -d' ' -f1)
+          test "$digest" = "sha256:$actual"

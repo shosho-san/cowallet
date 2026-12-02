@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from typing import Annotated, Literal, Optional, List, Any
 
 # Bornes des saisies : un texte de plusieurs Mo ou un mois 13 est refusé proprement (422), pas en erreur 500
@@ -14,6 +14,8 @@ Count    = Annotated[int, Field(ge=1, le=600)]
 # --- Setup ---
 
 class SetupRequest(BaseModel):
+    user1_code: SecretStr | None = None
+    user2_code: SecretStr | None = None
     user1_username: Username
     user1_password: Password
     user2_username: Username
@@ -34,6 +36,7 @@ class SetupStatus(BaseModel):
 # --- Auth / Register ---
 
 class RegisterRequest(BaseModel):
+    registration_code: SecretStr | None = None
     username: Username
     password: Password
 

@@ -51,6 +51,14 @@ class WebAuthnChallenge(Base):
     expires_at = Column(DateTime, nullable=False)
 
 
+class RegistrationSlot(Base):
+    __tablename__ = "registration_slots"
+
+    id = Column(Integer, primary_key=True)
+    consumed = Column(Boolean, nullable=False)
+    code_hash = Column(String(64), unique=True, nullable=True)
+
+
 class AppConfig(Base):
     """Stockage clé/valeur pour la configuration applicative."""
     __tablename__ = "app_config"

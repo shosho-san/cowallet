@@ -1,8 +1,8 @@
-from .conftest import register, headers
+from .conftest import register, headers, code_for_slot
 
 
 def test_register(client):
-    r = client.post("/api/users/register", json={"username": "camille", "password": "password1234"})
+    r = client.post("/api/users/register", json={"username": "camille", "password": "password1234", "registration_code": code_for_slot(1)})
     assert r.status_code == 201
     data = r.json()
     assert data["username"] == "camille"
@@ -10,8 +10,8 @@ def test_register(client):
 
 
 def test_register_duplicate(client):
-    client.post("/api/users/register", json={"username": "camille", "password": "password1234"})
-    r = client.post("/api/users/register", json={"username": "camille", "password": "autrepass1234"})
+    client.post("/api/users/register", json={"username": "camille", "password": "password1234", "registration_code": code_for_slot(1)})
+    r = client.post("/api/users/register", json={"username": "camille", "password": "autrepass1234", "registration_code": code_for_slot(2)})
     assert r.status_code == 409
 
 

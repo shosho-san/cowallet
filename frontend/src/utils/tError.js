@@ -10,6 +10,8 @@ const ERROR_KEYS = {
   'Invalid current password':          'current_password_invalid',
   'New password is too short':         'new_password_too_short',
   'Password must be at least 12 characters': 'new_password_too_short',
+  'Registration is closed':           'registration_closed',
+  'Invalid registration code':         'invalid_registration_code',
   'Registration is closed: maximum number of groups reached': 'registration_closed',
   'You already have a group':          'already_have_group',
   'Invalid invite code':               'invalid_invite_code',

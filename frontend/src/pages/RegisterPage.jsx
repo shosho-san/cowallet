@@ -9,6 +9,7 @@ export default function RegisterPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
   const { t } = useTranslation()
+  const [code, setCode] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm,  setConfirm]  = useState('')
@@ -22,7 +23,7 @@ export default function RegisterPage() {
     if (password !== confirm) { setError(t('register.error_password_mismatch')); return }
     setLoading(true)
     try {
-      const data = await api.register(username.trim(), password)
+      const data = await api.register(username.trim(), password, code.trim())
       login(data)
       navigate('/group-setup', { replace: true })
     } catch (err) {
@@ -83,6 +84,13 @@ export default function RegisterPage() {
               required
             />
           </div>
+
+          <label className="block text-sm font-medium text-slate-600">
+            {t('setup.registration_code')}
+            <input type="password" autoComplete="one-time-code" required value={code}
+              onChange={e => setCode(e.target.value)}
+              className="mt-1.5 w-full rounded-2xl border border-slate-200 px-4 py-3" />
+          </label>
 
           {error && <div className="bg-red-50 text-red-600 text-sm px-4 py-3 rounded-xl">{tError(t, error)}</div>}
 

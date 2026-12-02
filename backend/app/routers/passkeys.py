@@ -5,6 +5,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 from webauthn import (
     base64url_to_bytes,
@@ -42,15 +43,25 @@ def _credential_id_bytes(value: str) -> bytes:
         raise HTTPException(status_code=400, detail="Invalid passkey response")
 
 
-def _live_challenge(db: Session, challenge_id: str, purpose: str):
-    row = db.query(models.WebAuthnChallenge).filter_by(id=challenge_id, purpose=purpose).first()
-    if not row:
-        raise HTTPException(status_code=401, detail="Passkey verification expired. Sign in again.")
-    if row.expires_at <= datetime.utcnow():
-        db.delete(row)
-        db.commit()
-        raise HTTPException(status_code=401, detail="Passkey verification expired. Sign in again.")
-    return row
+def _live_conditions(challenge_id, purpose):
+    row = models.WebAuthnChallenge
+    return (row.id == challenge_id, row.purpose == purpose, row.expires_at > datetime.utcnow())
+
+
+def _expired():
+    return HTTPException(status_code=401, detail="Passkey verification expired. Sign in again.")
+
+
+def _consume_challenge(db, challenge_id, purpose, user_id=None):
+    row = models.WebAuthnChallenge
+    statement = delete(row).where(*_live_conditions(challenge_id, purpose))
+    if user_id is not None:
+        statement = statement.where(row.user_id == user_id)
+    claimed = db.execute(statement.returning(row.user_id, row.challenge)).one_or_none()
+    db.commit()
+    if claimed is None:
+        raise _expired()
+    return claimed
 
 
 def _options_json(options):
@@ -128,13 +139,7 @@ def verify_registration(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    challenge = _live_challenge(db, body.challenge_id, "register")
-    if challenge.user_id != current_user.id:
-        raise HTTPException(status_code=401, detail="Invalid passkey verification")
-    expected_challenge = challenge.challenge
-    # A challenge is one-use, including failed attempts.
-    db.delete(challenge)
-    db.commit()
+    _, expected_challenge = _consume_challenge(db, body.challenge_id, "register", current_user.id)
     try:
         verification = verify_registration_response(
             credential=body.credential,
@@ -172,11 +177,12 @@ def login_options(
     body: schemas.PasskeyLoginOptionsRequest,
     db: Session = Depends(get_db),
 ):
-    pending = _live_challenge(db, body.pending_id, "login_pending")
+    pending = db.query(models.WebAuthnChallenge).filter(*_live_conditions(body.pending_id, "login_pending")).first()
+    if pending is None:
+        raise _expired()
     credentials = db.query(models.PasskeyCredential).filter_by(user_id=pending.user_id).all()
     if not credentials:
-        db.delete(pending)
-        db.commit()
+        _consume_challenge(db, body.pending_id, "login_pending")
         raise HTTPException(status_code=401, detail="Sign in again")
 
     options = generate_authentication_options(
@@ -186,9 +192,13 @@ def login_options(
         timeout=60000,
     )
     public_key = _options_json(options)
-    pending.purpose = "login"
-    pending.challenge = base64url_to_bytes(public_key["challenge"])
+    changed = db.execute(update(models.WebAuthnChallenge)
+                         .where(*_live_conditions(body.pending_id, "login_pending"))
+                         .values(purpose="login", challenge=base64url_to_bytes(public_key["challenge"]))
+                         .execution_options(synchronize_session=False)).rowcount
     db.commit()
+    if changed != 1:
+        raise _expired()
     return {"public_key": public_key}
 
 
@@ -199,22 +209,14 @@ def verify_login(
     body: schemas.PasskeyLoginVerifyRequest,
     db: Session = Depends(get_db),
 ):
-    challenge = _live_challenge(db, body.pending_id, "login")
-    user = db.query(models.User).filter_by(id=challenge.user_id).first()
+    user_id, expected_challenge = _consume_challenge(db, body.pending_id, "login")
+    user = db.get(models.User, user_id)
     credential_id = _credential_id_bytes(body.credential.get("id", ""))
     stored = db.query(models.PasskeyCredential).filter_by(
-        user_id=challenge.user_id,
-        credential_id=credential_id,
+        user_id=user_id, credential_id=credential_id,
     ).first()
-    if not user or not stored or not challenge.challenge:
-        db.delete(challenge)
-        db.commit()
+    if not user or not stored or not expected_challenge:
         raise HTTPException(status_code=401, detail="Passkey verification failed")
-
-    expected_challenge = challenge.challenge
-    # Consume before verifying to prevent replay and concurrent reuse.
-    db.delete(challenge)
-    db.commit()
     try:
         verification = verify_authentication_response(
             credential=body.credential,

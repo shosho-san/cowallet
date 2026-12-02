@@ -1,3 +1,4 @@
+ARG PYTHON_BASE=3.12-slim-bookworm
 # ── Stage 1: Build frontend ────────────────────────────────────────────────────
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app
@@ -9,7 +10,7 @@ RUN npm test
 RUN npm run build
 
 # ── Stage 2: Backend + frontend static files ──────────────────────────────────
-FROM python:3.12-slim
+FROM python:${PYTHON_BASE}
 
 WORKDIR /backend
 
@@ -19,10 +20,8 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/app/ ./app/
-COPY backend/tests/ ./tests/
-COPY backend/pytest.ini .
 COPY backend/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN chmod +x /entrypoint.sh && install -d -o 1000 -g 1000 /data
 
 COPY --from=frontend-builder /app/dist ./frontend_dist
 
