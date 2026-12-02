@@ -12,7 +12,9 @@ from .database import get_db, SessionLocal
 from . import models
 
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_DAYS = 30
+ACCESS_TOKEN_EXPIRE_DAYS = int(os.getenv("ACCESS_TOKEN_EXPIRE_DAYS", "7"))
+if not 1 <= ACCESS_TOKEN_EXPIRE_DAYS <= 30:
+    raise ValueError("ACCESS_TOKEN_EXPIRE_DAYS must be between 1 and 30")
 _secret_key: str | None = None
 
 

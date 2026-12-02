@@ -4,7 +4,7 @@ services:
     container_name: cowallet
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - PUID=1000
       - PGID=1000
@@ -13,5 +13,16 @@ services:
       - WEBAUTHN_RP_NAME=Le Panier de Sous
       - APP_LANG=en  # Default language for seeded data: en or fr
       # - MAX_GROUPS=1  # Max number of couples allowed (default: 1, set higher to allow more)
+      - DEBUG=0
+      - ACCESS_TOKEN_EXPIRE_DAYS=7
+      # - ALLOW_REGISTRATION=0  # after creating both accounts
+      # - TRUSTED_PROXIES=172.18.0.1/32  # verify actual proxy peer first
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     volumes:
       - <host_folder_data>:/data

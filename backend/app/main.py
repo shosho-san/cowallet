@@ -341,6 +341,8 @@ _DEBUG = os.environ.get("DEBUG", "") == "1"
 app = FastAPI(title="Le Panier de Sous", lifespan=lifespan,
               docs_url="/docs" if _DEBUG else None, redoc_url="/redoc" if _DEBUG else None,
               openapi_url="/openapi.json" if _DEBUG else None)
+from .security import security_headers
+app.middleware("http")(security_headers)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # Pas de CORS : l'interface est servie par ce même serveur, aucun autre site n'a à appeler l'API

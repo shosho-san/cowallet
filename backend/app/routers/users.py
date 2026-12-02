@@ -20,6 +20,8 @@ class DeleteAccountRequest(BaseModel):
 def registration_open(db: Session) -> bool:
     """Un couple = deux comptes : MAX_GROUPS couples, c'est au plus 2 × MAX_GROUPS comptes.
     Compter les couples seulement laissait créer des comptes sans limite tant qu'aucun couple n'existait."""
+    if os.getenv("ALLOW_REGISTRATION", "1") == "0":
+        return False
     max_groups = int(os.getenv("MAX_GROUPS", "1"))
     return db.query(models.User).count() < 2 * max_groups
 

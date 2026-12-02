@@ -1,0 +1,15 @@
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from app.security import security_headers
+
+
+def test_security_headers(monkeypatch):
+    monkeypatch.delenv("CSP_ENFORCE", raising=False)
+    app = FastAPI()
+    app.middleware("http")(security_headers)
+    response = TestClient(app).get("/api/missing")
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert "content-security-policy-report-only" in response.headers

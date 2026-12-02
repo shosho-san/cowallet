@@ -8,7 +8,7 @@ from starlette.requests import Request
 # Proxys dont on croit l'en-tête X-Forwarded-For : par défaut les adresses privées (reverse proxy sur la
 # même machine ou le même réseau). Une requête qui arrive directement d'Internet n'est jamais crue sur parole.
 _TRUSTED = [ipaddress.ip_network(n.strip(), strict=False) for n in os.getenv(
-    "TRUSTED_PROXIES", "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128,fc00::/7"
+    "TRUSTED_PROXIES", "127.0.0.1/32,::1/128"
 ).split(",") if n.strip()]
 
 
@@ -31,9 +31,13 @@ def client_ip(request: Request) -> str:
         return peer
     hops = [h.strip() for h in (request.headers.get("x-forwarded-for") or "").split(",") if h.strip()]
     for hop in reversed(hops):
-        if not _trusted(hop):
-            return hop
-    return hops[0] if hops else peer
+        try:
+            address = str(ipaddress.ip_address(hop))
+        except ValueError:
+            return peer
+        if not _trusted(address):
+            return address
+    return peer
 
 
 limiter = Limiter(key_func=client_ip)
