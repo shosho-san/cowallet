@@ -34,8 +34,13 @@ if ! timeout 60s bash -c 'until docker exec "$1" python -c "from urllib.request 
 fi
 docker exec --user 1000:1000 "$name" python -c '
 from pathlib import Path
+import shutil
 import sqlite3
 from webauthn import generate_registration_options
+for tool in ("mount", "nsenter", "infocmp"):
+    assert shutil.which(tool) is None, f"Unexpected runtime executable: {tool}"
+    for directory in ("/bin", "/usr/bin"):
+        assert not (Path(directory) / tool).exists(), (directory, tool)
 status = Path("/proc/1/status").read_text().splitlines()
 for field in ("Uid:", "Gid:"):
     assert next(line for line in status if line.startswith(field)).split()[1:] == ["1000"] * 4

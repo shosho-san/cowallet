@@ -14,7 +14,13 @@ FROM python:${PYTHON_BASE}
 
 WORKDIR /backend
 
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends gosu && rm -rf /var/lib/apt/lists/*
+# Docker mounts /data on the host. The server needs none of these OS tools.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends gosu \
+    && rm -rf /var/lib/apt/lists/* \
+    && for tool in /bin/mount /usr/bin/mount /usr/bin/nsenter /usr/bin/infocmp; do \
+        printf 'path-exclude=%s\n' "$tool" >> /etc/dpkg/dpkg.cfg.d/cowallet-runtime; \
+        rm -f "$tool"; \
+    done
 
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

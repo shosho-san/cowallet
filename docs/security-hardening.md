@@ -7,3 +7,19 @@ Before upgrading Cortex, back up SQLite and check that the service account can r
 Security checks compare Bookworm and Trixie on the PR using a single Trivy vulnerability database download. Each trivy artifact shows its distribution and HIGH/CRITICAL counts in its name, and contains the manifest digest, a JSON report, and a CycloneDX SBOM. The publish workflow promotes the scanned Trixie digest after all required jobs succeed. HIGH and CRITICAL findings on the release image block publication.
 
 Remaining work includes refresh token rotation, per-device revocation, migration away from localStorage, and cross-group authorization tests.
+
+## Trixie image findings on 2 December 2026
+
+The [scan on PR #2](https://github.com/shosho-san/cowallet/actions/runs/46966255245) recorded 53 HIGH package findings, 13 distinct CVEs and no CRITICAL finding. Every HIGH entry came from Debian and had an empty fixed version. Ten CVEs had status `affected` and three had status `fix_deferred`. Multiple binary packages built from one source account for the repeated IDs.
+
+| Debian source | HIGH entries | CVEs | Evidence and treatment |
+| --- | ---: | --- | --- |
+| util-linux | 36 | CVE-2026-76642, CVE-2026-78408, CVE-2026-78409, CVE-2026-78410 | Nine binary packages per CVE. The recorded image included mount and nsenter. Exclude both commands from the runtime. Shared libraries remain under the vulnerability gate. |
+| openssl | 6 | CVE-2026-107494, CVE-2026-124709 | Both advisories concern QUIC. The deployed DSM proxy forwards HTTP to Uvicorn. Outbound TLS still uses cryptographic libraries. Track Debian updates. |
+| ncurses | 4 | CVE-2025-69720 | The reported fault is in infocmp. Exclude that executable. Keep the terminfo and ncurses libraries required by other programs. |
+| sqlite3 | 3 | CVE-2026-119373, CVE-2026-119374, CVE-2026-119379 | The first two affect FTS5, the third the session changeset API. No use of these features was found in the backend source. SQLite itself is in active use. Prioritize a patched supported runtime. |
+| systemd | 2 | CVE-2026-16742 | libsystemd0 and libudev1 were present. The package file inventory contained no systemd-homed executable. |
+| acl | 1 | CVE-2026-54369 | libacl1 is installed. Assess indirect uses of the affected file ACL operations until a patched package is available. |
+| perl | 1 | CVE-2026-9538 | perl-base was present. The affected Archive::Tar module was absent from the Debian file inventory. |
+
+The file inventory describes the scanned release candidate. The CI smoke test now checks the three excluded executables on each built image. Trivy continues to inspect every installed package and the release threshold remains zero HIGH and zero CRITICAL findings. Record any future vendor fix against the exact package version and repeat the scan before release.
