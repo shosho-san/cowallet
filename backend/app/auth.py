@@ -3,7 +3,8 @@ import os
 import secrets
 import bcrypt
 from datetime import datetime, timedelta
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import InvalidTokenError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -86,9 +87,9 @@ def create_access_token(user: models.User) -> str:
 
 def _user_from_token(token: str, db: Session) -> models.User | None:
     try:
-        payload = jwt.decode(token, _get_secret_key(), algorithms=[ALGORITHM])
+        payload = jwt.decode(token, _get_secret_key(), algorithms=[ALGORITHM], options={"require": ["exp", "sub"]})
         user_id = int(payload.get("sub"))
-    except (JWTError, TypeError, ValueError):
+    except (InvalidTokenError, TypeError, ValueError):
         return None
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user or payload.get("username") != user.username:

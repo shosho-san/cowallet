@@ -209,7 +209,7 @@ The defaults match this domain. Change them if the public hostname changes. Regi
 
 - **Frontend** - React, Vite, Tailwind CSS, Recharts, PWA
 - **Backend** - FastAPI, SQLAlchemy, SQLite
-- **Auth** - JWT (python-jose), bcrypt
+- **Auth** - JWT (PyJWT), bcrypt
 - **Push** - Web Push API, VAPID (pywebpush), compatible iOS 16.4+ and Android
 - **Proxy** - nginx
 
