@@ -91,7 +91,7 @@ Replace `<host_folder_data>` with the folder on your host where data will be sto
 ```yaml
 services:
   cowallet:
-    image: ghcr.io/ninidas/cowallet:latest
+    image: ghcr.io/shosho-san/cowallet:latest
     container_name: cowallet
     restart: unless-stopped
     ports:
@@ -203,7 +203,7 @@ All variables are optional. The app runs without any of them.
 
 ## Stay updated & get involved
 
-- **Get notified of new versions**: click **Watch › Custom › Releases** at the top of this page. Using the `ghcr.io/ninidas/cowallet` image from the Quick Start, you get each update with a simple `docker compose pull && docker compose up -d`.
+- **Get notified of new versions**: click **Watch › Custom › Releases** at the top of this page. Using the `ghcr.io/shosho-san/cowallet` image from the Quick Start, you get each update with a simple `docker compose pull && docker compose up -d`.
 - **Found a bug or have an idea?** Open an [issue](https://github.com/ninidas/cowallet/issues): it helps everyone, rather than a change that stays on your own copy.
 - **Questions, setups, feedback**: share them in [Discussions](https://github.com/ninidas/cowallet/discussions).
 - **Using CoWallet?** A ⭐ helps other couples find it.

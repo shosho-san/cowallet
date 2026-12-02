@@ -1,6 +1,6 @@
 services:
   cowallet:
-    image: ghcr.io/ninidas/cowallet:latest
+    image: ghcr.io/shosho-san/cowallet:latest
     container_name: cowallet
     restart: unless-stopped
     ports:
