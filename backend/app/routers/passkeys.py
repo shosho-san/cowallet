@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import secrets
 from datetime import datetime, timedelta
@@ -24,6 +25,8 @@ from .. import models, schemas
 from ..auth import create_access_token, get_current_user, verify_password
 from ..database import get_db
 from ..limiter import limiter
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/passkeys", tags=["passkeys"])
 
@@ -142,7 +145,12 @@ def verify_registration(
         )
         if not verification.verified:
             raise ValueError("User verification required")
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "Passkey registration verification failed (%s): %s",
+            type(exc).__name__,
+            exc,
+        )
         raise HTTPException(status_code=400, detail="Passkey registration failed")
 
     existing = db.query(models.PasskeyCredential).filter_by(credential_id=verification.credential_id).first()
