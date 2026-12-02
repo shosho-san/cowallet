@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
+import { tError } from '../utils/tError'
 
 function StepIndicator({ current, steps }) {
   return (
@@ -27,7 +28,7 @@ function StepIndicator({ current, steps }) {
   )
 }
 
-function UserStep({ number, title, username, setUsername, password, setPassword, confirm, setConfirm, error, t }) {
+function UserStep({ number, title, code, setCode, username, setUsername, password, setPassword, confirm, setConfirm, error, t }) {
   return (
     <div className="space-y-4">
       <div>
@@ -76,6 +77,13 @@ function UserStep({ number, title, username, setUsername, password, setPassword,
             required
           />
         </div>
+
+        <label className="block text-sm font-medium text-slate-600">
+          {t('setup.registration_code')}
+          <input type="password" autoComplete="one-time-code" required value={code}
+            onChange={e => setCode(e.target.value)}
+            className="mt-1.5 w-full rounded-2xl border border-slate-200 px-4 py-3" />
+        </label>
 
         {error && <div className="bg-red-50 text-red-600 text-sm px-4 py-3 rounded-xl">{error}</div>}
       </div>
@@ -148,6 +156,8 @@ export default function SetupPage() {
   const { t } = useTranslation()
   const [step, setStep] = useState(0)
 
+  const [code1, setCode1] = useState('')
+  const [code2, setCode2] = useState('')
   const [u1, setU1]         = useState('')
   const [p1, setP1]         = useState('')
   const [c1, setC1]         = useState('')
@@ -163,6 +173,10 @@ export default function SetupPage() {
 
   function validateStep() {
     setError('')
+    if ((step === 0 && !code1.trim()) || (step === 1 && !code2.trim())) {
+      setError(t('setup.code_required'))
+      return false
+    }
     if (step === 0) {
       if (!u1.trim()) return setError(t('setup.error_username_required')), false
       if (p1.length < 12) return setError(t('setup.error_password_short')), false
@@ -187,6 +201,8 @@ export default function SetupPage() {
     setLoading(true)
     try {
       await api.setup({
+        user1_code: code1.trim(),
+        user2_code: code2.trim(),
         user1_username: u1.trim(),
         user1_password: p1,
         user2_username: u2.trim(),
@@ -195,7 +211,7 @@ export default function SetupPage() {
       })
       window.location.replace('/login')
     } catch (err) {
-      setError(err.message)
+      setError(tError(t, err.message))
     } finally {
       setLoading(false)
     }
@@ -217,7 +233,7 @@ export default function SetupPage() {
         <div className="flex-1">
           {step === 0 && (
             <UserStep
-              number={1} title={t('setup.user1_title')}
+              number={1} code={code1} setCode={setCode1} title={t('setup.user1_title')}
               username={u1} setUsername={setU1}
               password={p1} setPassword={setP1}
               confirm={c1} setConfirm={setC1}
@@ -226,7 +242,7 @@ export default function SetupPage() {
           )}
           {step === 1 && (
             <UserStep
-              number={2} title={t('setup.user2_title')}
+              number={2} code={code2} setCode={setCode2} title={t('setup.user2_title')}
               username={u2} setUsername={setU2}
               password={p2} setPassword={setP2}
               confirm={c2} setConfirm={setC2}

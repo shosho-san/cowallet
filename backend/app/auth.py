@@ -3,7 +3,8 @@ import os
 import secrets
 import bcrypt
 from datetime import datetime, timedelta
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import InvalidTokenError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -12,7 +13,9 @@ from .database import get_db, SessionLocal
 from . import models
 
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_DAYS = 30
+ACCESS_TOKEN_EXPIRE_DAYS = int(os.getenv("ACCESS_TOKEN_EXPIRE_DAYS", "7"))
+if not 1 <= ACCESS_TOKEN_EXPIRE_DAYS <= 30:
+    raise ValueError("ACCESS_TOKEN_EXPIRE_DAYS must be between 1 and 30")
 _secret_key: str | None = None
 
 
@@ -84,9 +87,9 @@ def create_access_token(user: models.User) -> str:
 
 def _user_from_token(token: str, db: Session) -> models.User | None:
     try:
-        payload = jwt.decode(token, _get_secret_key(), algorithms=[ALGORITHM])
+        payload = jwt.decode(token, _get_secret_key(), algorithms=[ALGORITHM], options={"require": ["exp", "sub"]})
         user_id = int(payload.get("sub"))
-    except (JWTError, TypeError, ValueError):
+    except (InvalidTokenError, TypeError, ValueError):
         return None
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user or payload.get("username") != user.username:

@@ -1,10 +1,9 @@
-import os
-
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..limiter import limiter
+from ..registration import claim_slots, registration_open
 from .. import models, schemas
 from ..auth import hash_password, get_current_user, verify_password, password_problem, create_access_token
 from .groups import new_invite_code
@@ -17,25 +16,20 @@ class DeleteAccountRequest(BaseModel):
     password: schemas.Password
 
 
-def registration_open(db: Session) -> bool:
-    """Un couple = deux comptes : MAX_GROUPS couples, c'est au plus 2 × MAX_GROUPS comptes.
-    Compter les couples seulement laissait créer des comptes sans limite tant qu'aucun couple n'existait."""
-    max_groups = int(os.getenv("MAX_GROUPS", "1"))
-    return db.query(models.User).count() < 2 * max_groups
-
-
 @router.post("/register", response_model=schemas.TokenResponse, status_code=201)
 @limiter.limit("10/minute")
 def register(request: Request, body: schemas.RegisterRequest, db: Session = Depends(get_db)):
     # Inscriptions fermées d'abord : sinon « identifiant déjà pris » révélerait les comptes existants
     if not registration_open(db):
-        raise HTTPException(status_code=403, detail="Registration is closed: maximum number of groups reached")
+        raise HTTPException(status_code=403, detail="Registration is closed")
     username = body.username.strip()
     if not username:
         raise HTTPException(status_code=400, detail="Username is required")
     if problem := password_problem(body.password):
         raise HTTPException(status_code=400, detail=problem)
+    claim_slots(db, [body.registration_code])
     if db.query(models.User).filter_by(username=username).first():
+        db.rollback()
         raise HTTPException(status_code=409, detail="Username already taken")
 
     user = models.User(username=username, password_hash=hash_password(body.password))

@@ -17,11 +17,14 @@ from . import models
 from .auth import get_current_user_optional
 from .routers import auth, passkeys, months, charges, setup, export, stats, settings, categories, payment_methods, users, groups, budget, push, bank, search
 from .scheduler import create_scheduler
+from .registration import initialize_slots
 
 models.Base.metadata.create_all(bind=engine)
 
 # ── Migrations SQLite ──────────────────────────────────────────────────────────
 with engine.connect() as _conn:
+    initialize_slots(_conn)
+    _conn.commit()
     # Colonnes charges
     for _col, _type in [
         ("installments_total", "INTEGER NOT NULL DEFAULT 1"),
@@ -341,6 +344,8 @@ _DEBUG = os.environ.get("DEBUG", "") == "1"
 app = FastAPI(title="Le Panier de Sous", lifespan=lifespan,
               docs_url="/docs" if _DEBUG else None, redoc_url="/redoc" if _DEBUG else None,
               openapi_url="/openapi.json" if _DEBUG else None)
+from .security import security_headers
+app.middleware("http")(security_headers)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # Pas de CORS : l'interface est servie par ce même serveur, aucun autre site n'a à appeler l'API

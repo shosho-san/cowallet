@@ -5,7 +5,7 @@ import time
 import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 from pywebpush import WebPushException
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -14,7 +14,7 @@ from app import auth as auth_module, enablebanking, models
 from app.database import get_db
 from app.limiter import limiter
 from app.routers import auth, bank, export, groups, push, settings, setup, users
-from .conftest import register, headers, create_group
+from .conftest import register, headers, create_group, code_for_slot
 
 PW = "mot-de-passe-de-test"
 
@@ -88,6 +88,7 @@ def test_tokens_from_before_the_update_work_until_the_password_changes(sclient, 
 
 def test_setup_applies_the_password_rule(sclient):
     body = {"user1_username": "camille", "user1_password": PW, "user2_username": "lou", "user2_password": PW}
+    body.update(user1_code=code_for_slot(1), user2_code=code_for_slot(2))
     assert sclient.post("/api/setup", json={**body, "user2_password": "court"}).status_code == 400
     assert sclient.post("/api/setup", json={**body, "user1_username": "  "}).status_code == 400
     assert sclient.post("/api/setup", json={**body, "user1_password": "é" * 40}).status_code == 400   # > 72 octets
@@ -114,7 +115,11 @@ def test_group_creation_respects_max_groups(sclient, monkeypatch):
 def test_invite_code_is_long_and_changes_once_used(sclient, db):
     a = register(sclient, "camille", PW)
     b = register(sclient, "lou", PW)
-    c = register(sclient, "sam", PW)
+    # A legacy database can contain more than two existing users.
+    sam = models.User(username="sam", password_hash=auth_module.hash_password(PW))
+    db.add(sam)
+    db.commit()
+    c = auth_module.create_access_token(sam)
     create_group(sclient, a)
     group = db.query(models.Group).first()
     first = group.invite_code

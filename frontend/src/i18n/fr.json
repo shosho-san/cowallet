@@ -47,6 +47,8 @@
     "footer": "Auto-hébergé · Open source · AGPL-3.0"
   },
   "setup": {
+    "registration_code": "Code d’inscription à usage unique",
+    "code_required": "Saisissez le code d’inscription de ce compte.",
     "title": "Configuration initiale",
     "step": "Étape {{n}} sur 3",
     "steps_user1": "Utilisateur 1",
@@ -575,7 +577,8 @@
     "current_password_required":  "Mot de passe actuel requis",
     "current_password_invalid":   "Mot de passe actuel incorrect",
     "new_password_too_short":     "Le nouveau mot de passe est trop court (12 caractères min.)",
-    "registration_closed":        "Les inscriptions sont fermées sur cette instance.",
+    "registration_closed":        "Les inscriptions sont fermées.",
+    "invalid_registration_code": "Ce code d’inscription est invalide ou a déjà été utilisé.",
     "already_have_group":         "Vous avez déjà un groupe",
     "invalid_invite_code":        "Code d'invitation invalide",
     "group_full":                 "Ce groupe est déjà complet",

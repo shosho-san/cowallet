@@ -3,7 +3,7 @@ import os
 import time
 import datetime
 import httpx
-from jose import jwt as jose_jwt
+import jwt
 
 BASE_URL = "https://api.enablebanking.com"
 APP_ID           = os.getenv("ENABLEBANKING_APP_ID", "")
@@ -18,7 +18,7 @@ def _make_jwt() -> str:
     now = int(time.time())
     with open(PRIVATE_KEY_PATH, "r") as f:
         private_key = f.read()
-    return jose_jwt.encode(
+    return jwt.encode(
         {"iss": "enablebanking.com", "aud": "api.enablebanking.com", "iat": now, "exp": now + 300},
         private_key,
         algorithm="RS256",

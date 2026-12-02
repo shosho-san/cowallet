@@ -4,14 +4,26 @@ services:
     container_name: cowallet
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
+      # Use the service account IDs that own the data directory.
       - PUID=1000
       - PGID=1000
       - WEBAUTHN_RP_ID=panier.shosho.ovh
       - WEBAUTHN_ORIGIN=https://panier.shosho.ovh:54567
       - WEBAUTHN_RP_NAME=Le Panier de Sous
       - APP_LANG=en  # Default language for seeded data: en or fr
-      # - MAX_GROUPS=1  # Max number of couples allowed (default: 1, set higher to allow more)
+      # - MAX_GROUPS=1  # Maximum groups; the instance has two registration slots
+      - DEBUG=0
+      - ACCESS_TOKEN_EXPIRE_DAYS=7
+      # - ALLOW_REGISTRATION=0  # only to close early; closes automatically after two accounts
+      # - TRUSTED_PROXIES=172.18.0.1/32  # verify actual proxy peer first
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     volumes:
       - <host_folder_data>:/data
