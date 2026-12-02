@@ -24,7 +24,7 @@ from webauthn.helpers.structs import (
 from .. import models, schemas
 from ..auth import create_access_token, get_current_user, verify_password
 from ..database import get_db
-from ..limiter import limiter
+from ..limiter import limiter, client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -143,12 +143,8 @@ def verify_registration(
             expected_origin=EXPECTED_ORIGIN,
             require_user_verification=True,
         )
-    except Exception as exc:
-        logger.warning(
-            "Passkey registration verification failed (%s): %s",
-            type(exc).__name__,
-            exc,
-        )
+    except Exception:
+        logger.warning("mfa_registration_failure user_id=%s ip=%s", current_user.id, client_ip(request))
         raise HTTPException(status_code=400, detail="Passkey registration failed")
 
     existing = db.query(models.PasskeyCredential).filter_by(credential_id=verification.credential_id).first()
@@ -165,6 +161,7 @@ def verify_registration(
         transports=json.dumps(transports[:8] if isinstance(transports, list) else []),
     ))
     db.commit()
+    logger.info("mfa_registration_success user_id=%s ip=%s", current_user.id, client_ip(request))
     return {"ok": True}
 
 
@@ -231,10 +228,12 @@ def verify_login(
         if not verification.user_verified:
             raise ValueError("User verification required")
     except Exception:
+        logger.warning("mfa_login_failure ip=%s", client_ip(request))
         raise HTTPException(status_code=401, detail="Passkey verification failed")
 
     stored.sign_count = verification.new_sign_count
     db.commit()
+    logger.info("mfa_login_success user_id=%s ip=%s", user.id, client_ip(request))
     token = create_access_token(user)
     return schemas.TokenResponse(
         access_token=token,
@@ -245,7 +244,9 @@ def verify_login(
 
 
 @router.delete("/{credential_id}", status_code=204)
+@limiter.limit("5/minute")
 def delete_passkey(
+    request: Request,
     credential_id: str,
     body: schemas.PasskeyDeleteRequest,
     db: Session = Depends(get_db),
@@ -262,4 +263,5 @@ def delete_passkey(
         raise HTTPException(status_code=404, detail="Passkey not found")
     db.delete(item)
     db.commit()
+    logger.info("mfa_removed user_id=%s ip=%s", current_user.id, client_ip(request))
     return None
