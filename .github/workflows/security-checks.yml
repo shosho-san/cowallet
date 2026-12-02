@@ -37,28 +37,28 @@ jobs:
           mkdir -p "$RUNNER_TEMP/trivy-cache"
           docker pull "$TRIVY_IMAGE"
           docker run --rm -v "$RUNNER_TEMP/trivy-cache:/cache" "$TRIVY_IMAGE" image --cache-dir /cache --download-db-only
-      - name: Build, scan and test Bookworm
+      - name: Build, scan and test Trixie
         id: release_image
-        run: bash .github/scripts/check-image.sh bookworm release
-      - name: Compare Trixie with the same vulnerability database
+        run: bash .github/scripts/check-image.sh trixie release
+      - name: Compare Bookworm with the same vulnerability database
         id: comparison_image
         if: >-
           !cancelled() && steps.database.outcome == 'success' &&
           (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/security/'))
-        run: bash .github/scripts/check-image.sh trixie comparison
-      - name: Save Bookworm reports
+        run: bash .github/scripts/check-image.sh bookworm comparison
+      - name: Save Trixie reports
         if: ${{ always() && steps.release_image.outcome != 'skipped' }}
         uses: actions/upload-artifact@v4
         with:
-          name: trivy-bookworm-${{ steps.release_image.outputs.high || 'unknown' }}-HIGH-${{ steps.release_image.outputs.critical || 'unknown' }}-CRITICAL
-          path: ${{ runner.temp }}/reports/bookworm/
+          name: trivy-trixie-${{ steps.release_image.outputs.high || 'unknown' }}-HIGH-${{ steps.release_image.outputs.critical || 'unknown' }}-CRITICAL
+          path: ${{ runner.temp }}/reports/trixie/
           if-no-files-found: error
-      - name: Save Trixie reports
+      - name: Save Bookworm reports
         if: ${{ always() && steps.comparison_image.outcome != 'skipped' }}
         uses: actions/upload-artifact@v4
         with:
-          name: trivy-trixie-${{ steps.comparison_image.outputs.high || 'unknown' }}-HIGH-${{ steps.comparison_image.outputs.critical || 'unknown' }}-CRITICAL
-          path: ${{ runner.temp }}/reports/trixie/
+          name: trivy-bookworm-${{ steps.comparison_image.outputs.high || 'unknown' }}-HIGH-${{ steps.comparison_image.outputs.critical || 'unknown' }}-CRITICAL
+          path: ${{ runner.temp }}/reports/bookworm/
           if-no-files-found: error
       - name: Enforce HIGH and CRITICAL threshold on the release digest
         if: ${{ !cancelled() && steps.release_image.outcome == 'success' }}
@@ -78,8 +78,8 @@ jobs:
         with:
           name: release-oci
           path: |
-            ${{ runner.temp }}/image-bookworm/image.tar
-            ${{ runner.temp }}/image-bookworm/digest.txt
+            ${{ runner.temp }}/image-trixie/image.tar
+            ${{ runner.temp }}/image-trixie/digest.txt
           compression-level: 0
           retention-days: 1
           if-no-files-found: error

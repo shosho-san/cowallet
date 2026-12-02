@@ -1,4 +1,4 @@
-ARG PYTHON_BASE=3.12-slim-bookworm
+ARG PYTHON_BASE=3.12-slim-trixie
 # ── Stage 1: Build frontend ────────────────────────────────────────────────────
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app

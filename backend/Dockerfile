@@ -1,4 +1,4 @@
-ARG PYTHON_BASE=3.12-slim-bookworm
+ARG PYTHON_BASE=3.12-slim-trixie
 FROM python:${PYTHON_BASE}
 
 WORKDIR /backend
