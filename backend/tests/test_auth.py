@@ -35,4 +35,4 @@ def test_login_wrong_password(client):
 
 def test_protected_route_without_token(client):
     r = client.get("/api/groups/me")
-    assert r.status_code == 403
+    assert r.status_code == 401

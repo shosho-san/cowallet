@@ -1,5 +1,5 @@
 import os
-os.environ["SECRET_KEY"] = "test-secret-key-for-pytest"
+os.environ["SECRET_KEY"] = "test-only-secret-key-for-pytest-not-for-production"
 os.environ.setdefault("MAX_GROUPS", "100")   # certains tests créent deux groupes
 
 import pytest
