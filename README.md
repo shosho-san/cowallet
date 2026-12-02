@@ -200,7 +200,7 @@ Each account can enable MFA independently from **Settings → My account → Pas
 For this deployment, keep the relying-party domain and exact HTTPS origin set to:
 
     WEBAUTHN_RP_ID=panier.shosho.ovh
-    WEBAUTHN_ORIGIN=https://panier.shosho.ovh
+    WEBAUTHN_ORIGIN=https://panier.shosho.ovh:54567
     WEBAUTHN_RP_NAME=Le Panier de Sous
 
 The defaults match this domain. Change them if the public hostname changes. Registration and sign-in require HTTPS and a browser/authenticator that supports passkeys. Register a second passkey on another device before removing the only one.

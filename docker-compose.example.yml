@@ -9,7 +9,7 @@ services:
       - PUID=1000
       - PGID=1000
       - WEBAUTHN_RP_ID=panier.shosho.ovh
-      - WEBAUTHN_ORIGIN=https://panier.shosho.ovh
+      - WEBAUTHN_ORIGIN=https://panier.shosho.ovh:54567
       - WEBAUTHN_RP_NAME=Le Panier de Sous
       - APP_LANG=en  # Default language for seeded data: en or fr
       # - MAX_GROUPS=1  # Max number of couples allowed (default: 1, set higher to allow more)

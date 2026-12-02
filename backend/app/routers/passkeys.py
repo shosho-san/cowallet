@@ -29,7 +29,7 @@ router = APIRouter(prefix="/passkeys", tags=["passkeys"])
 
 RP_ID = os.getenv("WEBAUTHN_RP_ID", "panier.shosho.ovh").strip().lower()
 RP_NAME = os.getenv("WEBAUTHN_RP_NAME", "Le Panier de Sous")
-EXPECTED_ORIGIN = os.getenv("WEBAUTHN_ORIGIN", "https://panier.shosho.ovh").rstrip("/")
+EXPECTED_ORIGIN = os.getenv("WEBAUTHN_ORIGIN", "https://panier.shosho.ovh:54567").rstrip("/")
 
 
 def _credential_id_bytes(value: str) -> bytes:
