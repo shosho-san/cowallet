@@ -5,7 +5,7 @@ import time
 import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 from pywebpush import WebPushException
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
