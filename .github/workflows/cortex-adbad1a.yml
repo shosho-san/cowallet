@@ -1,0 +1,99 @@
+name: Prepare Cortex test image (adbad1a)
+on:
+  push:
+    branches: [ops/cortex-adbad1a]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.event.before == 'adbad1a070d53bcf6d1bb76ffe19e0bfc4c138ed' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_IMAGE: aquasec/trivy:0.77.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: adbad1a070d53bcf6d1bb76ffe19e0bfc4c138ed
+          path: candidate
+          persist-credentials: false
+      - name: Build, scan and smoke test pinned source
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = adbad1a070d53bcf6d1bb76ffe19e0bfc4c138ed
+          command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
+          docker buildx create --use
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          docker pull "$TRIVY_IMAGE"
+          docker run --rm -v "$RUNNER_TEMP/trivy-cache:/cache" "$TRIVY_IMAGE" image --cache-dir /cache --download-db-only
+          bash .github/scripts/check-image.sh trixie release
+      - name: Require only reviewed Debian HIGH findings without a fix
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          base = pathlib.Path(os.environ['RUNNER_TEMP'])
+          report = json.loads((base/'reports/trixie/trivy.json').read_text())
+          reviewed = set(pathlib.Path('.github/cortex-adbad1a/reviewed-high.tsv').read_text().splitlines())
+          assert len(reviewed) == 53
+          assert report['Metadata']['OS']['Family'] == 'debian' and report['Metadata']['OS']['Name'].split('.')[0] == '13'
+          assert any(r.get('Type') == 'debian' and r.get('Packages') for r in report['Results'])
+          assert any(r.get('Type') == 'python-pkg' and r.get('Packages') for r in report['Results'])
+          for r in report['Results']:
+              for secret in r.get('Secrets') or []:
+                  if secret['Severity'] in ('HIGH', 'CRITICAL'):
+                      raise SystemExit('Secret scanning blocked publication')
+              for v in r.get('Vulnerabilities') or []:
+                  if v['Severity'] not in ('HIGH','CRITICAL'):
+                      continue
+                  key = '\t'.join(v[k] for k in ('PkgName','InstalledVersion','VulnerabilityID'))
+                  if (r['Type'] != 'debian' or v['Severity'] != 'HIGH' or v.get('FixedVersion')
+                          or v.get('Status') not in ('affected','fix_deferred') or key not in reviewed):
+                      raise SystemExit(f'Unreviewed or fixable finding: {key}')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cortex-scan
+          path: ${{ runner.temp }}/reports/trixie/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cortex-oci
+          path: |
+            ${{ runner.temp }}/image-trixie/image.tar
+            ${{ runner.temp }}/image-trixie/digest.txt
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: qualify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cortex-oci
+          path: release
+      - name: Push only the Cortex tag and verify the remote digest
+        id: push
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
+          dest=ghcr.io/shosho-san/cowallet:cortex-adbad1a
+          actual=$(skopeo inspect --raw oci-archive:release/image.tar | sha256sum | cut -d' ' -f1)
+          test "$(cat release/digest.txt)" = "sha256:$actual"
+          printf '%s' "$GHCR_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          skopeo copy --preserve-digests oci-archive:release/image.tar "docker://$dest"
+          remote=$(skopeo inspect --raw "docker://$dest" | sha256sum | cut -d' ' -f1)
+          test "$remote" = "$actual"
+          echo "hex=$actual" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cortex-published-sha256-${{ steps.push.outputs.hex }}
+          path: release/digest.txt
