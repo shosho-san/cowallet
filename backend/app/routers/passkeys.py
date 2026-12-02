@@ -143,8 +143,6 @@ def verify_registration(
             expected_origin=EXPECTED_ORIGIN,
             require_user_verification=True,
         )
-        if not verification.verified:
-            raise ValueError("User verification required")
     except Exception as exc:
         logger.warning(
             "Passkey registration verification failed (%s): %s",
@@ -230,7 +228,7 @@ def verify_login(
             credential_current_sign_count=stored.sign_count,
             require_user_verification=True,
         )
-        if not verification.verified or not verification.user_verified:
+        if not verification.user_verified:
             raise ValueError("User verification required")
     except Exception:
         raise HTTPException(status_code=401, detail="Passkey verification failed")
