@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t cowallet-security:test .
+      - run: docker build --pull -t cowallet-security:test .
       - name: Scan image with Trivy
         run: |
           docker save cowallet-security:test -o "$RUNNER_TEMP/cowallet-image.tar"
