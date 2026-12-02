@@ -1,0 +1,32 @@
+name: Promote approved Cortex digest to latest
+on:
+  push:
+    branches: [ops/cortex-adbad1a]
+    paths: ['.github/workflows/promote-cortex-adbad1a.yml']
+permissions: {}
+jobs:
+  promote:
+    if: github.event.before == 'b2c35808d004d83ad1a68b0185666a55a15d0af6' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/shosho-san/cowallet
+      DIGEST: sha256:1a600adca869c7269f384dc0329670633dbe14db7e5a7b29fa321ba4a9aed38e
+    steps:
+      - name: Tag the approved manifest and verify latest in GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
+          printf '%s' "$GHCR_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          digest_of() {
+            skopeo inspect --raw "docker://$1" | sha256sum | cut -d' ' -f1
+          }
+          test "sha256:$(digest_of "$IMAGE:cortex-adbad1a")" = "$DIGEST"
+          previous=$(digest_of "$IMAGE:latest")
+          echo "Previous latest: sha256:$previous" >> "$GITHUB_STEP_SUMMARY"
+          skopeo copy --all --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:latest"
+          test "sha256:$(digest_of "$IMAGE:latest")" = "$DIGEST"
+          echo "Verified latest: $DIGEST (source adbad1a070d53bcf6d1bb76ffe19e0bfc4c138ed)" >> "$GITHUB_STEP_SUMMARY"
