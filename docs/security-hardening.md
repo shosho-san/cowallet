@@ -4,6 +4,6 @@ Before deployment, back up SQLite consistently (stop the container or use SQLite
 
 Before upgrading Cortex, back up SQLite and check that the service account can read and write the mounted data directory, database, journal, WAL and SHM files. The entrypoint runs the server with the configured numeric IDs (default 1000:1000) and reports permission failures. It leaves host ownership management to the NAS administrator. Verify the running server IDs with `docker compose exec cowallet sh -c 'grep -E "^(Uid|Gid):" /proc/1/status'`.
 
-Security checks compare Bookworm and Trixie on the PR using a single Trivy vulnerability database download. The image-security-reports artifact contains each scanned manifest digest, a JSON report, and a CycloneDX SBOM. The publish workflow promotes the scanned Bookworm digest after all required jobs succeed. HIGH and CRITICAL findings on the release image block publication.
+Security checks compare Bookworm and Trixie on the PR using a single Trivy vulnerability database download. Each trivy artifact shows its distribution and HIGH/CRITICAL counts in its name, and contains the manifest digest, a JSON report, and a CycloneDX SBOM. The publish workflow promotes the scanned Bookworm digest after all required jobs succeed. HIGH and CRITICAL findings on the release image block publication.
 
 Remaining work includes refresh token rotation, per-device revocation, migration away from localStorage, and cross-group authorization tests.

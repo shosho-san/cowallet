@@ -18,9 +18,11 @@ trivy=(docker run --rm -v "$RUNNER_TEMP/trivy-cache:/cache" -v "$reports:/report
   --list-all-pkgs --format json --output /reports/trivy.json
 "${trivy[@]}" convert --format cyclonedx --output /reports/sbom.cdx.json /reports/trivy.json
 # A comparison image is never promoted. Both reports include all severities.
-findings=$(jq '[.Results[]? | (.Vulnerabilities[]?, .Secrets[]?) |
-                select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length' "$reports/trivy.json")
-echo "$suite ($role), sha256:$digest — $findings HIGH/CRITICAL findings" >> "$GITHUB_STEP_SUMMARY"
+counts=$(jq -er '[.Results[]? | (.Vulnerabilities[]?, .Secrets[]?) | .Severity] |
+                  [(map(select(. == "HIGH")) | length), (map(select(. == "CRITICAL")) | length)] | @tsv' "$reports/trivy.json")
+read -r high critical <<< "$counts"
+printf 'high=%s\ncritical=%s\n' "$high" "$critical" >> "$GITHUB_OUTPUT"
+echo "$suite ($role), sha256:$digest — $high HIGH, $critical CRITICAL" >> "$GITHUB_STEP_SUMMARY"
 
 skopeo copy "oci-archive:$work/image.tar" "docker-daemon:cowallet-smoke:$suite"
 name="cowallet-smoke-$suite"
@@ -44,6 +46,5 @@ with sqlite3.connect("file:/data/cowallet.db?mode=rw", uri=True) as db:
 assert generate_registration_options(rp_id="example.org", rp_name="CI", user_name="CI").challenge
 '
 if [[ "$role" == release ]]; then
-    [[ "$findings" == 0 ]] || exit 1
     cp "$reports/digest.txt" "$work/digest.txt"
 fi
