@@ -140,7 +140,7 @@ def verify_registration(
             expected_origin=EXPECTED_ORIGIN,
             require_user_verification=True,
         )
-        if not verification.verified or not verification.user_verified:
+        if not verification.verified:
             raise ValueError("User verification required")
     except Exception:
         raise HTTPException(status_code=400, detail="Passkey registration failed")
