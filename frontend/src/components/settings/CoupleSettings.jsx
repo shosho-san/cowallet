@@ -42,7 +42,7 @@ export default function CoupleSettings({ share, setShare, groupName, setGroupNam
               const url = `${window.location.origin}/invite/${config.invite_code}`
               if (navigator.share) {
                 try {
-                  await navigator.share({ title: 'CoWallet', text: t('settings.invite_text'), url })
+                  await navigator.share({ title: 'Le Panier de Sous', text: t('settings.invite_text'), url })
                   return
                 } catch (err) {
                   if (err?.name === 'AbortError') return   // partage annulé : rien à signaler

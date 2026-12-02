@@ -71,7 +71,7 @@ export default function GroupSetupPage() {
               onClick={async () => {
                 const url = `${window.location.origin}/invite/${createdGroup.invite_code}`
                 try {
-                  await navigator.share({ title: 'CoWallet', url })
+                  await navigator.share({ title: 'Le Panier de Sous', url })
                 } catch {
                   await navigator.clipboard.writeText(url)
                   setCopied(true)

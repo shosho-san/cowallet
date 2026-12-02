@@ -35,7 +35,7 @@ describe('NotifSettings', () => {
   it('navigateur sans notifications : on dit comment faire, les choix restent', () => {
     push.supported = false
     render(<NotifSettings notif={all} partnerName="sam" toggleNotif={() => {}} />)
-    expect(screen.getByText(/ajoutez CoWallet à l'écran d'accueil/)).toBeInTheDocument()
+    expect(screen.getByText(/ajoutez Le Panier de Sous à l'écran d'accueil/)).toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: 'Sur cet appareil' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('switch')).toHaveLength(4)
   })

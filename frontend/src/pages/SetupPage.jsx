@@ -208,7 +208,7 @@ export default function SetupPage() {
           <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-3 backdrop-blur-sm">
             <span className="text-3xl">€</span>
           </div>
-          <h1 className="text-xl font-bold text-white">CoWallet</h1>
+          <h1 className="text-xl font-bold text-white">Le Panier de Sous</h1>
           <p className="text-violet-200 text-sm mt-0.5">{t('setup.title')}</p>
         </div>
 

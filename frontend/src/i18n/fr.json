@@ -433,7 +433,7 @@
     "notif_reminder": "Rappel du 28",
     "notif_reminder_hint": "Préparer le mois suivant s'il n'existe pas encore",
     "notif_blocked": "Notifications bloquées dans le navigateur",
-    "notif_unsupported": "Ce navigateur ne reçoit pas les notifications. Sur iPhone, ajoutez CoWallet à l'écran d'accueil, puis ouvrez-le depuis son icône.",
+    "notif_unsupported": "Ce navigateur ne reçoit pas les notifications. Sur iPhone, ajoutez Le Panier de Sous à l'écran d'accueil, puis ouvrez-le depuis son icône.",
     "notif_types_hint": "Vos choix valent sur tous vos appareils.",
     "notif_test": "Tester une notification",
     "notif_test_body": "Les notifications fonctionnent !",

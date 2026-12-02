@@ -1,14 +1,14 @@
-# CoWallet
+# Le Panier de Sous
 
 <p align="center">
-  <img src="docs/logo.png" alt="CoWallet" width="120" />
+  <img src="docs/logo.png" alt="Le Panier de Sous" width="120" />
 </p>
 
-**Most finance apps are built for one person. CoWallet is built for two.** You plan the month's shared expenses together, it tells each of you how much to transfer to the joint account, then your bank transactions come in on their own, already sorted, so you always know where you stand.
+**Most finance apps are built for one person. Le Panier de Sous is built for two.** You plan the month's shared expenses together, it tells each of you how much to transfer to the joint account, then your bank transactions come in on their own, already sorted, so you always know where you stand.
 
 *An open source, Docker-deployable expense tracker for couples. Budget planning, bank sync, and real-time notifications. Installable on iOS and Android.*
 
-## Why CoWallet
+## Why Le Panier de Sous
 
 - **Built around the joint account**: list the month's shared charges, get each person's transfer with your split (50/50, 60/40…). Recurring charges and instalments carry over on their own.
 - **Your bank does the data entry**: with bank sync on, new transactions arrive every morning and are categorized as they come in, learning from your past choices. Correct one, and the next payment at that merchant follows. PayPal and transfers are left for you to sort.
@@ -170,7 +170,7 @@ Push notifications are supported on mobile (iOS and Android). To receive them, i
 
 ## Privacy
 
-CoWallet sends no telemetry and needs no account outside your own server. All data stays in the `/data` volume. The only outside services are:
+Le Panier de Sous sends no telemetry and needs no account outside your own server. All data stays in the `/data` volume. The only outside services are:
 
 | Service | Used for | When |
 |---------|----------|------|
@@ -206,11 +206,11 @@ All variables are optional. The app runs without any of them.
 - **Get notified of new versions**: click **Watch › Custom › Releases** at the top of this page. Using the `ghcr.io/shosho-san/cowallet` image from the Quick Start, you get each update with a simple `docker compose pull && docker compose up -d`.
 - **Found a bug or have an idea?** Open an [issue](https://github.com/ninidas/cowallet/issues): it helps everyone, rather than a change that stays on your own copy.
 - **Questions, setups, feedback**: share them in [Discussions](https://github.com/ninidas/cowallet/discussions).
-- **Using CoWallet?** A ⭐ helps other couples find it.
+- **Using Le Panier de Sous?** A ⭐ helps other couples find it.
 
 ## Name and logo
 
-Forks are welcome under the AGPL. If you distribute a modified version, please give it a different name and logo, so people can tell it apart from the original CoWallet. The license covers the code, not the CoWallet name or logo.
+Forks are welcome under the AGPL. If you distribute a modified version, please give it a different name and logo, so people can tell it apart from the original Le Panier de Sous. The license covers the code, not the CoWallet name or logo.
 
 ## License
 

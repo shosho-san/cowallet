@@ -82,8 +82,8 @@ export default function Layout({ children }) {
 
         {/* Logo */}
         <div className="pt-8 pb-4 px-4 border-b border-white/10 flex flex-col items-center">
-          <img src="/logo-white1.png" alt="CoWallet" className="w-24 object-contain mb-3" />
-          <p className="text-white font-bold text-lg">CoWallet</p>
+          <img src="/logo-white1.png" alt="Le Panier de Sous" className="w-24 object-contain mb-3" />
+          <p className="text-white font-bold text-lg">Le Panier de Sous</p>
           <p className="text-violet-200 text-xs capitalize">{user?.displayName ?? user?.username}</p>
         </div>
 

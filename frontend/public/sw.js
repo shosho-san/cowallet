@@ -1,9 +1,9 @@
 self.addEventListener('push', (event) => {
   let data = {}
-  try { data = event.data ? event.data.json() : {} } catch { data = { title: 'CoWallet', body: event.data?.text() || '' } }
+  try { data = event.data ? event.data.json() : {} } catch { data = { title: 'Le Panier de Sous', body: event.data?.text() || '' } }
 
   // Support Declarative Web Push format (iOS 18.4+) and legacy format
-  const title = (data.notification && data.notification.title) || data.title || 'CoWallet'
+  const title = (data.notification && data.notification.title) || data.title || 'Le Panier de Sous'
   const body  = (data.notification && data.notification.body)  || data.body  || ''
   const url   = (data.notification && data.notification.navigate) || data.url || '/'
 

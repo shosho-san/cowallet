@@ -338,7 +338,7 @@ async def lifespan(app: FastAPI):
 
 # Documentation de l'API (/docs) seulement avec DEBUG=1 : inutile en usage normal, et elle détaille l'API
 _DEBUG = os.environ.get("DEBUG", "") == "1"
-app = FastAPI(title="CoWallet", lifespan=lifespan,
+app = FastAPI(title="Le Panier de Sous", lifespan=lifespan,
               docs_url="/docs" if _DEBUG else None, redoc_url="/redoc" if _DEBUG else None,
               openapi_url="/openapi.json" if _DEBUG else None)
 app.state.limiter = limiter

@@ -433,7 +433,7 @@
     "notif_reminder": "Reminder on the 28th",
     "notif_reminder_hint": "Prepare next month if it doesn't exist yet",
     "notif_blocked": "Notifications blocked in browser",
-    "notif_unsupported": "This browser can't receive notifications. On iPhone, add CoWallet to your Home Screen, then open it from its icon.",
+    "notif_unsupported": "This browser can't receive notifications. On iPhone, add Le Panier de Sous to your Home Screen, then open it from its icon.",
     "notif_types_hint": "Your choices apply on all your devices.",
     "notif_test": "Test a notification",
     "notif_test_body": "Notifications are working!",

@@ -38,8 +38,8 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-violet-600 to-indigo-700 px-6 pt-4 sm:pt-10 pb-8">
       {/* Logo */}
       <div className="mb-6 text-center">
-        <img src="/logo-white1.png" alt="CoWallet" className="w-32 object-contain mx-auto mb-5" />
-        <h1 className="text-3xl font-bold text-white">CoWallet</h1>
+        <img src="/logo-white1.png" alt="Le Panier de Sous" className="w-32 object-contain mx-auto mb-5" />
+        <h1 className="text-3xl font-bold text-white">Le Panier de Sous</h1>
         <p className="text-violet-200 mt-1 text-sm">{t('login.tagline')}</p>
       </div>
 
