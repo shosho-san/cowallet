@@ -44,7 +44,10 @@ def _make_app(session):
 @pytest.fixture(autouse=True)
 def _reset_rate_limits():
     # Les limites (connexion, inscription, invitations) sont comptées en mémoire : chaque test repart de zéro
+    from app import account_throttle
     limiter.reset()
+    with account_throttle._lock:
+        account_throttle._attempts.clear()
     yield
 
 

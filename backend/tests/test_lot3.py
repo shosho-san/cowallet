@@ -114,6 +114,8 @@ def test_manual_import_screen_sends_psu_headers(client, db, monkeypatch):
     seen = []
     monkeypatch.setattr(enablebanking, "get_transactions", lambda acc, f, t=None, h=None: seen.append(h) or [])
     from app import limiter as limiter_module   # requête arrivée par notre proxy (adresse privée)
+    import ipaddress
+    monkeypatch.setattr(limiter_module, "_TRUSTED", [ipaddress.ip_network("10.0.0.21/32")])
     monkeypatch.setattr(limiter_module, "get_remote_address", lambda request: "10.0.0.21")
     r = client.get("/api/bank/transactions?from_date=2026-10-01&to_date=2026-10-31",
                    headers={**headers(token), "X-Forwarded-For": "203.0.113.9", "User-Agent": "iPhone Safari"})

@@ -139,7 +139,10 @@ def _request(headers):
                     "client": ("10.0.0.21", 1234)})
 
 
-def test_rate_limit_is_per_visitor():
+def test_rate_limit_is_per_visitor(monkeypatch):
+    import ipaddress
+    from app import limiter as limiter_module
+    monkeypatch.setattr(limiter_module, "_TRUSTED", [ipaddress.ip_network("10.0.0.21/32")])
     # Derrière notre proxy (adresse privée) : la dernière adresse publique ajoutée à X-Forwarded-For
     assert client_ip(_request({"X-Forwarded-For": "198.51.100.2, 10.0.0.21"})) == "198.51.100.2"
     assert client_ip(_request({})) == "10.0.0.21"

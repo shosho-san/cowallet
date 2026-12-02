@@ -17,6 +17,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
+      - run: sudo install -d -o "$(id -u)" -g "$(id -g)" /data
       - run: pytest -q
       - run: pip install pip-audit
       - run: pip-audit -r requirements.txt
@@ -25,11 +26,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t cowallet-security:test .
-      - uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with:
-          image-ref: cowallet-security:test
-          severity: HIGH,CRITICAL
-          exit-code: '1'
+      - name: Scan image with Trivy
+        run: |
+          docker save cowallet-security:test -o "$RUNNER_TEMP/cowallet-image.tar"
+          docker run --rm -v "$RUNNER_TEMP/cowallet-image.tar:/scan/image.tar:ro" aquasec/trivy:0.65.0 image --input /scan/image.tar --severity HIGH,CRITICAL --exit-code 1
   codeql:
     runs-on: ubuntu-latest
     permissions:
