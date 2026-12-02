@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from .database import engine, get_db
 from . import models
 from .auth import get_current_user_optional
-from .routers import auth, months, charges, setup, export, stats, settings, categories, payment_methods, users, groups, budget, push, bank, search
+from .routers import auth, passkeys, months, charges, setup, export, stats, settings, categories, payment_methods, users, groups, budget, push, bank, search
 from .scheduler import create_scheduler
 
 models.Base.metadata.create_all(bind=engine)
@@ -349,6 +349,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 api_router = APIRouter(prefix="/api")
 api_router.include_router(setup.router)
 api_router.include_router(auth.router)
+api_router.include_router(passkeys.router)
 api_router.include_router(users.router)
 api_router.include_router(groups.router)
 api_router.include_router(months.router)

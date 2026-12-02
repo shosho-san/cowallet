@@ -83,6 +83,8 @@ def delete_account(
         db.delete(conn)
     db.query(models.BudgetEntry).filter_by(user_id=uid).delete()
     db.query(models.PushSubscription).filter_by(user_id=uid).delete()
+    db.query(models.PasskeyCredential).filter_by(user_id=uid).delete()
+    db.query(models.WebAuthnChallenge).filter_by(user_id=uid).delete()
     db.query(models.AppConfig).filter_by(key=f"budget_seeded:{uid}").delete()
     # Ses validations de mois ne pointent plus vers un compte disparu
     db.query(models.Month).filter_by(validated_by=uid).update({"validated_by": None})

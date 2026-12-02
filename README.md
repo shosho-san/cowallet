@@ -193,6 +193,18 @@ All variables are optional. The app runs without any of them.
 | `ENABLEBANKING_PRIVATE_KEY_PATH` | Path to the RSA private key inside the container - required for bank sync |
 | `AUTO_IMPORT` | Set to `0` to disable the automatic morning import (e.g. on a test instance sharing the bank connection: banks limit reads to about 4 per day) |
 
+## Passkey MFA
+
+Each account can enable MFA independently from **Settings → My account → Passkeys**. Cowallet keeps the password as the first factor and requires a WebAuthn passkey after it on every new sign-in once one is registered. Passkeys are stored per account in the SQLite database.
+
+For this deployment, keep the relying-party domain and exact HTTPS origin set to:
+
+    WEBAUTHN_RP_ID=panier.shosho.ovh
+    WEBAUTHN_ORIGIN=https://panier.shosho.ovh
+    WEBAUTHN_RP_NAME=Le Panier de Sous
+
+The defaults match this domain. Change them if the public hostname changes. Registration and sign-in require HTTPS and a browser/authenticator that supports passkeys. Register a second passkey on another device before removing the only one.
+
 ## Tech Stack
 
 - **Frontend** - React, Vite, Tailwind CSS, Recharts, PWA

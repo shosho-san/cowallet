@@ -79,6 +79,12 @@ export const api = {
   registrationStatus:   ()      => request('/setup/registration-status'),
   setup:                (data)  => request('/setup', { method: 'POST', body: JSON.stringify(data) }),
   login:           (u, p)       => request('/auth/login', { method: 'POST', body: JSON.stringify({ username: u, password: p }) }),
+  passkeyLoginOptions:  (pending_id) => request('/passkeys/login/options', { method: 'POST', body: JSON.stringify({ pending_id }) }),
+  passkeyLoginVerify:   (pending_id, credential) => request('/passkeys/login/verify', { method: 'POST', body: JSON.stringify({ pending_id, credential }) }),
+  getPasskeys:          () => request('/passkeys'),
+  passkeyRegisterOptions: (password, name) => request('/passkeys/register/options', { method: 'POST', body: JSON.stringify({ password, name }) }),
+  passkeyRegisterVerify: (challenge_id, name, credential) => request('/passkeys/register/verify', { method: 'POST', body: JSON.stringify({ challenge_id, name, credential }) }),
+  deletePasskey:        (credential_id, password) => request(`/passkeys/${encodeURIComponent(credential_id)}`, { method: 'DELETE', body: JSON.stringify({ password }) }),
   register:        (u, p)       => request('/users/register', { method: 'POST', body: JSON.stringify({ username: u, password: p }) }),
   deleteAccount:   (password)   => request('/users/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
 

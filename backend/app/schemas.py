@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, field_validator
-from typing import Annotated, Literal, Optional, List
+from typing import Annotated, Literal, Optional, List, Any
 
 # Bornes des saisies : un texte de plusieurs Mo ou un mois 13 est refusé proprement (422), pas en erreur 500
 Username = Annotated[str, Field(max_length=50)]
@@ -48,6 +48,31 @@ class TokenResponse(BaseModel):
     username: str
     display_name: Optional[str] = None
     group_id: Optional[int] = None
+
+class MFARequiredResponse(BaseModel):
+    mfa_required: Literal[True] = True
+    pending_id: str
+
+LoginResponse = TokenResponse | MFARequiredResponse
+
+class PasskeyRegistrationOptionsRequest(BaseModel):
+    password: Annotated[str, Field(max_length=200)]
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+
+class PasskeyRegistrationVerifyRequest(BaseModel):
+    challenge_id: Annotated[str, Field(max_length=64)]
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+    credential: dict[str, Any]
+
+class PasskeyLoginOptionsRequest(BaseModel):
+    pending_id: Annotated[str, Field(max_length=64)]
+
+class PasskeyLoginVerifyRequest(BaseModel):
+    pending_id: Annotated[str, Field(max_length=64)]
+    credential: dict[str, Any]
+
+class PasskeyDeleteRequest(BaseModel):
+    password: Annotated[str, Field(max_length=200)]
 
 
 # --- Groups ---

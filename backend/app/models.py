@@ -1,6 +1,7 @@
 import secrets
+from datetime import datetime
 
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, UniqueConstraint, LargeBinary, DateTime
 from sqlalchemy.orm import relationship
 
 from .database import Base
@@ -25,6 +26,29 @@ class User(Base):
 
     def get_display_name(self):
         return self.display_name if self.display_name else self.username
+
+
+class PasskeyCredential(Base):
+    __tablename__ = "passkey_credentials"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    credential_id = Column(LargeBinary, nullable=False, unique=True)
+    public_key = Column(LargeBinary, nullable=False)
+    sign_count = Column(Integer, nullable=False, default=0)
+    name = Column(String(60), nullable=False)
+    transports = Column(String, nullable=False, default="[]")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class WebAuthnChallenge(Base):
+    __tablename__ = "webauthn_challenges"
+
+    id = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    purpose = Column(String(32), nullable=False)
+    challenge = Column(LargeBinary, nullable=True)
+    expires_at = Column(DateTime, nullable=False)
 
 
 class AppConfig(Base):

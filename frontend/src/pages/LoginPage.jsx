@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { tError } from '../utils/tError'
+import { getPasskeyAssertion } from '../utils/passkeys'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -14,6 +15,7 @@ export default function LoginPage() {
   const [error, setError]       = useState('')
   const [loading, setLoading]   = useState(false)
   const [registrationOpen, setRegistrationOpen] = useState(false)
+  const [pendingId, setPendingId] = useState('')
 
   useEffect(() => {
     api.registrationStatus().then(d => setRegistrationOpen(d.open)).catch(() => {})
@@ -25,10 +27,32 @@ export default function LoginPage() {
     setLoading(true)
     try {
       const data = await api.login(username.trim(), password)
+      if (data.mfa_required) {
+        setPendingId(data.pending_id)
+        setPassword('')
+      } else {
+        login(data)
+        navigate('/months', { replace: true })
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handlePasskey() {
+    setError('')
+    setLoading(true)
+    try {
+      if (!window.isSecureContext || !navigator.credentials) throw new Error('Passkeys are unavailable in this browser')
+      const options = await api.passkeyLoginOptions(pendingId)
+      const credential = await getPasskeyAssertion(options.public_key)
+      const data = await api.passkeyLoginVerify(pendingId, credential)
       login(data)
       navigate('/months', { replace: true })
     } catch (err) {
-      setError(err.message)
+      setError(err.message || 'Passkey verification failed')
     } finally {
       setLoading(false)
     }
@@ -47,7 +71,18 @@ export default function LoginPage() {
       <div className="w-full max-w-sm bg-white rounded-3xl p-8 shadow-2xl">
         <h2 className="text-xl font-semibold text-slate-800 mb-6">{t('login.title')}</h2>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {pendingId ? (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">{t('login.passkey_prompt')}</p>
+            {error && <div role="alert" className="bg-red-50 text-red-600 text-sm px-4 py-3 rounded-xl">{tError(t, error)}</div>}
+            <button type="button" onClick={handlePasskey} disabled={loading}
+              className="w-full py-4 rounded-2xl bg-violet-600 text-white font-semibold text-base shadow-lg shadow-violet-200 active:scale-95 transition disabled:opacity-60">
+              {loading ? t('login.passkey_wait') : t('login.passkey_button')}
+            </button>
+            <button type="button" onClick={() => { setPendingId(''); setError('') }}
+              className="w-full py-2 text-sm text-slate-500">{t('login.back_to_password')}</button>
+          </div>
+        ) : <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-600 mb-1.5">
               {t('login.field_username')}
@@ -92,9 +127,9 @@ export default function LoginPage() {
           >
             {loading ? t('login.btn_loading') : t('login.btn_login')}
           </button>
-        </form>
+        </form>}
 
-        {registrationOpen && (
+        {registrationOpen && !pendingId && (
           <p className="text-center text-sm text-slate-500 mt-6">
             {t('login.no_account')}{' '}
             <Link to="/register" className="text-violet-600 font-medium">{t('login.btn_register')}</Link>

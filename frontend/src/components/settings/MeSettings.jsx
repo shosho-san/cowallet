@@ -3,6 +3,7 @@ import { tError } from '../../utils/tError'
 import Section from './Section'
 import Field from './Field'
 import Input from './Input'
+import PasskeySettings from './PasskeySettings'
 
 // Rubrique Profil : prénom et carte, mot de passe, langue, suppression du compte
 export default function MeSettings({
@@ -42,6 +43,7 @@ export default function MeSettings({
         </>)}
       </Section>
     </form>
+    <PasskeySettings />
     {/* Language */}
     <Section title={t('settings.section_language')}>
       <div className="flex gap-2">
