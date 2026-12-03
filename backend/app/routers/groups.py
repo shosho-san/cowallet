@@ -29,9 +29,7 @@ DEFAULT_CATEGORIES = {
         ("Savings",       "💰", "#eab308", 7),
         ("Other",         "📦", "#94a3b8", 8),
     ],
-    "fr": [
-        ("Courses alimentaires", "🛒", "#10b981", 0),
-    ],
+    "fr": bank_categories.FRENCH_CATALOG,
 }
 
 DEFAULT_PAYMENT_METHODS = {
@@ -41,6 +39,8 @@ DEFAULT_PAYMENT_METHODS = {
 
 
 def seed_bank_categories(db, group_id, lang):
+    if lang == "fr":
+        return  # Le catalogue français complet est installé par _seed_group ou la migration.
     existing = db.query(models.Category).filter_by(group_id=group_id).all()
     names = {category.name for category in existing}
     order = max((category.sort_order or 0 for category in existing), default=-1) + 1

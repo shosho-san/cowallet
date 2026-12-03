@@ -347,11 +347,11 @@ with engine.begin() as conn:
             db.flush()
 
     migrated = conn.execute(text(
-        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('fr_category_catalog_v2', '1')"
+        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('fr_category_catalog_v3', '1')"
     ))
     if migrated.rowcount:
         from .category_migration import update_french_catalog
-        update_french_catalog(conn)
+        update_french_catalog(conn, groups.APP_LANG)
 
 
 @asynccontextmanager

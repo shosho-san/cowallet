@@ -1,10 +1,12 @@
 """Mise à jour des catégories françaises livrées avec les premiers budgets."""
 from sqlalchemy import text
+from .bank_categories import FRENCH_CATALOG
 
 
-def update_french_catalog(conn):
+def update_french_catalog(conn, app_lang):
     # Le nom et le style d'origine distinguent les catégories prédéfinies.
     for name, icon, color in (
+        ("Animaux", "🐾", "#65a30d"), ("Hygiène et beauté", "🧴", "#db2777"),
         ("Maison", "🏠", "#3b82f6"), ("Voiture", "🚗", "#f97316"),
         ("Divertissement", "🎬", "#a855f7"), ("Projet", "🎯", "#ef4444"),
         ("Voyage", "✈️", "#06b6d4"), ("Santé", "❤️", "#ec4899"),
@@ -14,28 +16,54 @@ def update_french_catalog(conn):
             UPDATE categories SET archived=1 WHERE name=:name AND icon=:icon AND color=:color
         """), {"name": name, "icon": icon, "color": color})
 
-    old = "Alimentation"
-    new = "Courses alimentaires"
-    rows = conn.execute(text("""
-        SELECT id, group_id FROM categories
-        WHERE name=:old AND icon='🛒' AND color='#10b981' AND group_id IS NOT NULL AND archived=0
-    """), {"old": old}).fetchall()
-    for category_id, group_id in rows:
-        params = {"category_id": category_id, "g": group_id, "old": old, "new": new}
-        target = conn.execute(text("""
-            SELECT id FROM categories WHERE group_id=:g AND name=:new AND archived=0
-        """), params).first()
-        if target:
-            conn.execute(text("UPDATE categories SET archived=1 WHERE id=:category_id"), params)
-        else:
-            conn.execute(text("UPDATE categories SET name=:new WHERE id=:category_id"), params)
-        for table in ("charges", "bank_transactions"):
-            conn.execute(text(f"""
-                UPDATE {table} SET category=:new WHERE category=:old
-                  AND month_id IN (SELECT id FROM months WHERE group_id=:g)
-            """), params)
-        conn.execute(text("""
-            UPDATE budget_entries SET category=:new WHERE category=:old AND user_id IN (
-                SELECT user1_id FROM groups WHERE id=:g UNION SELECT user2_id FROM groups WHERE id=:g
-            )
+    renames = {
+        "Courses alimentaires": "Alimentation",
+        "Restaurants et cafés": "Restaurant",
+        "Transports": "Transport",
+        "Prêt immobilier": "Crédit immobilier",
+        "Assurances": "Assurance",
+        "Retrait d’espèces": "Retrait d'espèces",
+        "Téléphone et Internet": "Téléphone et internet",
+        "Virement interne": "Virements internes",
+    }
+    for (group_id,) in conn.execute(text("SELECT id FROM groups")).fetchall():
+        names = {row[0] for row in conn.execute(text(
+            "SELECT name FROM categories WHERE group_id=:g"
+        ), {"g": group_id})}
+        if app_lang != "fr" and not names.intersection({"Alimentation", *renames}):
+            continue
+        for old, new in renames.items():
+            if old in names:
+                rename_category(conn, group_id, old, new)
+        for name, icon, color, order in FRENCH_CATALOG:
+            params = {"g": group_id, "name": name, "icon": icon, "color": color, "ord": order}
+            existing = conn.execute(text("""
+                SELECT id FROM categories WHERE group_id=:g AND name=:name ORDER BY archived, id LIMIT 1
+            """), params).first()
+            if existing:
+                conn.execute(text("UPDATE categories SET archived=0, sort_order=:ord WHERE id=:id"),
+                             {"id": existing[0], "ord": order})
+            else:
+                conn.execute(text("""
+                    INSERT INTO categories (group_id, name, icon, color, sort_order, archived)
+                    VALUES (:g, :name, :icon, :color, :ord, 0)
+                """), params)
+
+
+def rename_category(conn, group_id, old, new):
+    params = {"g": group_id, "old": old, "new": new}
+    target = conn.execute(text("SELECT id FROM categories WHERE group_id=:g AND name=:new"), params).first()
+    if target:
+        conn.execute(text("UPDATE categories SET archived=1 WHERE group_id=:g AND name=:old"), params)
+    else:
+        conn.execute(text("UPDATE categories SET name=:new WHERE group_id=:g AND name=:old"), params)
+    for table in ("charges", "bank_transactions"):
+        conn.execute(text(f"""
+            UPDATE {table} SET category=:new WHERE category=:old
+              AND month_id IN (SELECT id FROM months WHERE group_id=:g)
         """), params)
+    conn.execute(text("""
+        UPDATE budget_entries SET category=:new WHERE category=:old AND user_id IN (
+            SELECT user1_id FROM groups WHERE id=:g UNION SELECT user2_id FROM groups WHERE id=:g
+        )
+    """), params)
