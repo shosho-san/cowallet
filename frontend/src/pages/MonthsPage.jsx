@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { useFmt } from '../hooks/useFmt'
-import MonthForm from '../components/MonthForm'
+const MonthForm = lazy(() => import('../components/MonthForm'))
 import { useArm } from '../hooks/useArm'
 
 const NOW = new Date()
@@ -62,7 +62,7 @@ function CurrentCard({ month, config, myKey, onOpen, onCategorize, t }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-wider text-violet-600 uppercase">{t('months.in_progress')}</p>
-            <h3 className="text-xl font-extrabold text-slate-900 whitespace-nowrap">{month.label}</h3>
+            <h2 className="text-xl font-extrabold text-slate-900 whitespace-nowrap">{month.label}</h2>
             <p className="text-sm text-slate-500">{t('months.total_split', { amount: fmt(month.total), split: `${month.user1_share}/${100 - month.user1_share}` })}</p>
           </div>
           <div className="text-right shrink-0">
@@ -290,14 +290,14 @@ export default function MonthsPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
               </svg>
             </div>
-            <h3 className="text-xl font-bold text-slate-800 mb-2 text-center">
+            <h2 className="text-xl font-bold text-slate-800 mb-2 text-center">
               {config?.user2_username
                 ? t('months.empty_welcome_two', {
                     user1: user?.displayName ?? user?.username,
                     user2: user?.username === (config.user1_login ?? config.user1_username) ? config.user2_username : config.user1_username
                   })
                 : t('months.empty_welcome', { name: user?.displayName ?? user?.username })}
-            </h3>
+            </h2>
             <p className="text-slate-500 text-sm text-center max-w-xs mb-7">
               {t('months.empty_hint')}
             </p>
@@ -387,12 +387,12 @@ export default function MonthsPage() {
         </button>
       )}
 
-      <MonthForm
+      {showForm && <Suspense fallback={null}><MonthForm
         open={showForm}
         config={config}
         onClose={() => setShowForm(false)}
         onCreated={handleMonthCreated}
-      />
+      /></Suspense>}
     </div>
   )
 }

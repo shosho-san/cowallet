@@ -165,7 +165,19 @@ def test_spa_refuses_files_outside_frontend(tmp_path, monkeypatch):
     (tmp_path / "secret.pem").write_text("CLE")
     monkeypatch.setattr(main, "_FRONTEND_DIST", front)
     import asyncio
-    body = lambda p: asyncio.run(main.spa_handler(p)).path
-    assert body("sw.js").endswith("sw.js")
-    assert body("../secret.pem").endswith("index.html")
-    assert body("months/12").endswith("index.html")
+    from fastapi.responses import FileResponse, JSONResponse
+
+    def response(path):
+        return asyncio.run(main.spa_handler(path))
+
+    for path in ("../secret.pem", "missing.js", "api/missing"):
+        result = response(path)
+        assert isinstance(result, JSONResponse)
+        assert result.status_code == 404
+        assert b"CLE" not in result.body
+
+    for path, filename in (("sw.js", "sw.js"), ("months/12", "index.html"),
+                           ("bank/callback", "index.html"), ("bank/import/12", "index.html")):
+        result = response(path)
+        assert isinstance(result, FileResponse)
+        assert result.path == str(front / filename)

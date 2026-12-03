@@ -578,6 +578,7 @@
     "enable": "Activer"
   },
   "common": {
+    "close": "Fermer",
     "back": "Retour",
     "logout": "Se déconnecter"
   },

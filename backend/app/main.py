@@ -460,12 +460,15 @@ async def spa_handler(full_path: str):
         try:
             candidate = (_FRONTEND_DIST / full_path).resolve()
         except (ValueError, OSError):   # caractère nul ou chemin illisible : page de l'application
-            return FileResponse(str(_FRONTEND_DIST / "index.html"))
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
         # Jamais de fichier hors du dossier du front (chemins avec « .. »)
         if full_path and candidate.is_relative_to(_FRONTEND_DIST.resolve()) and candidate.is_file():
             headers = {}
             if full_path in ("sw.js",) or full_path.endswith(".webmanifest"):
                 headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             return FileResponse(str(candidate), headers=headers)
+        import re
+        if not re.fullmatch(r"(?:|setup|login|register|group-setup|invite/[^/]+|months(?:/[^/]+)?|history|search|budget|settings(?:/[^/]+)?|bank/callback|bank/import/[^/]+)/?", full_path):
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
         return FileResponse(str(_FRONTEND_DIST / "index.html"))
     return {"detail": "Frontend not available"}
