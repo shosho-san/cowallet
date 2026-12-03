@@ -400,6 +400,37 @@ def get_month_transactions(
     ]
 
 
+class PaypalDetails(BaseModel):
+    date: datetime.date
+    merchant: Annotated[str, Field(min_length=1, max_length=300)]
+
+
+@router.patch("/transactions/{tx_id}/paypal-details")
+def complete_paypal(tx_id: int, body: PaypalDetails, db: Session = Depends(get_db),
+                    group: models.Group = Depends(get_current_group)):
+    tx = db.query(models.BankTransaction).join(models.Month).filter(
+        models.Month.group_id == group.id, models.BankTransaction.id == tx_id,
+    ).first()
+    if not tx:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    merchant = body.merchant.strip()
+    if not merchant:
+        raise HTTPException(status_code=422, detail="Missing merchant")
+    if tx.paypal_id or (tx.source_provider and not paypal_matching.is_wallet(tx.source_provider)):
+        raise HTTPException(status_code=409, detail="Not a PayPal payment")
+    if bank_sync.valid_day(tx.date) and tx.description.strip():
+        raise HTTPException(status_code=409, detail="Payment already complete")
+    if not bank_sync.valid_day(tx.date):
+        tx.date = body.date.isoformat()
+    if not tx.description.strip():
+        tx.description = merchant
+    tx.source_provider = tx.source_provider or "PayPal"
+    db.flush()
+    paypal_matching.reconcile(db, group.id)
+    db.commit()
+    return {"updated": True}
+
+
 @router.post("/transactions/{bank_id}/paypal/{wallet_id}")
 def match_paypal(bank_id: int, wallet_id: int, db: Session = Depends(get_db),
                  group: models.Group = Depends(get_current_group)):

@@ -2,6 +2,7 @@
 import os
 import time
 import datetime
+from urllib.parse import quote
 import httpx
 import jwt
 
@@ -175,3 +176,10 @@ def get_transactions(account_id: str, date_from: str, date_to: str = None, psu_h
             break
         params = {**params, "continuation_key": key}
     return result
+
+
+def get_transaction_detail(account_id, transaction_id, psu_headers):
+    url = f"{BASE_URL}/accounts/{quote(account_id, safe='')}/transactions/{quote(transaction_id, safe='')}"
+    response = httpx.get(url, headers={**_headers(), **psu_headers}, timeout=5)
+    response.raise_for_status()
+    return response.json()

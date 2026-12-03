@@ -329,3 +329,37 @@ def test_paypal_legacy_and_ambiguous_choice(client, db):
     assert client.post(url, headers=headers(token)).status_code == 409
     assert db.query(models.BankTransaction).count() == 2
     assert bank.description == "Librairie" and bank.note == "Déjà vérifié"
+
+
+def test_paypal_sparse_list_repairs_imported_payment(client, db, monkeypatch):
+    token, group, (month,) = _setup(client, db)
+    conn = db.query(models.BankConnection).one()
+    conn.provider_name = "PayPal"
+    old = _tx(db, month, "pp", "", amount=36.34, date="")
+    old.source_provider = "PayPal"
+    old.source_user_id = group.user1_id
+    old.note = "à garder"
+    db.commit()
+    raw = _eb("pp", "", 36.34)
+    del raw["booking_date"]
+    raw["transaction_date"] = "2026-10-11"
+    monkeypatch.setattr(enablebanking, "get_transactions", lambda *args: [raw])
+    monkeypatch.setattr(enablebanking, "get_transaction_detail",
+                        lambda *args: {"creditor": {"name": "Uber Payments BV"}})
+    items = bank_sync.fetch_transactions(db, conn, "2026-10-01", psu_headers={"Psu-Ip-Address": "127.0.0.1"})
+    assert items[0]["date"] == "2026-10-11"
+    assert items[0]["description"] == "Uber Payments BV"
+    bank_sync.add_transactions(db, group, month, [{**items[0], "saltedge_id": "pp"}], conn)
+    assert db.query(models.BankTransaction).one().id == old.id
+    assert (old.date, old.description, old.note) == ("2026-10-11", "Uber Payments BV", "à garder")
+
+
+def test_complete_missing_paypal_from_receipt(client, db):
+    token, _, (month,) = _setup(client, db)
+    debit = _tx(db, month, "bank", "PayPal Europe S.a.r.l", date="2026-10-13")
+    wallet = _tx(db, month, "paypal", "", date="")
+    response = client.patch(f"/api/bank/transactions/{wallet.id}/paypal-details", headers=headers(token),
+                            json={"date": "2026-10-11", "merchant": "AliExpress"})
+    assert response.status_code == 200
+    options = client.get(f"/api/bank/months/{month.id}/transactions", headers=headers(token)).json()
+    assert next(row for row in options if row["id"] == debit.id)["paypal_candidates"][0]["id"] == wallet.id
