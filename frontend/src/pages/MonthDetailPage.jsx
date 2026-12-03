@@ -23,7 +23,7 @@ export default function MonthDetailPage() {
   const { t } = useTranslation()
   const { id }         = useParams()
   const navigate       = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { config }     = useAuth()
   const { categoriesMap, categories } = useCategoriesMap()
 
@@ -60,6 +60,17 @@ export default function MonthDetailPage() {
   }, [id])
 
   useEffect(() => { window.scrollTo(0, 0); load() }, [load])
+
+  useEffect(() => {
+    const recordId = searchParams.get('charge')
+    if (!recordId || !month || String(month.id) !== id) return
+    const record = month.charges.find(item => String(item.id) === recordId)
+    if (record) setChargeOptions(record)
+    const next = new URLSearchParams(searchParams)
+    next.delete('charge')
+    setSearchParams(next, { replace: true })
+  }, [month, id, searchParams, setSearchParams])
+
 
   // Voisins : months est trié desc, donc index-1 = plus récent, index+1 = plus ancien
   const currentIdx = months.findIndex(m => String(m.id) === String(id))

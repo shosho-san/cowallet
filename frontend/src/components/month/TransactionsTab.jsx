@@ -53,6 +53,17 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
 
   useEffect(() => { load() }, [load])
 
+  useEffect(() => {
+    const recordId = searchParams.get('transaction')
+    if (!recordId || loading || loadError) return
+    const record = transactions.find(item => String(item.id) === recordId)
+    if (record) setOpenTx(record)
+    const next = new URLSearchParams(searchParams)
+    next.delete('transaction')
+    setSearchParams(next, { replace: true })
+  }, [transactions, loading, loadError, searchParams, setSearchParams])
+
+
   // fields : { category }, { note } ou les deux (la fenêtre envoie la note seulement si elle a changé)
   async function handleSave(tx, fields) {
     try {

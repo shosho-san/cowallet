@@ -111,7 +111,7 @@ export default function SearchPage() {
             <ul className="divide-y divide-slate-50">
               {res.charges.map(c => (
                 <li key={`c${c.id}`}>
-                  <button onClick={() => navigate(`/months/${c.month_id}`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
+                  <button onClick={() => navigate(`/months/${c.month_id}?charge=${c.id}`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
                     {dot(c.category)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-900 truncate">{c.label}</span>
@@ -133,7 +133,7 @@ export default function SearchPage() {
             <ul className="divide-y divide-slate-50">
               {res.transactions.map(tx => (
                 <li key={`t${tx.id}`}>
-                  <button onClick={() => navigate(`/months/${tx.month_id}?tab=transactions`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
+                  <button onClick={() => navigate(`/months/${tx.month_id}?tab=transactions&transaction=${tx.id}`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
                     {dot(tx.category)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-900 truncate">{tx.description}</span>
