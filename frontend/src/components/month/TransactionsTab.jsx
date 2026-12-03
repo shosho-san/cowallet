@@ -254,7 +254,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
               {day.txs.map(tx => {
                 const cat = tx.category ? categoriesMap.get(tx.category) : null
                 const title = transactionListLabel(tx)
-                const owner = tx.card_owner || tx.source_user_name
+                const owner = tx.user_tag || tx.card_owner
                 const kind = txKind(tx)
                 return (
                   <button key={tx.id} onClick={() => setOpenTx(tx)}
