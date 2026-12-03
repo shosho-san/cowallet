@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import i18n from '../src/i18n/i18n'
-import { txLabel, txKind, txKindLabel, txDay } from '../src/components/month/transactions'
+import { transactionListLabel, txLabel, txKind, txKindLabel, txDay } from '../src/components/month/transactions'
 
 const t = i18n.t.bind(i18n)
 
@@ -29,4 +29,13 @@ describe('libellés des transactions', () => {
     expect(txDay({ date: '2026-09-17', purchase_date: '2026-09-15' })).toBe('2026-09-15')
     expect(txDay({ date: '2026-09-17', purchase_date: null })).toBe('2026-09-17')
   })
+})
+
+it('compacts statement metadata in the list and keeps the merchant, location and transfer purpose', () => {
+  const label = description => transactionListLabel({ description })
+  expect(label('CARTE 123456 CB EPICERIE DU 20 26/11/26 CBLM SAM EXEMPLE')).toBe('EPICERIE DU 20')
+  expect(label('RETRAIT DAB 123456 CB RETRAIT DU 26/11 PARIS')).toBe('Retrait PARIS')
+  expect(label('CB RETRAIT DU 26/11')).toBe('Retrait')
+  expect(label('VIREMENT INSTANTANE\nVIR INST M EXEMPLE\nLoyer novembre\nIPR000123')).toBe('M EXEMPLE Loyer novembre')
+  expect(label('Achat 2026 édition limitée')).toBe('Achat 2026 édition limitée')
 })

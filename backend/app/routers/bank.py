@@ -1,4 +1,6 @@
 import datetime
+import re
+import unicodedata
 import hmac
 import secrets
 import time
@@ -374,6 +376,17 @@ def import_transactions(
     return bank_sync.add_transactions(db, group, month, [tx.model_dump() for tx in body.transactions], conn)
 
 
+def _holder_key(name):
+    plain = unicodedata.normalize("NFKD", name.casefold())
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    return tuple(sorted(re.findall(r"[^\W_]+", plain)))
+
+
+def _holder_tag(description, aliases):
+    holder = re.search(r"\bCBLM[ \t]+([^\r\n]+)\s*$", description or "", re.I)
+    return aliases.get(_holder_key(holder[1])) if holder else None
+
+
 @router.get("/months/{month_id}/transactions")
 def get_month_transactions(
     month_id: int,
@@ -388,11 +401,25 @@ def get_month_transactions(
         models.BankTransaction.date.desc()
     ).all()
     # « 4242 » -> « Camille » : qui a payé, d'après les cartes renseignées dans Réglages › Compte
+    members = {}
+    aliases = {}
+    card_tags = {}
     owners = {}
     for u in (group.user1, group.user2):
-        for digits in ((u.card_digits or "").split(",") if u else []):
+        if not u:
+            continue
+        members[u.id] = u.username
+        configured = db.get(models.AppConfig, f"bank_holder:{u.id}")
+        for name in (u.get_display_name(), u.username, configured.value if configured else ""):
+            if key := _holder_key(name):
+                if key in aliases and aliases[key] != u.username:
+                    aliases[key] = None
+                else:
+                    aliases[key] = u.username
+        for digits in (u.card_digits or "").split(","):
             if digits.strip():
                 owners[digits.strip()] = u.get_display_name()
+                card_tags[digits.strip()] = u.username
 
     transfers = transfer_matching.candidates(db, group.id) if any(
         tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
@@ -420,6 +447,8 @@ def get_month_transactions(
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
             "source_provider": tx.source_provider,
+            "user_tag": (_holder_tag(tx.description, aliases) or card_tags.get(tx.card_last4 or "")
+                         or members.get(tx.source_user_id)),
             "transfer": tx.transfer,
             "transfer_candidates": [{"id": c.id, "merchant": c.description, "date": c.date,
                                      "account": transfer_matching.account(c)} for c in transfers.get(tx, [])],
