@@ -38,7 +38,7 @@ function PaypalRepair({ tx, onComplete, t }) {
 // Une transaction touchée : une note libre (à quoi correspond un prélèvement PayPal), sa catégorie en gros boutons,
 // et sa suppression rangée ici plutôt que sur chaque ligne. La note s'enregistre en fermant la fenêtre ou en
 // choisissant une catégorie, sans bouton à part.
-export default function TransactionSheet({ tx, categories, onCompletePaypal, onMatchPaypal, onSave, onDelete, onClose, t }) {
+export default function TransactionSheet({ tx, categories, onCompletePaypal, onMatchPaypal, onMatchTransfer, onSave, onDelete, onClose, t }) {
   const fmt = useFmt()
   const { i18n } = useTranslation()
   const [armed, confirm] = useArm()
@@ -49,6 +49,8 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
     setProfessional(Boolean(tx?.is_professional))
   }, [tx?.id, tx?.note, tx?.is_professional])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
+  const transferOptions = tx.transfer_candidates?.length > 0
+  const options = transferOptions ? tx.transfer_candidates : tx.paypal_candidates
   const noteChanged = note.trim() !== (tx.note ?? '')
   const edits = {}
   if (noteChanged) edits.note = note.trim() || null
@@ -67,17 +69,23 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
             <p className="text-sm text-slate-500 mt-0.5 first-letter:uppercase">{date}{kind && ` · ${kind}`}</p>
           </div>
           <p className={`text-lg font-extrabold tabular-nums whitespace-nowrap ${tx.amount < 0 ? 'text-emerald-600' : 'text-slate-900'}`}>
-            {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.amount)}
+            {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.transfer?.amount ?? tx.amount)}
           </p>
         </div>
         <BankDetails details={tx.bank_details} paypal={/^paypal\b/i.test(tx.source_provider || '')} />
+        {tx.transfer && <section className="space-y-1">
+          <p className="font-semibold">{tx.account_name || tx.source_provider} → {tx.transfer.account}</p>
+          <p>{tx.transfer.date} · {tx.transfer.description}</p>
+          {tx.transfer.detail && <p>{tx.transfer.detail}</p>}
+          <BankDetails details={tx.transfer.bank_details} />
+        </section>}
         <BankDetails details={tx.paypal_details} paypal />
         <PaypalRepair key={tx.id} tx={tx} onComplete={onCompletePaypal} t={t} />
-        {tx.paypal_candidates?.length > 0 && (
+        {options?.length > 0 && (
           <fieldset className="space-y-2" disabled={Object.keys(edits).length > 0}>
-            <legend className="font-semibold">{t('month_detail.choose_paypal')}</legend>
-            {tx.paypal_candidates.map(w => (
-              <button key={w.id} type="button" onClick={() => onMatchPaypal(w.id)}
+            <legend className="font-semibold">{t(transferOptions ? 'month_detail.choose_transfer' : 'month_detail.choose_paypal')}</legend>
+            {options.map(w => (
+              <button key={w.id} type="button" onClick={() => (transferOptions ? onMatchTransfer : onMatchPaypal)(w.id)}
                 className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-left hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700 disabled:opacity-50">
                 <span className="min-w-0 flex-1 basis-32 break-words">
                   <span className="block font-semibold text-slate-900">{w.merchant}</span>
@@ -86,7 +94,7 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
                   </span>
                 </span>
                 <span className="inline-flex min-h-11 items-center justify-center rounded-xl bg-violet-700 px-4 font-semibold text-white">
-                  {t('month_detail.link_paypal')}
+                  {t(transferOptions ? 'month_detail.link_transfer' : 'month_detail.link_paypal')}
                 </span>
               </button>
             ))}

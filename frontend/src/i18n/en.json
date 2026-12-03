@@ -184,6 +184,8 @@
     "payment_date": "Payment date",
     "merchant": "Merchant",
     "save_paypal": "Save PayPal payment",
+    "choose_transfer": "Link the incoming transfer",
+    "link_transfer": "Link this transfer",
     "choose_paypal": "Link the PayPal payment",
     "link_paypal": "Link",
     "paypal_detail": "Paid via PayPal on {{paid}} · debited from {{bank}} on {{booked}}",

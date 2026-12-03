@@ -13,7 +13,7 @@ from collections import Counter
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from . import models, enablebanking, bank_categories, paypal_matching
+from . import models, enablebanking, bank_categories, paypal_matching, transfer_matching
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +150,7 @@ BANK_DETAIL_FIELDS = (
     "remittance_information",
     "note",
     "entry_reference",
+    "end_to_end_id",
     "reference_number",
     "reference_number_schema",
     "merchant_category_code",
@@ -358,6 +359,9 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
     index = category_index(db, group)
     imported = skipped = auto_categorized = 0
     for tx in items:
+        if db.query(models.BankTransaction.id).filter_by(transfer_id=tx["saltedge_id"]).first():
+            skipped += 1
+            continue
         cat = guess_category(index, tx["description"])
         values = dict(
             month_id=month.id,
@@ -439,6 +443,8 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             skipped += 1
     if connection and items:
         paypal_matching.reconcile(db, group.id)
+        db.flush()
+        transfer_matching.reconcile(db, group.id)
     db.commit()
     return {"imported": imported, "skipped": skipped, "auto_categorized": auto_categorized}
 
