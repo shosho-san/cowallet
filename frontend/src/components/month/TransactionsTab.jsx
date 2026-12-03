@@ -7,7 +7,7 @@ import { useArm } from '../../hooks/useArm'
 import BudgetVsActualCard from './BudgetVsActualCard'
 import PaypalDetail from './PaypalDetail'
 import TransactionSheet from './TransactionSheet'
-import { txLabel, txKindLabel, txDay } from './transactions'
+import { txLabel, txKindLabel, txDay, dayLabel } from './transactions'
 
 // ── Transactions tab ───────────────────────────────────────────────────────────
 export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUncategorizedChange, categoriesMap, categories, onImport, t }) {
@@ -77,6 +77,12 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
     }
   }
 
+  async function completePaypal(fields) {
+    await api.completePaypal(openTx.id, fields)
+    setOpenTx(null)
+    await load()
+  }
+
   async function matchPaypal(walletId) {
     try {
       await api.matchPaypal(openTx.id, walletId)
@@ -132,7 +138,6 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
     if (last && last.date === txDay(tx)) last.txs.push(tx)
     else days.push({ date: txDay(tx), txs: [tx] })
   }
-  const dayLabel = iso => new Date(`${iso}T00:00:00`).toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })
   const gap = bva ? Math.round((bva.total_actual - bva.total_budget) * 100) / 100 : 0
 
   return (
@@ -227,7 +232,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         days.map(day => (
           <section key={day.date} className="space-y-1.5">
             <h3 className="flex justify-between px-1 pt-1 text-xs font-bold tracking-wide text-slate-500 uppercase">
-              <span>{dayLabel(day.date)}</span>
+              <span>{dayLabel(day.date, i18n.language, t('month_detail.missing_date'))}</span>
               <span className="tabular-nums">{fmt(day.txs.reduce((s, tx) => s + tx.amount, 0))}</span>
             </h3>
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
@@ -238,7 +243,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                   <button key={tx.id} onClick={() => setOpenTx(tx)}
                     className={`w-full px-4 py-3 flex items-start gap-3 text-left transition active:bg-violet-50 ${tx.category ? '' : 'bg-amber-50/40'}`}>
                     <span className="flex-1 min-w-0 space-y-1.5">
-                      <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{txLabel(tx.description)}</span>
+                      <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{txLabel(tx.description) || t('month_detail.missing_merchant')}</span>
                       <PaypalDetail tx={tx} />
                       {tx.paypal_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_paypal')}</span>}
                       {tx.is_professional && <span className="text-xs text-violet-700">{t('month_detail.professional_expense')}</span>}
@@ -278,7 +283,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </div>
       )}
 
-      <TransactionSheet onMatchPaypal={matchPaypal} tx={openTx} categories={categories} t={t}
+      <TransactionSheet onCompletePaypal={completePaypal} onMatchPaypal={matchPaypal} tx={openTx} categories={categories} t={t}
         onClose={() => setOpenTx(null)}
         onSave={fields => handleSave(openTx, fields)}
         onDelete={() => handleDelete(openTx)} />

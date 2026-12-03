@@ -141,6 +141,12 @@
     "btn_loading": "Création…"
   },
   "month_detail": {
+    "missing_date": "Date non communiquée",
+    "missing_merchant": "Commerçant non communiqué",
+    "repair_paypal": "Compléter ce paiement PayPal",
+    "payment_date": "Date du paiement",
+    "merchant": "Commerçant",
+    "save_paypal": "Enregistrer le paiement PayPal",
     "choose_paypal": "Associer le paiement PayPal",
     "paypal_detail": "Payé via PayPal le {{paid}} · débité sur {{bank}} le {{booked}}",
     "professional_expense": "Dépense professionnelle",

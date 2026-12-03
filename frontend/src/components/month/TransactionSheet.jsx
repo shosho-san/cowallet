@@ -4,12 +4,39 @@ import { useFmt } from '../../hooks/useFmt'
 import { useArm } from '../../hooks/useArm'
 import PaypalDetail from './PaypalDetail'
 import BottomSheet from '../BottomSheet'
-import { txLabel, txKindLabel, txDay } from './transactions'
+import { txLabel, txKindLabel, txDay, dayLabel } from './transactions'
+
+function PaypalRepair({ tx, onComplete, t }) {
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(tx.date) && !Number.isNaN(Date.parse(tx.date))
+  const [date, setDate] = useState(validDate ? tx.date : '')
+  const [merchant, setMerchant] = useState(tx.description || '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(false)
+  if (tx.paypal_id || (tx.source_provider && !/^paypal\b/i.test(tx.source_provider)) ||
+      (validDate && tx.description?.trim())) return null
+  return <form className="space-y-2" onSubmit={async event => {
+    event.preventDefault()
+    setSaving(true)
+    try { await onComplete({ date, merchant: merchant.trim() }) }
+    catch { setSaving(false); setError(true) }
+  }}>
+    <p className="text-sm font-semibold">{t('month_detail.repair_paypal')}</p>
+    <label className="block text-sm">{t('month_detail.payment_date')}
+      <input type="date" required disabled={validDate} value={date} onChange={e => setDate(e.target.value)}
+        className="block w-full rounded-xl border p-2" /></label>
+    <label className="block text-sm">{t('month_detail.merchant')}
+      <input required maxLength={300} disabled={Boolean(tx.description?.trim())} value={merchant}
+        onChange={e => setMerchant(e.target.value)} className="block w-full rounded-xl border p-2" /></label>
+    <button disabled={saving || !merchant.trim() || !date} className="min-h-11 rounded-xl bg-violet-600 px-4 font-medium text-white disabled:opacity-50">
+      {t('month_detail.save_paypal')}</button>
+    {error && <p role="alert">{t('month_detail.update_failed')}</p>}
+  </form>
+}
 
 // Une transaction touchée : une note libre (à quoi correspond un prélèvement PayPal), sa catégorie en gros boutons,
 // et sa suppression rangée ici plutôt que sur chaque ligne. La note s'enregistre en fermant la fenêtre ou en
 // choisissant une catégorie, sans bouton à part.
-export default function TransactionSheet({ tx, categories, onMatchPaypal, onSave, onDelete, onClose, t }) {
+export default function TransactionSheet({ tx, categories, onCompletePaypal, onMatchPaypal, onSave, onDelete, onClose, t }) {
   const fmt = useFmt()
   const { i18n } = useTranslation()
   const [armed, confirm] = useArm()
@@ -25,14 +52,14 @@ export default function TransactionSheet({ tx, categories, onMatchPaypal, onSave
   if (noteChanged) edits.note = note.trim() || null
   if (professional !== Boolean(tx.is_professional)) edits.is_professional = professional
   const close = () => Object.keys(edits).length ? onSave(edits) : onClose()
-  const date = new Date(`${txDay(tx)}T00:00:00`).toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })
+  const date = dayLabel(txDay(tx), i18n.language, t('month_detail.missing_date'))
   const kind = txKindLabel(tx, t)
   return (
     <BottomSheet open onClose={close}>
       <div className="px-4 pb-safe space-y-4">
         <div className="flex justify-between gap-3 items-start">
           <div className="min-w-0">
-            <p className="font-bold text-slate-900 leading-snug break-words">{txLabel(tx.description)}</p>
+            <p className="font-bold text-slate-900 leading-snug break-words">{txLabel(tx.description) || t('month_detail.missing_merchant')}</p>
             <PaypalDetail tx={tx} />
             {tx.detail && <p className="text-sm text-slate-600 mt-0.5 break-words">{tx.detail}</p>}
             <p className="text-sm text-slate-500 mt-0.5 first-letter:uppercase">{date}{kind && ` · ${kind}`}</p>
@@ -41,6 +68,7 @@ export default function TransactionSheet({ tx, categories, onMatchPaypal, onSave
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.amount)}
           </p>
         </div>
+        <PaypalRepair key={tx.id} tx={tx} onComplete={onCompletePaypal} t={t} />
         {tx.paypal_candidates?.length > 0 && (
           <fieldset className="space-y-2" disabled={Object.keys(edits).length > 0}>
             <legend className="font-semibold">{t('month_detail.choose_paypal')}</legend>

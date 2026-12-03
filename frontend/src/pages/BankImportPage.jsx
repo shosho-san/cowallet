@@ -44,7 +44,8 @@ export default function BankImportPage() {
         if (!id) throw new Error(t('settings.bank_connect_hint'))
 
         const paypal = /^paypal\b/i.test(status.connections.find(bank => bank.id === id)?.provider_name || '')
-        const importedIds = new Set(alreadyImported.filter(tx => tx.source_provider || !paypal)
+        const importedIds = new Set(alreadyImported.filter(tx => !paypal || (tx.source_provider && tx.description?.trim() &&
+          /^\d{4}-\d{2}-\d{2}$/.test(tx.date)))
           .flatMap(tx => [tx.saltedge_id, tx.paypal_id]))
         const fromDate = `${m.year}-${String(m.month).padStart(2, '0')}-01`
         const lastDay  = new Date(m.year, m.month, 0).getDate()
@@ -218,13 +219,13 @@ export default function BankImportPage() {
 
                   <span className="flex-1 min-w-0">
                     <span className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium text-slate-800 truncate">{tx.description}</span>
+                      <span className="text-sm font-medium text-slate-800 truncate">{tx.description || t('month_detail.missing_merchant')}</span>
                       {tx.is_card && (
                         <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">CB</span>
                       )}
                     </span>
                     <span className="block text-xs text-slate-600 mt-0.5">
-                      {formatDate(tx.date)} · {tx.account_name}
+                      {formatDate(tx.date) || t('month_detail.missing_date')} · {tx.account_name}
                     </span>
                   </span>
 

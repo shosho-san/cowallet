@@ -141,6 +141,12 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "missing_date": "Date unavailable",
+    "missing_merchant": "Merchant unavailable",
+    "repair_paypal": "Complete this PayPal payment",
+    "payment_date": "Payment date",
+    "merchant": "Merchant",
+    "save_paypal": "Save PayPal payment",
     "choose_paypal": "Link the PayPal payment",
     "paypal_detail": "Paid via PayPal on {{paid}} · debited from {{bank}} on {{booked}}",
     "professional_expense": "Business expense",
