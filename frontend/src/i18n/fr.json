@@ -52,6 +52,7 @@
   },
   "nav": {
     "months": "Mes mois",
+    "search": "Recherche",
     "history": "Historique",
     "budget": "Budget",
     "settings": "Paramètres"
@@ -656,14 +657,23 @@
   "search": {
     "title": "Rechercher",
     "back": "Retour",
-    "placeholder": "Une dépense, un commerçant, une catégorie…",
-    "hint": "Cherchez dans toutes vos dépenses et transactions, tous mois confondus.",
+    "placeholder": "Une dépense, un commerçant, un compte, un montant…",
+    "hint": "Recherchez dans les libellés, notes, détails bancaires, catégories et montants, tous mois confondus.",
     "loading": "Recherche…",
     "error": "La recherche n'a pas abouti. Vérifiez votre connexion et réessayez.",
     "no_results": "Aucun résultat pour « {{q}} ».",
     "section_charges": "Dépenses ({{count}})",
     "section_transactions": "Transactions bancaires ({{count}})",
     "uncategorized": "sans catégorie",
-    "more": "{{count}} résultats au total : précisez la recherche pour voir les autres."
+    "more": "{{count}} résultats au total : précisez la recherche ou les filtres pour voir les autres.",
+    "filters": "Filtres",
+    "kind": "Type d’enregistrement",
+    "kind_all": "Tout type",
+    "kind_charges": "Dépenses prévues",
+    "kind_transactions": "Transactions bancaires",
+    "category": "Catégorie",
+    "category_all": "Toutes catégories",
+    "min_amount": "Montant min.",
+    "max_amount": "Montant max."
   }
 }
