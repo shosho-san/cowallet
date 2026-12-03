@@ -52,6 +52,7 @@ export default function Layout({ children }) {
   const NAV = useNav()
   const { user, logout } = useAuth()
   const location = useLocation()
+  const isBankImport = location.pathname.startsWith('/bank/import/')
   const navigate  = useNavigate()
   const { supported, permission, subscribed, loading, subscribe } = usePush()
 
@@ -75,7 +76,7 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className="lg:flex lg:min-h-screen">
+    <div className={isBankImport ? 'fixed inset-0 flex flex-col lg:flex-row' : 'lg:flex lg:min-h-screen'}>
 
       {/* ── Sidebar desktop ───────────────────────────────── */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-gradient-to-b from-violet-700 to-indigo-800 shadow-xl">
@@ -125,13 +126,13 @@ export default function Layout({ children }) {
       </aside>
 
       {/* ── Content ───────────────────────────────────────── */}
-      <main className="lg:ml-64 lg:flex-1 min-h-screen bg-slate-50 pb-20 lg:pb-0">
+      <main className={`lg:ml-64 lg:flex-1 bg-slate-50 ${isBankImport ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'min-h-screen pb-20 lg:pb-0'}`}>
         {children}
       </main>
 
       {/* ── Push notification banner ──────────────────────── */}
       {showBanner && (
-        <div className="lg:hidden fixed above-nav-tight inset-x-0 z-40 px-4 pb-2">
+        <div className={`lg:hidden px-4 pb-2 ${isBankImport ? 'shrink-0' : 'fixed above-nav-tight inset-x-0 z-40'}`}>
           <div className="bg-violet-700 text-white rounded-2xl shadow-xl px-4 py-3 flex items-center gap-3">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">{t('push_banner.title')}</p>
@@ -157,7 +158,7 @@ export default function Layout({ children }) {
       )}
 
       {/* ── Bottom nav mobile ─────────────────────────────── */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex z-50 nav-safe">
+      <nav className={`lg:hidden bg-white border-t border-slate-200 flex nav-safe ${isBankImport ? 'shrink-0' : 'fixed bottom-0 inset-x-0 z-50'}`}>
         {NAV.map(({ to, label, icon }) => {
           const active = to === '/months'
             ? location.pathname === '/months' || location.pathname.startsWith('/months/')

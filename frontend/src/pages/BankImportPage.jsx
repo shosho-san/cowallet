@@ -54,9 +54,16 @@ export default function BankImportPage() {
   )
   const alreadyCount = transactions.filter(tx => tx.already_imported).length
 
+  const toImport = displayed.filter(tx => selected.has(tx.id))
+  const allDisplayedSelected = displayed.length > 0 && toImport.length === displayed.length
+
   function toggleAll() {
-    if (selected.size === displayed.length) setSelected(new Set())
-    else setSelected(new Set(displayed.map(tx => tx.id)))
+    const next = new Set(selected)
+    for (const tx of displayed) {
+      if (allDisplayedSelected) next.delete(tx.id)
+      else next.add(tx.id)
+    }
+    setSelected(next)
   }
 
   function toggle(id) {
@@ -67,7 +74,6 @@ export default function BankImportPage() {
   }
 
   async function handleImport() {
-    const toImport = displayed.filter(tx => selected.has(tx.id))
     if (!toImport.length) return
     setImporting(true)
     try {
@@ -97,13 +103,13 @@ export default function BankImportPage() {
   }
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50">
+    <div className="min-h-0 flex flex-1 items-center justify-center bg-slate-50">
       <div className="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin" />
     </div>
   )
 
   if (error) return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-6">
+    <div className="min-h-0 flex flex-1 items-center justify-center bg-slate-50 px-6">
       <div className="text-center">
         {error === 'Bank access expired' ? (
           <>
@@ -119,103 +125,102 @@ export default function BankImportPage() {
   )
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-32">
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-4">
 
-      {/* Header */}
-      <div className="bg-gradient-to-r from-violet-600 to-indigo-600 safe-top px-4 pb-4">
-        <div className="max-w-2xl mx-auto flex items-center gap-3">
-          <button
-            onClick={() => navigate(-1)}
-            className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center active:bg-white/30 transition shrink-0"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="white" className="w-5 h-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-          </button>
-          <div>
-            <h1 className="text-lg font-bold text-white">{t('bank_import.title')}</h1>
-            <p className="text-violet-200 text-xs">{month?.label}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-2xl mx-auto px-4 pt-4 space-y-3">
-
-        {/* Filter bar */}
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => setDebitsOnly(!debitsOnly)}
-            className={`text-xs px-3 py-1.5 rounded-full font-medium transition ${
-              debitsOnly ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            {debitsOnly ? t('bank_import.debits_only') : t('bank_import.all_transactions')}
-          </button>
-          {displayed.length > 0 && (
-            <button onClick={toggleAll} className="text-xs text-violet-600 font-medium">
-              {selected.size === displayed.length ? t('bank_import.deselect_all') : t('bank_import.select_all')}
+        {/* Header */}
+        <div className="bg-gradient-to-r from-violet-600 to-indigo-600 safe-top px-4 pb-4">
+          <div className="max-w-2xl mx-auto flex items-center gap-3">
+            <button
+              onClick={() => navigate(-1)}
+              aria-label={t('common.back')}
+              className="w-11 h-11 rounded-full bg-white/20 flex items-center justify-center active:bg-white/30 transition shrink-0"
+            >
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="white" className="w-5 h-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+              </svg>
             </button>
-          )}
+            <div>
+              <h1 className="text-lg font-bold text-white">{t('bank_import.title')}</h1>
+              <p className="text-violet-200 text-xs">{month?.label}</p>
+            </div>
+          </div>
         </div>
 
-        {displayed.length === 0 ? (
-          <div className="bg-white rounded-2xl p-10 text-center border border-slate-100">
-            <div className="text-3xl mb-3">🏦</div>
-            <p className="font-semibold text-slate-700 mb-1">{t('bank_import.no_transactions')}</p>
-            <p className="text-slate-400 text-sm">{t('bank_import.no_transactions_hint', { month: month?.label })}</p>
-          </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden divide-y divide-slate-50">
-            {displayed.map(tx => (
-              <button
-                key={tx.id}
-                onClick={() => toggle(tx.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3.5 text-left transition ${
-                  selected.has(tx.id) ? 'bg-violet-50' : 'active:bg-slate-50'
-                }`}
-              >
-                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
-                  selected.has(tx.id) ? 'bg-violet-600 border-violet-600' : 'border-slate-300'
-                }`}>
-                  {selected.has(tx.id) && (
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="white" className="w-3 h-3">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
-                  )}
-                </div>
+        <div className="max-w-2xl mx-auto px-4 pt-4 space-y-3">
 
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-medium text-slate-800 truncate">{tx.description}</p>
-                    {tx.is_card && (
-                      <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">CB</span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {formatDate(tx.date)} · {tx.account_name}
-                  </p>
-                </div>
-
-                <span className={`text-sm font-bold tabular-nums shrink-0 ${
-                  tx.is_debit ? 'text-slate-800' : 'text-emerald-600'
-                }`}>
-                  {tx.is_debit ? '' : '+'}{fmt(tx.amount)}
-                </span>
+          {/* Filter bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              onClick={() => setDebitsOnly(!debitsOnly)}
+              className={`min-h-11 text-xs px-3 py-1.5 rounded-full font-medium transition ${
+                debitsOnly ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {debitsOnly ? t('bank_import.debits_only') : t('bank_import.all_transactions')}
+            </button>
+            {displayed.length > 0 && (
+              <button onClick={toggleAll} className="min-h-11 px-2 text-xs text-violet-600 font-medium">
+                {allDisplayedSelected ? t('bank_import.deselect_all') : t('bank_import.select_all')}
               </button>
-            ))}
+            )}
           </div>
-        )}
 
-        {alreadyCount > 0 && (
-          <p className="text-xs text-slate-400 text-center">
-            {t('bank_import.already_imported', { count: alreadyCount })}
-          </p>
-        )}
+          {displayed.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 text-center border border-slate-100">
+              <div className="text-3xl mb-3">🏦</div>
+              <p className="font-semibold text-slate-700 mb-1">{t('bank_import.no_transactions')}</p>
+              <p className="text-slate-400 text-sm">{t('bank_import.no_transactions_hint', { month: month?.label })}</p>
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden divide-y divide-slate-50">
+              {displayed.map(tx => (
+                <label
+                  key={tx.id}
+                  className={`w-full min-h-11 cursor-pointer flex items-center gap-3 px-4 py-3.5 text-left transition ${
+                    selected.has(tx.id) ? 'bg-violet-50' : 'active:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.has(tx.id)}
+                    onChange={() => toggle(tx.id)}
+                    className="w-5 h-5 shrink-0 accent-violet-600"
+                  />
 
+                  <span className="flex-1 min-w-0">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-sm font-medium text-slate-800 truncate">{tx.description}</span>
+                      {tx.is_card && (
+                        <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">CB</span>
+                      )}
+                    </span>
+                    <span className="block text-xs text-slate-600 mt-0.5">
+                      {formatDate(tx.date)} · {tx.account_name}
+                    </span>
+                  </span>
+
+                  <span className={`text-sm font-bold tabular-nums shrink-0 ${
+                    tx.is_debit ? 'text-slate-800' : 'text-emerald-600'
+                  }`}>
+                    {tx.is_debit ? '' : '+'}{fmt(tx.amount)}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          {alreadyCount > 0 && (
+            <p className="text-xs text-slate-400 text-center">
+              {t('bank_import.already_imported', { count: alreadyCount })}
+            </p>
+          )}
+
+        </div>
       </div>
 
-      {selected.size > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 px-4 pb-safe pt-3 z-10">
+      {toImport.length > 0 && (
+        <div className="shrink-0 bg-white border-t border-slate-100 px-4 py-3 lg:pb-safe">
           <div className="max-w-2xl mx-auto">
             <button
               onClick={handleImport}
@@ -224,12 +229,12 @@ export default function BankImportPage() {
             >
               {importing
                 ? t('bank_import.btn_importing')
-                : t('bank_import.btn_import', { count: selected.size })}
+                : t('bank_import.btn_import', { count: toImport.length })}
             </button>
           </div>
         </div>
       )}
 
-    </div>
+    </>
   )
 }
