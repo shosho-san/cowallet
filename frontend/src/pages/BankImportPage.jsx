@@ -47,7 +47,10 @@ export default function BankImportPage() {
         if (!id) throw new Error(t('settings.bank_connect_hint'))
 
         const bankName = status.connections.find(bank => bank.id === id)?.provider_name || ''
-        const incompleteDetails = new Set(alreadyImported.filter(tx => (!tx.source_provider || tx.source_provider === bankName) && !tx.bank_details).map(tx => tx.saltedge_id))
+        const previousDetails = new Map(alreadyImported
+          .filter(tx => !tx.source_provider || tx.source_provider === bankName)
+          .map(tx => [tx.saltedge_id, tx.bank_details]))
+        const isBpri = /\bBanque Populaire Rives de Paris\b|\bBPRI\b/i.test(bankName)
         const paypal = /^paypal\b/i.test(bankName)
         const importedIds = new Set(alreadyImported.filter(tx => !paypal || (tx.source_provider && tx.description?.trim() &&
           /^\d{4}-\d{2}-\d{2}$/.test(tx.date)))
@@ -58,7 +61,10 @@ export default function BankImportPage() {
         const txs      = await api.getBankTransactions(fromDate, toDate, id)
 
         if (current) setTx(txs.map(tx => {
-          const canComplete = Boolean(tx.bank_details && (tx.linked_missing_details || incompleteDetails.has(tx.id)))
+          const previous = previousDetails.get(tx.id)
+          const addsFields = isBpri && Object.keys(tx.bank_details || {}).some(key => !Object.hasOwn(previous || {}, key))
+          const canComplete = Boolean(Object.keys(tx.bank_details || {}).length &&
+            (tx.linked_missing_details || (previousDetails.has(tx.id) && (!previous || addsFields))))
           return { ...tx, canComplete, already_imported: (tx.linked || importedIds.has(tx.id)) && !canComplete }
         }))
       } catch (e) {

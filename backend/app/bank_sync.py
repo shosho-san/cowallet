@@ -10,10 +10,11 @@ import unicodedata
 import time
 from collections import Counter
 
+from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from . import models, enablebanking, bank_categories, paypal_matching, transfer_matching
+from . import models, enablebanking, bpri_details, bank_categories, paypal_matching, transfer_matching
 
 logger = logging.getLogger(__name__)
 
@@ -182,7 +183,7 @@ def bank_details(transaction):
     return details
 
 def supports_bank_details(provider):
-    return paypal_matching.is_wallet(provider) or bool(
+    return bpri_details.supported(provider) or paypal_matching.is_wallet(provider) or bool(
         re.search(r"\b(?:N26|LCL|Cr[eé]dit Lyonnais)\b", provider or "", re.I)
     )
 
@@ -214,6 +215,7 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
     occurrences = Counter()
     is_paypal = paypal_matching.is_wallet(conn.provider_name)
     is_n26 = re.match(r"^N26\b", conn.provider_name or "", re.I) is not None
+    is_bpri = bpri_details.supported(conn.provider_name)
     include_details = supports_bank_details(conn.provider_name)
     enrich = paypal_fields if is_paypal else n26_fields
     fetch_detail = bool(psu_headers) and (is_paypal or is_n26)
@@ -240,7 +242,7 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
                                             tx.get("remittance_information") or [], occurrences)
             # Keep the original fallback ID, even if a later read supplies a better date.
             if include_details:
-                parsed["bank_details"] = bank_details(tx)
+                parsed["bank_details"] = bpri_details.extract(tx) if is_bpri else bank_details(tx)
             if is_paypal or is_n26:
                 enrich(tx, parsed)
                 if (fetch_detail and time.monotonic() < detail_deadline and tx.get("transaction_id")
@@ -425,10 +427,16 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
                     db.flush()
         details = {}
         if connection and supports_bank_details(connection.provider_name) and tx.get("bank_details"):
-            details = {key: tx["bank_details"][key] for key in BANK_DETAIL_FIELDS if key in tx["bank_details"]}
-            for key in ("creditor_account.iban", "debtor_account.iban"):
-                if key in details:
-                    details[key] = "•••• " + details[key].replace(" ", "")[-4:]
+            if bpri_details.supported(connection.provider_name):
+                for key, value in tx["bank_details"].items():
+                    cleaned = bpri_details.clean_field(key, value)
+                    if cleaned is not None:
+                        details[key] = cleaned
+            else:
+                details = {key: tx["bank_details"][key] for key in BANK_DETAIL_FIELDS if key in tx["bank_details"]}
+                for key in ("creditor_account.iban", "debtor_account.iban"):
+                    if key in details:
+                        details[key] = "•••• " + details[key].replace(" ", "")[-4:]
         linked = db.query(models.BankTransaction).filter_by(paypal_id=tx["saltedge_id"]).first()
         if linked:
             if (details and paypal_matching.is_wallet(connection.provider_name)
@@ -439,11 +447,15 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             continue
         if details:
             values["bank_details"] = details
-            db.execute(table.update().where(
+            update = table.update().where(
                 table.c.month_id == month.id, table.c.saltedge_id == tx["saltedge_id"],
                 table.c.source_user_id == connection.user_id, table.c.source_provider == connection.provider_name,
-                table.c.bank_details.is_(None),
-            ).values(bank_details=details))
+            )
+            if bpri_details.supported(connection.provider_name):
+                merged = func.json_patch(func.coalesce(table.c.bank_details, "{}"), json.dumps(details))
+                db.execute(update.values(bank_details=merged))
+            else:
+                db.execute(update.where(table.c.bank_details.is_(None)).values(bank_details=details))
         key = tx["saltedge_id"]
         if key in resolved or key in pending:
             if db.query(models.BankTransaction.id).filter_by(saltedge_id=key).first():
