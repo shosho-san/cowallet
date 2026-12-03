@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFmt } from '../../hooks/useFmt'
 import { useArm } from '../../hooks/useArm'
+import PaypalDetail from './PaypalDetail'
 import BottomSheet from '../BottomSheet'
 import { txLabel, txKindLabel, txDay } from './transactions'
 
 // Une transaction touchée : une note libre (à quoi correspond un prélèvement PayPal), sa catégorie en gros boutons,
 // et sa suppression rangée ici plutôt que sur chaque ligne. La note s'enregistre en fermant la fenêtre ou en
 // choisissant une catégorie, sans bouton à part.
-export default function TransactionSheet({ tx, categories, onSave, onDelete, onClose, t }) {
+export default function TransactionSheet({ tx, categories, onMatchPaypal, onSave, onDelete, onClose, t }) {
   const fmt = useFmt()
   const { i18n } = useTranslation()
   const [armed, confirm] = useArm()
@@ -32,6 +33,7 @@ export default function TransactionSheet({ tx, categories, onSave, onDelete, onC
         <div className="flex justify-between gap-3 items-start">
           <div className="min-w-0">
             <p className="font-bold text-slate-900 leading-snug break-words">{txLabel(tx.description)}</p>
+            <PaypalDetail tx={tx} />
             {tx.detail && <p className="text-sm text-slate-600 mt-0.5 break-words">{tx.detail}</p>}
             <p className="text-sm text-slate-500 mt-0.5 first-letter:uppercase">{date}{kind && ` · ${kind}`}</p>
           </div>
@@ -39,6 +41,17 @@ export default function TransactionSheet({ tx, categories, onSave, onDelete, onC
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.amount)}
           </p>
         </div>
+        {tx.paypal_candidates?.length > 0 && (
+          <fieldset className="space-y-2" disabled={Object.keys(edits).length > 0}>
+            <legend className="font-semibold">{t('month_detail.choose_paypal')}</legend>
+            {tx.paypal_candidates.map(w => (
+              <button key={w.id} onClick={() => onMatchPaypal(w.id)}
+                className="block w-full rounded-xl border p-3 text-left disabled:opacity-50">
+                {w.merchant} · {new Date(w.date + 'T00:00:00').toLocaleDateString(i18n.language)} · {fmt(tx.amount)} · {w.account}
+              </button>
+            ))}
+          </fieldset>
+        )}
         <div>
           <label htmlFor="tx-note" className="block text-sm font-medium text-slate-600 mb-1.5">{t('month_detail.tx_note')}</label>
           <input id="tx-note" type="text" value={note} maxLength={200} enterKeyHint="done"

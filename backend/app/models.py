@@ -203,6 +203,13 @@ class BankTransaction(Base):
     card_last4    = Column(String, nullable=True)
     purchase_date = Column(String, nullable=True)
 
+    source_provider = Column(String)
+    source_currency = Column(String)
+    source_user_id = Column(Integer)
+    paypal_id = Column(String, unique=True)
+    paypal_date = Column(String)
+    bank_label = Column(String)
+
     month = relationship("Month", back_populates="bank_transactions")
 
 

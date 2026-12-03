@@ -165,6 +165,8 @@ export const api = {
   // Seuls les champs envoyés changent : { category }, { note } ou les deux
   updateTransaction:    (id, fields)  => request(`/bank/transactions/${id}`, { method: 'PATCH', body: JSON.stringify(fields) })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
+  matchPaypal: (bankId, walletId) => request(`/bank/transactions/${bankId}/paypal/${walletId}`, { method: 'POST' })
+    .then(r => { invalidate('months', 'stats'); return r }),
   deleteTransaction:    (id)          => request(`/bank/transactions/${id}`, { method: 'DELETE' })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
   getBudgetVsActual:    (mid)         => request(`/bank/months/${mid}/budget-vs-actual?_=${Date.now()}`),

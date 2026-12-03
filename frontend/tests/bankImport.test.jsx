@@ -43,6 +43,7 @@ it('compte et importe uniquement les opérations cochées visibles après filtra
 
   await waitFor(() => expect(api.importTransactions).toHaveBeenCalledWith({
     month_id: 1,
+    connection_id: 1,
     transactions: [expect.objectContaining({ saltedge_id: 'd' })],
   }))
 })

@@ -141,6 +141,8 @@
     "btn_loading": "Création…"
   },
   "month_detail": {
+    "choose_paypal": "Associer le paiement PayPal",
+    "paypal_detail": "Payé via PayPal le {{paid}} · débité sur {{bank}} le {{booked}}",
     "professional_expense": "Dépense professionnelle",
     "apply_rules": "Classer les opérations en attente",
     "rules_result": "Opérations classées : {{total}}",
