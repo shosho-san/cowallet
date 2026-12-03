@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { api } from '../../api'
 
 // Connexion bancaire : état (résumé aussi dans le sommaire), choix de la banque, comptes suivis
@@ -12,34 +12,50 @@ export function useBankSettings({ setError, confirmArm }) {
   const [aspspCountry,    setAspspCountry]    = useState('FR')
   const [aspspSearch,     setAspspSearch]     = useState('')
 
+  const revision = useRef(0)
+
   useEffect(() => {
+    const initial = revision.current
     // D'abord sans l'échéance (immédiat), puis avec : Enable Banking met parfois 15 s à répondre
     let full = false
-    api.getBankStatus(false).then(s => { if (!full) setBankStatus(s) }).catch(() => {})
-    api.getBankStatus().then(s => { full = true; setBankStatus(s) }).catch(() => {})
+    api.getBankStatus(false).then(s => { if (!full && revision.current === initial) setBankStatus(s) }).catch(() => {})
+    api.getBankStatus().then(s => { full = true; if (revision.current === initial) setBankStatus(s) }).catch(() => {})
   }, [])
 
-  async function openBankPicker() {
-    setShowBankPicker(true)
-    setAspspsLoading(true)
-    setAspspSearch('')
-    try {
-      const data = await api.getAspsps(aspspCountry)
-      setAspsps(data)
-    } catch (err) {
+  useEffect(() => {
+    if (!showBankPicker) return
+    let active = true
+    api.getAspsps(aspspCountry).then(data => {
+      if (active) setAspsps(data)
+    }).catch(err => {
+      if (!active) return
       setError(err.message)
       setShowBankPicker(false)
-    } finally {
-      setAspspsLoading(false)
-    }
+    }).finally(() => {
+      if (active) setAspspsLoading(false)
+    })
+    return () => { active = false }
+  }, [showBankPicker, aspspCountry, setError])
+
+  function openBankPicker() {
+    setAspspSearch('')
+    setAspspsLoading(true)
+    setShowBankPicker(true)
   }
 
-  async function handleBankConnect(aspspName) {
+  function changeAspspCountry(country) {
+    if (country === aspspCountry) return
+    setAspspSearch('')
+    setAspspsLoading(true)
+    setAspspCountry(country)
+  }
+
+  async function handleBankConnect(aspspName, country = aspspCountry) {
     setShowBankPicker(false)
     setBankConnecting(true)
     try {
       const returnTo = `${window.location.origin}/bank/callback`
-      const { connect_url } = await api.startBankConnect(returnTo, aspspName, aspspCountry)
+      const { connect_url } = await api.startBankConnect(returnTo, aspspName, country)
       window.location.href = connect_url
     } catch (err) {
       setError(err.message)
@@ -47,12 +63,16 @@ export function useBankSettings({ setError, confirmArm }) {
     }
   }
 
-  async function handleBankDisconnect() {
-    if (!confirmArm('bank')) return
+  async function handleBankDisconnect(id) {
+    if (!confirmArm(`bank-${id}`)) return
     setBankDisc(true)
     try {
-      await api.deleteBankConnection()
-      setBankStatus(s => ({ ...s, connected: false }))
+      await api.deleteBankConnection(id)
+      revision.current++
+      setBankStatus(s => {
+        const connections = s.connections.filter(bank => bank.id !== id)
+        return { ...s, ...connections[0], connected: connections.length > 0, connections }
+      })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -61,16 +81,24 @@ export function useBankSettings({ setError, confirmArm }) {
   }
 
   async function handleToggleAccount(id) {
-    const res = await api.toggleBankAccount(id)
-    setBankStatus(s => ({
-      ...s,
-      accounts: s.accounts.map(a => a.id === id ? { ...a, enabled: res.enabled } : a),
-    }))
+    try {
+      const res = await api.toggleBankAccount(id)
+      revision.current++
+      setBankStatus(s => ({
+        ...s,
+        connections: s.connections.map(bank => ({
+          ...bank,
+          accounts: bank.accounts.map(a => a.id === id ? { ...a, enabled: res.enabled } : a),
+        })),
+      }))
+    } catch (err) {
+      setError(err.message)
+    }
   }
 
   return {
     bankStatus, bankConnecting, bankDisconnecting, showBankPicker, setShowBankPicker,
-    aspsps, setAspsps, aspspsLoading, setAspspsLoading, aspspCountry, setAspspCountry, aspspSearch, setAspspSearch,
+    aspsps, aspspsLoading, aspspCountry, changeAspspCountry, aspspSearch, setAspspSearch,
     openBankPicker, handleBankConnect, handleBankDisconnect, handleToggleAccount,
   }
 }

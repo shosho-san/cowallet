@@ -8,6 +8,7 @@ vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ config: null })
 vi.mock('../src/api', () => ({
   api: {
     getMonth: vi.fn(),
+    getBankStatus: vi.fn().mockResolvedValue({ connections: [{ id: 1 }] }),
     getMonthTransactions: vi.fn(),
     getBankTransactions: vi.fn(),
     importTransactions: vi.fn(),
@@ -42,6 +43,23 @@ it('compte et importe uniquement les opérations cochées visibles après filtra
 
   await waitFor(() => expect(api.importTransactions).toHaveBeenCalledWith({
     month_id: 1,
+    connection_id: 1,
     transactions: [expect.objectContaining({ saltedge_id: 'd' })],
   }))
+})
+
+it('demande la banque à importer avant de lire les opérations', async () => {
+  api.getBankTransactions.mockClear().mockResolvedValue([])
+  api.getBankStatus.mockResolvedValue({ connections: [
+    { id: 2, provider_name: 'LCL' }, { id: 7, provider_name: 'PayPal' },
+  ] })
+  api.getMonth.mockResolvedValue({ year: 2026, month: 12 })
+  api.getMonthTransactions.mockResolvedValue([])
+  render(<MemoryRouter initialEntries={['/bank/import/1']}>
+    <Routes><Route path="/bank/import/:monthId" element={<BankImportPage />} /></Routes>
+  </MemoryRouter>)
+  const paypal = await screen.findByRole('button', { name: 'PayPal' })
+  expect(api.getBankTransactions).not.toHaveBeenCalled()
+  fireEvent.click(paypal)
+  await waitFor(() => expect(api.getBankTransactions).toHaveBeenCalledWith('2026-12-01', '2026-12-31', 7))
 })

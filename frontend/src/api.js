@@ -155,8 +155,8 @@ export const api = {
   startBankConnect:     (return_to, aspsp_name, aspsp_country = 'FR') => request('/bank/connect', { method: 'POST', body: JSON.stringify({ return_to, aspsp_name, aspsp_country }) }),
   finishBankConnect:    (auth_code, state) => request('/bank/finish', { method: 'POST', body: JSON.stringify({ auth_code, state }) }),
   toggleBankAccount:    (id)          => request(`/bank/accounts/${id}`, { method: 'PATCH' }),
-  deleteBankConnection: ()            => request('/bank/connection', { method: 'DELETE' }),
-  getBankTransactions:  (from_date, to_date) => request(`/bank/transactions?${from_date ? `from_date=${from_date}` : ''}${to_date ? `&to_date=${to_date}` : ''}`),
+  deleteBankConnection: (id)          => request(`/bank/connection?connection_id=${id}`, { method: 'DELETE' }),
+  getBankTransactions:  (from_date, to_date, connectionId) => request(`/bank/transactions?connection_id=${connectionId}&${from_date ? `from_date=${from_date}` : ''}${to_date ? `&to_date=${to_date}` : ''}`),
   importTransactions:   (data)        => request('/bank/transactions/import', { method: 'POST', body: JSON.stringify(data) })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
   categorizeMonth: mid => request(`/bank/months/${mid}/categorize`, { method: 'POST' }),
@@ -165,6 +165,11 @@ export const api = {
   // Seuls les champs envoyés changent : { category }, { note } ou les deux
   updateTransaction:    (id, fields)  => request(`/bank/transactions/${id}`, { method: 'PATCH', body: JSON.stringify(fields) })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
+  completePaypal: (id, fields) => request(`/bank/transactions/${id}/paypal-details`, {
+    method: 'PATCH', body: JSON.stringify(fields),
+  }).then(r => { invalidate('months', 'month:*', 'stats'); return r }),
+  matchPaypal: (bankId, walletId) => request(`/bank/transactions/${bankId}/paypal/${walletId}`, { method: 'POST' })
+    .then(r => { invalidate('months', 'stats'); return r }),
   deleteTransaction:    (id)          => request(`/bank/transactions/${id}`, { method: 'DELETE' })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
   getBudgetVsActual:    (mid)         => request(`/bank/months/${mid}/budget-vs-actual?_=${Date.now()}`),

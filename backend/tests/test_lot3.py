@@ -284,3 +284,82 @@ def test_business_flag_and_monthly_rules(client, db):
     assert client.patch(endpoint, json={"is_professional": False}, headers=auth).status_code == 200
     db.refresh(first)
     assert not first.is_professional and first.note == "Déplacement"
+
+
+@pytest.mark.parametrize("wallet_first", [False, True])
+def test_paypal_single_expense_across_months_and_replays(client, db, wallet_first):
+    token, group, (october, november) = _setup(client, db, ((2026, 10, "Oct"), (2026, 11, "Nov")))
+    bank = db.query(models.BankConnection).one()
+    wallet = models.BankConnection(user_id=bank.user_id, provider_name="PayPal", status="active",
+                                   saltedge_customer_id="wallet")
+    db.add(wallet)
+    db.commit()
+    payment = dict(saltedge_id="wallet-1", description="Librairie", date="2026-10-31",
+                   amount=36.34, currency="EUR", account_name="PayPal")
+    debit = dict(saltedge_id="bank-1", description="PRLV SEPA PayPal Europe S.a.r.l",
+                 date="2026-11-02", amount=36.34, currency="EUR", account_name="Compte joint")
+    batches = [(november, bank, debit), (october, wallet, payment)]
+    for month, connection, item in (batches[::-1] if wallet_first else batches) + batches:
+        response = client.post("/api/bank/transactions/import", headers=headers(token), json={
+            "month_id": month.id, "connection_id": connection.id, "transactions": [item]})
+        assert response.status_code == 200, response.text
+    tx = db.query(models.BankTransaction).one()
+    assert (tx.month_id, tx.date, tx.paypal_date) == (november.id, "2026-11-02", "2026-10-31")
+    assert (tx.amount, tx.description, tx.paypal_id) == (36.34, "Librairie", "wallet-1")
+    assert tx.saltedge_id == debit["saltedge_id"] and tx.bank_label == debit["description"]
+
+
+def test_paypal_legacy_and_ambiguous_choice(client, db):
+    token, group, (month,) = _setup(client, db)
+    bank = _tx(db, month, "old", "PayPal Europe S.a.r.l")
+    bank.note = "Déjà vérifié"
+    wallet = models.BankConnection(user_id=group.user1_id, provider_name="PayPal",
+                                   saltedge_customer_id="wallet", status="active")
+    db.add(wallet)
+    db.commit()
+    payments = [dict(saltedge_id=s, description=s, date="2026-10-03", amount=10,
+                     currency="EUR", account_name="PayPal") for s in ("Librairie", "Boulangerie")]
+    bank_sync.add_transactions(db, group, month, payments, wallet)
+    rows = client.get(f"/api/bank/months/{month.id}/transactions", headers=headers(token)).json()
+    options = next(row["paypal_candidates"] for row in rows if row["id"] == bank.id)
+    assert {w["merchant"] for w in options} == {"Librairie", "Boulangerie"}
+    chosen = next(w for w in options if w["merchant"] == "Librairie")
+    url = f"/api/bank/transactions/{bank.id}/paypal/{chosen['id']}"
+    assert client.post(url, headers=headers(token)).status_code == 200
+    assert client.post(url, headers=headers(token)).status_code == 409
+    assert db.query(models.BankTransaction).count() == 2
+    assert bank.description == "Librairie" and bank.note == "Déjà vérifié"
+
+
+def test_paypal_sparse_list_repairs_imported_payment(client, db, monkeypatch):
+    token, group, (month,) = _setup(client, db)
+    conn = db.query(models.BankConnection).one()
+    conn.provider_name = "PayPal"
+    old = _tx(db, month, "pp", "", amount=36.34, date="")
+    old.source_provider = "PayPal"
+    old.source_user_id = group.user1_id
+    old.note = "à garder"
+    db.commit()
+    raw = _eb("pp", "", 36.34)
+    del raw["booking_date"]
+    raw["transaction_date"] = "2026-10-11"
+    monkeypatch.setattr(enablebanking, "get_transactions", lambda *args: [raw])
+    monkeypatch.setattr(enablebanking, "get_transaction_detail",
+                        lambda *args: {"creditor": {"name": "Uber Payments BV"}})
+    items = bank_sync.fetch_transactions(db, conn, "2026-10-01", psu_headers={"Psu-Ip-Address": "127.0.0.1"})
+    assert items[0]["date"] == "2026-10-11"
+    assert items[0]["description"] == "Uber Payments BV"
+    bank_sync.add_transactions(db, group, month, [{**items[0], "saltedge_id": "pp"}], conn)
+    assert db.query(models.BankTransaction).one().id == old.id
+    assert (old.date, old.description, old.note) == ("2026-10-11", "Uber Payments BV", "à garder")
+
+
+def test_complete_missing_paypal_from_receipt(client, db):
+    token, _, (month,) = _setup(client, db)
+    debit = _tx(db, month, "bank", "PayPal Europe S.a.r.l", date="2026-10-13")
+    wallet = _tx(db, month, "paypal", "", date="")
+    response = client.patch(f"/api/bank/transactions/{wallet.id}/paypal-details", headers=headers(token),
+                            json={"date": "2026-10-11", "merchant": "AliExpress"})
+    assert response.status_code == 200
+    options = client.get(f"/api/bank/months/{month.id}/transactions", headers=headers(token)).json()
+    assert next(row for row in options if row["id"] == debit.id)["paypal_candidates"][0]["id"] == wallet.id

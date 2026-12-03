@@ -11,3 +11,10 @@ export const txKindLabel = (tx, t) => {
 }
 // Paiement par carte : la vraie date d'achat, la banque l'enregistre 1 à 3 jours plus tard
 export const txDay = tx => tx.purchase_date || tx.date
+
+export function dayLabel(iso, language, unknown) {
+  const date = new Date(`${iso}T00:00:00`)
+  return Number.isNaN(date.getTime()) ? unknown : date.toLocaleDateString(language, {
+    weekday: 'long', day: 'numeric', month: 'long',
+  })
+}

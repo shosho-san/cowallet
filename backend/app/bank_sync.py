@@ -7,12 +7,13 @@ import json
 import logging
 import re
 import unicodedata
+import time
 from collections import Counter
 
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from . import models, enablebanking, bank_categories
+from . import models, enablebanking, bank_categories, paypal_matching
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +108,29 @@ def _fallback_id(group_scope, account_hash, parsed, remittance, occurrences):
     return f"eb1:{digest}:{occurrences[digest]}"
 
 
+def valid_day(value):
+    try:
+        return datetime.date.fromisoformat(value).isoformat() == value
+    except (TypeError, ValueError):
+        return False
+
+
+def paypal_fields(tx, parsed):
+    party = tx.get("creditor" if parsed["is_debit"] else "debtor") or {}
+    merchant = (party.get("name") or "").strip()
+    if merchant and not paypal_matching.is_wallet(merchant):
+        parsed["description"] = merchant[:300]
+    for key in ("transaction_date", "booking_date", "value_date", "date"):
+        value = tx.get(key)
+        if isinstance(value, str):
+            try:
+                parsed["date"] = datetime.date.fromisoformat(value.split("T")[0]).isoformat()
+                return
+            except ValueError:
+                continue
+    parsed["date"] = ""
+
+
 def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str, to_date: str = None,
                        psu_headers: dict = None) -> list:
     """Transactions des comptes activés de la connexion, les plus récentes d'abord.
@@ -115,6 +139,8 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
     result = []
     account_hashes = None
     occurrences = Counter()
+    fetch_detail = bool(psu_headers) and paypal_matching.is_wallet(conn.provider_name)
+    detail_deadline = time.monotonic() + 15
     for account in accounts:
         for tx in enablebanking.get_transactions(account.saltedge_account_id, from_date, to_date, psu_headers):
             # Seulement les opérations passées : une opération en attente (PDNG) change de numéro une fois
@@ -135,6 +161,23 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
                     raise ValueError("Missing stable account identification for bank import")
                 parsed["id"] = _fallback_id(group_scope, account_hash, parsed,
                                             tx.get("remittance_information") or [], occurrences)
+            # Keep the original fallback ID, even if a later read supplies a better date.
+            if paypal_matching.is_wallet(conn.provider_name):
+                paypal_fields(tx, parsed)
+                if (fetch_detail and time.monotonic() < detail_deadline and tx.get("transaction_id")
+                        and (not parsed["date"] or not parsed["description"].strip())):
+                    try:
+                        detail = enablebanking.get_transaction_detail(account.saltedge_account_id, tx["transaction_id"], psu_headers)
+                    except enablebanking.httpx.HTTPStatusError as exc:
+                        fetch_detail = exc.response.status_code == 404
+                    except enablebanking.httpx.HTTPError:
+                        fetch_detail = False
+                    else:
+                        richer = {**tx, **{k: v for k, v in detail.items() if v}}
+                        enriched = parse_transaction(richer, account)
+                        paypal_fields(richer, enriched)
+                        for field in ("description", "date"):
+                            parsed[field] = enriched[field] or parsed[field]
             result.append(parsed)
     result.sort(key=lambda x: x["date"], reverse=True)
     return result
@@ -230,7 +273,7 @@ def guess_category(index: tuple, description: str):
         return next((name for name in rule[1] if name in names), None)
 
 
-def add_transactions(db: Session, group: models.Group, month: models.Month, items: list) -> dict:
+def add_transactions(db: Session, group: models.Group, month: models.Month, items: list, connection=None) -> dict:
     """Enregistre des transactions dans un mois, sans doublon, avec la catégorie devinée.
     items : dicts avec saltedge_id, date, description, amount, account_name, is_card, is_debit."""
     index = category_index(db, group)
@@ -251,6 +294,32 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             purchase_date=tx.get("purchase_date"),
             category=cat,
         )
+        table = models.BankTransaction.__table__
+        # Keep both import identifiers valid after the wallet row is folded into the bank debit.
+        provenance = {}
+        if connection:
+            provenance = dict(source_provider=connection.provider_name, source_user_id=connection.user_id,
+                              source_currency=tx.get("currency"))
+            backfill = dict(provenance)
+            if paypal_matching.is_wallet(connection.provider_name) and tx["description"]:
+                backfill["description"] = tx["description"]
+            db.execute(table.update().where(table.c.month_id == month.id,
+                       table.c.saltedge_id == tx["saltedge_id"], table.c.source_provider.is_(None))
+                       .values(**backfill))
+            if paypal_matching.is_wallet(connection.provider_name):
+                existing = db.query(models.BankTransaction).filter_by(
+                    month_id=month.id, saltedge_id=tx["saltedge_id"],
+                    source_user_id=connection.user_id, source_provider=connection.provider_name,
+                ).first()
+                if existing and not existing.paypal_id:
+                    if valid_day(tx["date"]) and not valid_day(existing.date):
+                        existing.date = tx["date"]
+                    if tx["description"].strip() and not existing.description.strip():
+                        existing.description = tx["description"].strip()
+                    db.flush()
+        if db.query(models.BankTransaction.id).filter_by(paypal_id=tx["saltedge_id"]).first():
+            skipped += 1
+            continue
         if tx["saltedge_id"].startswith("eb1:"):
             # L'ancien import du matin a pu enregistrer une ligne avec un identifiant vide.
             # Réparer la ligne sur correspondance, en gardant sa note et sa catégorie.
@@ -258,10 +327,11 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             table = models.BankTransaction.__table__
             repaired = db.execute(table.update().prefix_with("OR IGNORE")
                                   .where(table.c.saltedge_id == "", *(table.c[k] == v for k, v in match.items()))
-                                  .values(saltedge_id=tx["saltedge_id"]))
+                                  .values(saltedge_id=tx["saltedge_id"], **provenance))
             if repaired.rowcount:
                 skipped += 1
                 continue
+        values.update(provenance)
         outcome = db.execute(insert(models.BankTransaction).values(**values).on_conflict_do_nothing(
             index_elements=["saltedge_id"]))
         if outcome.rowcount:
@@ -269,6 +339,8 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             auto_categorized += bool(cat)
         else:
             skipped += 1
+    if connection and items:
+        paypal_matching.reconcile(db, group.id)
     db.commit()
     return {"imported": imported, "skipped": skipped, "auto_categorized": auto_categorized}
 
@@ -305,7 +377,7 @@ def auto_import(db: Session, today: datetime.date = None, only: set = None) -> l
             continue
         for ym, month in sorted(months.items(), reverse=True):
             items = [{**t, "saltedge_id": t["id"]} for t in txs if t["is_debit"] and t["date"][:7] == ym]
-            res = add_transactions(db, group, month, items)
+            res = add_transactions(db, group, month, items, conn)
             logger.info("Import automatique, %s : %s", month.label, res)
             report.append({"connection_id": conn.id, "group_id": group.id, "month_id": month.id,
                            "month": month.label, **res})

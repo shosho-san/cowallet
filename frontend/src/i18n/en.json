@@ -141,6 +141,15 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "missing_date": "Date unavailable",
+    "missing_merchant": "Merchant unavailable",
+    "repair_paypal": "Complete this PayPal payment",
+    "payment_date": "Payment date",
+    "merchant": "Merchant",
+    "save_paypal": "Save PayPal payment",
+    "choose_paypal": "Link the PayPal payment",
+    "link_paypal": "Link",
+    "paypal_detail": "Paid via PayPal on {{paid}} · debited from {{bank}} on {{booked}}",
     "professional_expense": "Business expense",
     "apply_rules": "Categorize pending transactions",
     "rules_result": "Transactions categorized: {{total}}",
@@ -480,6 +489,7 @@
     "bank_not_configured_hint": "The ENABLEBANKING_APP_ID and ENABLEBANKING_PRIVATE_KEY_PATH variables are missing on the server.",
     "bank_connected_success": "Bank connected successfully",
     "bank_connect_hint": "Connect your joint account to import transactions and compare them to your budget.",
+    "btn_add_bank": "Add a bank",
     "btn_connect_bank": "Connect my bank",
     "btn_connecting": "Redirecting...",
     "bank_connected_label": "Connected",
@@ -528,6 +538,7 @@
     "error_no_accounts": "The bank authorised access without sharing any account, so nothing could be imported. Try again; if it shows a list of accounts, tick your joint account. Your previous connection is kept."
   },
   "bank_import": {
+    "choose_bank": "Choose a bank to import",
     "title": "Import transactions",
     "debits_only": "Debits only",
     "all_transactions": "All transactions",

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from .. import models, enablebanking, bank_sync
+from .. import models, enablebanking, bank_sync, paypal_matching
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
 
@@ -66,6 +66,7 @@ def _check_return_to(return_to: str, request: Request) -> str:
     return f"{url.scheme}://{url.netloc}/bank/callback"
 
 class TransactionImportItem(BaseModel):
+    currency: Optional[Annotated[str, Field(min_length=3, max_length=3)]] = None
     saltedge_id:  Annotated[str, Field(min_length=1, max_length=200)]
     date:         Annotated[str, Field(max_length=10)]
     description:  Annotated[str, Field(max_length=300)]
@@ -78,6 +79,7 @@ class TransactionImportItem(BaseModel):
     purchase_date: Optional[Annotated[str, Field(max_length=10)]] = None
 
 class ImportTransactionsRequest(BaseModel):
+    connection_id: Optional[int] = None
     month_id:     int
     transactions: List[TransactionImportItem]
 
@@ -116,14 +118,18 @@ def get_status(
     if not enablebanking.is_configured():
         return {"configured": False}
 
-    conn = db.query(models.BankConnection).filter_by(user_id=user.id, status="active").first()
-    if not conn:
-        return {"configured": True, "connected": False}
+    active = db.query(models.BankConnection).filter_by(user_id=user.id, status="active").order_by(models.BankConnection.id)
+    connections = [_connection_status(conn, consent) for conn in active]
+    # Les anciens clients lisent le résumé de leur première connexion.
+    return {**(connections[0] if connections else {}), "configured": True,
+            "connected": bool(connections), "connections": connections}
 
-    accounts = db.query(models.BankAccount).filter_by(connection_id=conn.id).all()
+
+def _connection_status(conn, consent):
+    accounts = conn.accounts
     return {
-        "configured":    True,
-        "connected":     True,
+        "id": conn.id,
+        "country": conn.provider_code or "FR",
         **(_consent(conn) if consent else {}),
         "no_accounts":   not accounts,
         "provider_name": conn.provider_name,
@@ -145,12 +151,6 @@ def start_connect(
     _require_enablebanking()
     return_to = _check_return_to(body.return_to, request)
 
-    # Supprime une éventuelle connexion pending précédente
-    existing = db.query(models.BankConnection).filter_by(user_id=user.id, status="pending").first()
-    if existing:
-        db.delete(existing)
-        db.commit()
-
     try:
         # « state » revient avec le code de la banque : il prouve que le retour appartient à ce
         # parcours, commencé par ce compte (sans lui, un lien piégé pouvait relier la banque d'un autre)
@@ -169,6 +169,11 @@ def start_connect(
         status="pending",
         oauth_state=f"{state}|{int(time.time())}",
     )
+    # Un nouveau parcours pour cette banque annule seulement son précédent essai.
+    db.query(models.BankConnection).filter_by(
+        user_id=user.id, status="pending", provider_name=body.aspsp_name,
+        provider_code=body.aspsp_country,
+    ).delete()
     db.add(conn)
     db.commit()
 
@@ -185,12 +190,13 @@ def finish_connect(
     """Finalise la connexion après redirection Enable Banking."""
     _require_enablebanking()
 
-    conn = db.query(models.BankConnection).filter_by(user_id=user.id, status="pending").first()
-    if not conn:
+    pending = db.query(models.BankConnection).filter_by(user_id=user.id, status="pending").all()
+    if not pending:
         raise HTTPException(status_code=404, detail="Connection not found")
-    expected, _, started = (conn.oauth_state or "").partition("|")
-    if not expected or not body.state or not hmac.compare_digest(expected, body.state) \
-            or time.time() - int(started or 0) > PENDING_MAX_SECONDS:
+    conn = next((row for row in pending if body.state and hmac.compare_digest(
+        (row.oauth_state or "").partition("|")[0].encode(), body.state.encode()
+    )), None)
+    if conn is None or time.time() - int(conn.oauth_state.partition("|")[2] or 0) > PENDING_MAX_SECONDS:
         raise HTTPException(status_code=400, detail="Bank connection expired, please start again")
 
     try:
@@ -229,6 +235,9 @@ def finish_connect(
     for old in db.query(models.BankConnection).filter(
         models.BankConnection.user_id == user.id,
         models.BankConnection.id != conn.id,
+        models.BankConnection.status == "active",
+        models.BankConnection.provider_name == conn.provider_name,
+        models.BankConnection.provider_code == conn.provider_code,
     ).all():
         db.delete(old)
 
@@ -245,9 +254,22 @@ def _psu_headers(request: Request) -> dict:
     return headers
 
 
+def _active_connection(db, user_id, connection_id):
+    query = db.query(models.BankConnection).filter_by(user_id=user_id, status="active")
+    if connection_id is not None:
+        query = query.filter_by(id=connection_id)
+    matches = query.limit(2).all()
+    if not matches:
+        raise HTTPException(status_code=404, detail="No active bank connection")
+    if len(matches) > 1:
+        raise HTTPException(status_code=409, detail="Select a bank connection")
+    return matches[0]
+
+
 @router.get("/transactions")
 def get_transactions(
     request:   Request,
+    connection_id: Optional[int] = None,
     from_date: Optional[str] = None,
     to_date:   Optional[str] = None,
     db:   Session      = Depends(get_db),
@@ -256,9 +278,7 @@ def get_transactions(
     """Récupère les transactions postées depuis Enable Banking."""
     _require_enablebanking()
 
-    conn = db.query(models.BankConnection).filter_by(user_id=user.id, status="active").first()
-    if not conn or not conn.saltedge_connection_id:
-        raise HTTPException(status_code=404, detail="No active bank connection")
+    conn = _active_connection(db, user.id, connection_id)
 
     if not from_date:
         today     = datetime.date.today()
@@ -273,6 +293,14 @@ def get_transactions(
             raise HTTPException(status_code=409, detail="Bank access expired")
         raise HTTPException(status_code=502, detail=f"Enable Banking error: {exc}")
 
+    if paypal_matching.is_wallet(conn.provider_name):
+        aliases = {row[0] for row in db.query(models.BankTransaction.paypal_id)
+                   .join(models.Month, models.BankTransaction.month_id == models.Month.id)
+                   .join(models.Group, models.Month.group_id == models.Group.id).filter(
+                       (models.Group.user1_id == user.id) | (models.Group.user2_id == user.id),
+                       models.BankTransaction.paypal_id.isnot(None)).all()}
+        for tx in result:
+            tx["linked"] = tx["id"] in aliases
     return result
 
 
@@ -282,10 +310,10 @@ def toggle_account(
     db:   Session      = Depends(get_db),
     user: models.User  = Depends(get_current_user),
 ):
-    conn = db.query(models.BankConnection).filter_by(user_id=user.id).first()
-    if not conn:
-        raise HTTPException(status_code=404, detail="Connection not found")
-    account = db.query(models.BankAccount).filter_by(id=account_id, connection_id=conn.id).first()
+    account = db.query(models.BankAccount).join(models.BankConnection).filter(
+        models.BankAccount.id == account_id, models.BankConnection.user_id == user.id,
+        models.BankConnection.status == "active",
+    ).first()
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
     account.enabled = not account.enabled
@@ -295,12 +323,11 @@ def toggle_account(
 
 @router.delete("/connection")
 def delete_connection(
+    connection_id: Optional[int] = None,
     db:   Session      = Depends(get_db),
     user: models.User  = Depends(get_current_user),
 ):
-    conn = db.query(models.BankConnection).filter_by(user_id=user.id).first()
-    if not conn:
-        raise HTTPException(status_code=404, detail="Connection not found")
+    conn = _active_connection(db, user.id, connection_id)
     db.delete(conn)
     db.commit()
     return {"status": "disconnected"}
@@ -311,6 +338,7 @@ def delete_connection(
 @router.post("/transactions/import")
 def import_transactions(
     body:  ImportTransactionsRequest,
+    user: models.User = Depends(get_current_user),
     db:    Session       = Depends(get_db),
     group: models.Group  = Depends(get_current_group),
 ):
@@ -318,7 +346,8 @@ def import_transactions(
     if not month:
         raise HTTPException(status_code=404, detail="Month not found")
 
-    return bank_sync.add_transactions(db, group, month, [tx.model_dump() for tx in body.transactions])
+    conn = _active_connection(db, user.id, body.connection_id) if body.connection_id is not None else None
+    return bank_sync.add_transactions(db, group, month, [tx.model_dump() for tx in body.transactions], conn)
 
 
 @router.get("/months/{month_id}/transactions")
@@ -341,6 +370,9 @@ def get_month_transactions(
             if digits.strip():
                 owners[digits.strip()] = u.get_display_name()
 
+    matches = paypal_matching.candidates(db, group.id) if any(
+        not tx.paypal_id and paypal_matching.FUNDING.match(tx.description.strip()) for tx in txs
+    ) else {}
     return [
         {
             "id":           tx.id,
@@ -356,10 +388,65 @@ def get_month_transactions(
             "card_last4":    tx.card_last4,
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
+            "source_provider": tx.source_provider,
+            "paypal_id": tx.paypal_id,
+            "paypal_date": tx.paypal_date,
+            "bank_label": tx.bank_label,
+            "paypal_candidates": [{"id": w.id, "merchant": w.description, "date": w.date,
+                                   "account": w.account_name} for w in matches.get(tx, [])],
             "note":          tx.note,
         }
         for tx in txs
     ]
+
+
+class PaypalDetails(BaseModel):
+    date: datetime.date
+    merchant: Annotated[str, Field(min_length=1, max_length=300)]
+
+
+@router.patch("/transactions/{tx_id}/paypal-details")
+def complete_paypal(tx_id: int, body: PaypalDetails, db: Session = Depends(get_db),
+                    group: models.Group = Depends(get_current_group)):
+    tx = db.query(models.BankTransaction).join(models.Month).filter(
+        models.Month.group_id == group.id, models.BankTransaction.id == tx_id,
+    ).first()
+    if not tx:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    merchant = body.merchant.strip()
+    if not merchant:
+        raise HTTPException(status_code=422, detail="Missing merchant")
+    if tx.paypal_id or (tx.source_provider and not paypal_matching.is_wallet(tx.source_provider)):
+        raise HTTPException(status_code=409, detail="Not a PayPal payment")
+    if bank_sync.valid_day(tx.date) and tx.description.strip():
+        raise HTTPException(status_code=409, detail="Payment already complete")
+    if not bank_sync.valid_day(tx.date):
+        tx.date = body.date.isoformat()
+    if not tx.description.strip():
+        tx.description = merchant
+    tx.source_provider = tx.source_provider or "PayPal"
+    db.flush()
+    paypal_matching.reconcile(db, group.id)
+    db.commit()
+    return {"updated": True}
+
+
+@router.post("/transactions/{bank_id}/paypal/{wallet_id}")
+def match_paypal(bank_id: int, wallet_id: int, db: Session = Depends(get_db),
+                 group: models.Group = Depends(get_current_group)):
+    tx = models.BankTransaction
+    # Serialize with imports before rechecking the choice shown on the phone.
+    months = db.query(models.Month.id).filter_by(group_id=group.id)
+    scoped = db.query(tx).filter(tx.id == bank_id, tx.month_id.in_(months))
+    if not scoped.update({tx.id: tx.id}, synchronize_session=False):
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    bank = scoped.one()
+    for wallet in paypal_matching.candidates(db, group.id).get(bank, []):
+        if wallet.id == wallet_id:
+            paypal_matching.merge(db, bank, wallet)
+            db.commit()
+            return {"id": bank.id}
+    raise HTTPException(status_code=409, detail="PayPal match no longer available")
 
 
 @router.post("/months/{month_id}/categorize")

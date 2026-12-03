@@ -1,13 +1,36 @@
-import { useEffect } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 export default function BottomSheet({ open, onClose, title, children }) {
-  useEffect(() => {
-    if (open) document.body.style.overflow = 'hidden'
-    else document.body.style.overflow = ''
-    return () => { document.body.style.overflow = '' }
+  const frameRef = useRef(null)
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    // Sur mobile, le clavier peut réduire la zone visible sans redimensionner la page.
+    const viewport = window.visualViewport
+    const frame = frameRef.current
+    function fitVisibleViewport() {
+      frame.style.top = `${viewport.offsetTop}px`
+      frame.style.height = `${viewport.height}px`
+    }
+    if (viewport) {
+      fitVisibleViewport()
+      viewport.addEventListener('resize', fitVisibleViewport)
+      viewport.addEventListener('scroll', fitVisibleViewport)
+    }
+    return () => {
+      document.body.style.overflow = previousOverflow
+      viewport?.removeEventListener('resize', fitVisibleViewport)
+      viewport?.removeEventListener('scroll', fitVisibleViewport)
+      frame.style.removeProperty('top')
+      frame.style.removeProperty('height')
+    }
   }, [open])
 
-  return (
+  return createPortal(
     <>
       {/* Backdrop */}
       <div
@@ -19,13 +42,14 @@ export default function BottomSheet({ open, onClose, title, children }) {
 
       {/* Sheet : bottom sur mobile, modale centrée sur desktop ; au-dessus de la barre du bas (z-50) */}
       <div
+        ref={frameRef}
         className={`fixed inset-0 z-[70] flex items-end justify-center lg:items-center ${
           open ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
         onClick={onClose}
       >
         <div
-          className={`w-full max-w-lg bg-white shadow-2xl transition-all duration-300
+          className={`flex max-h-[85%] w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl transition-all duration-300
             rounded-t-3xl lg:rounded-3xl
             ${open
               ? 'translate-y-0 opacity-100 lg:scale-100'
@@ -35,12 +59,12 @@ export default function BottomSheet({ open, onClose, title, children }) {
           onClick={e => e.stopPropagation()}
         >
           {/* Handle mobile uniquement */}
-          <div className="flex justify-center pt-3 pb-1 lg:hidden">
+          <div className="flex shrink-0 justify-center pt-3 pb-1 lg:hidden">
             <div className="w-10 h-1 bg-slate-200 rounded-full" />
           </div>
 
           {title && (
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+            <div className="flex shrink-0 items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="font-semibold text-slate-900">{title}</h3>
               <button
                 onClick={onClose}
@@ -53,11 +77,12 @@ export default function BottomSheet({ open, onClose, title, children }) {
             </div>
           )}
 
-          <div className="pt-4 overflow-y-auto max-h-[85dvh]">
+          <div className="min-h-0 overflow-y-auto overscroll-contain pt-4">
             {children}
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body
   )
 }

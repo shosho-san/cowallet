@@ -24,30 +24,44 @@ export default function BankImportPage() {
   const [error,         setError]     = useState(null)
   const [debitsOnly,    setDebitsOnly]= useState(true)
 
+  const [banks, setBanks] = useState([])
+  const [connectionId, setConnectionId] = useState(null)
+
   useEffect(() => {
+    let current = true
     async function load() {
       try {
-        const [m, alreadyImported] = await Promise.all([
+        const [m, alreadyImported, status] = await Promise.all([
           api.getMonth(monthId),
           api.getMonthTransactions(monthId),
+          api.getBankStatus(false),
         ])
+        if (!current) return
         setMonth(m)
+        setBanks(status.connections ?? [])
+        if (status.connections?.length > 1 && !connectionId) return
+        const id = connectionId || status.connections?.[0]?.id
+        if (!id) throw new Error(t('settings.bank_connect_hint'))
 
-        const importedIds = new Set(alreadyImported.map(t => t.saltedge_id))
+        const paypal = /^paypal\b/i.test(status.connections.find(bank => bank.id === id)?.provider_name || '')
+        const importedIds = new Set(alreadyImported.filter(tx => !paypal || (tx.source_provider && tx.description?.trim() &&
+          /^\d{4}-\d{2}-\d{2}$/.test(tx.date)))
+          .flatMap(tx => [tx.saltedge_id, tx.paypal_id]))
         const fromDate = `${m.year}-${String(m.month).padStart(2, '0')}-01`
         const lastDay  = new Date(m.year, m.month, 0).getDate()
         const toDate   = `${m.year}-${String(m.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
-        const txs      = await api.getBankTransactions(fromDate, toDate)
+        const txs      = await api.getBankTransactions(fromDate, toDate, id)
 
-        setTx(txs.map(tx => ({ ...tx, already_imported: importedIds.has(tx.id) })))
+        if (current) setTx(txs.map(tx => ({ ...tx, already_imported: tx.linked || importedIds.has(tx.id) })))
       } catch (e) {
-        setError(e.message)
+        if (current) setError(e.message)
       } finally {
-        setLoading(false)
+        if (current) setLoading(false)
       }
     }
     load()
-  }, [monthId])
+    return () => { current = false }
+  }, [monthId, connectionId, t])
 
   const displayed = transactions.filter(tx =>
     !tx.already_imported && (debitsOnly ? tx.is_debit : true)
@@ -79,8 +93,10 @@ export default function BankImportPage() {
     try {
       const result = await api.importTransactions({
         month_id: parseInt(monthId),
+        connection_id: connectionId || banks[0]?.id,
         transactions: toImport.map(tx => ({
           saltedge_id:  tx.id,
+          currency:     tx.currency,
           date:         tx.date,
           description:  tx.description,
           amount:       tx.amount,
@@ -105,6 +121,19 @@ export default function BankImportPage() {
   if (loading) return (
     <div className="min-h-0 flex flex-1 items-center justify-center bg-slate-50">
       <div className="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin" />
+    </div>
+  )
+
+  if (banks.length > 1 && !connectionId) return (
+    <div className="p-5 space-y-3">
+      <h1 className="font-semibold">{t('bank_import.choose_bank')}</h1>
+      {banks.map(bank => (
+        <button key={bank.id} className="block w-full rounded-xl bg-white p-3 text-left" onClick={() => {
+          setLoading(true)
+          setConnectionId(bank.id)
+        }}>{bank.provider_name}</button>
+      ))}
+      <button onClick={() => navigate(-1)}>{t('common.back')}</button>
     </div>
   )
 
@@ -190,13 +219,13 @@ export default function BankImportPage() {
 
                   <span className="flex-1 min-w-0">
                     <span className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium text-slate-800 truncate">{tx.description}</span>
+                      <span className="text-sm font-medium text-slate-800 truncate">{tx.description || t('month_detail.missing_merchant')}</span>
                       {tx.is_card && (
                         <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">CB</span>
                       )}
                     </span>
                     <span className="block text-xs text-slate-600 mt-0.5">
-                      {formatDate(tx.date)} · {tx.account_name}
+                      {formatDate(tx.date) || t('month_detail.missing_date')} · {tx.account_name}
                     </span>
                   </span>
 

@@ -95,7 +95,7 @@ export default function SettingsPage() {
 
       {/* Bank picker modal */}
       {bank.showBankPicker && (
-        <BankPickerModal {...bank} setError={setError} />
+        <BankPickerModal {...bank} />
       )}
 
       {error   && <div role="alert" onClick={() => setError('')} className="fixed left-4 right-4 above-nav z-40 shadow-lg bg-red-50 text-red-600 text-sm px-4 py-3 rounded-xl">{tError(t, error)}</div>}

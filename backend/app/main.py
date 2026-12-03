@@ -25,6 +25,14 @@ models.Base.metadata.create_all(bind=engine)
 with engine.connect() as _conn:
     initialize_slots(_conn)
     _conn.commit()
+    existing = {row[1] for row in _conn.execute(text("PRAGMA table_info(bank_transactions)"))}
+    for column, kind in (("source_provider", "TEXT"), ("source_currency", "TEXT"),
+                         ("source_user_id", "INTEGER"), ("paypal_id", "TEXT"),
+                         ("paypal_date", "TEXT"), ("bank_label", "TEXT")):
+        if column not in existing:
+            _conn.execute(text(f"ALTER TABLE bank_transactions ADD COLUMN {column} {kind}"))
+    _conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_paypal_id ON bank_transactions(paypal_id)"))
+    _conn.commit()
     # Colonnes charges
     for _col, _type in [
         ("installments_total", "INTEGER NOT NULL DEFAULT 1"),
