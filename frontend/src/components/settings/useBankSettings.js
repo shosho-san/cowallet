@@ -22,19 +22,32 @@ export function useBankSettings({ setError, confirmArm }) {
     api.getBankStatus().then(s => { full = true; if (revision.current === initial) setBankStatus(s) }).catch(() => {})
   }, [])
 
-  async function openBankPicker() {
-    setShowBankPicker(true)
-    setAspspsLoading(true)
-    setAspspSearch('')
-    try {
-      const data = await api.getAspsps(aspspCountry)
-      setAspsps(data)
-    } catch (err) {
+  useEffect(() => {
+    if (!showBankPicker) return
+    let active = true
+    api.getAspsps(aspspCountry).then(data => {
+      if (active) setAspsps(data)
+    }).catch(err => {
+      if (!active) return
       setError(err.message)
       setShowBankPicker(false)
-    } finally {
-      setAspspsLoading(false)
-    }
+    }).finally(() => {
+      if (active) setAspspsLoading(false)
+    })
+    return () => { active = false }
+  }, [showBankPicker, aspspCountry, setError])
+
+  function openBankPicker() {
+    setAspspSearch('')
+    setAspspsLoading(true)
+    setShowBankPicker(true)
+  }
+
+  function changeAspspCountry(country) {
+    if (country === aspspCountry) return
+    setAspspSearch('')
+    setAspspsLoading(true)
+    setAspspCountry(country)
   }
 
   async function handleBankConnect(aspspName, country = aspspCountry) {
@@ -85,7 +98,7 @@ export function useBankSettings({ setError, confirmArm }) {
 
   return {
     bankStatus, bankConnecting, bankDisconnecting, showBankPicker, setShowBankPicker,
-    aspsps, setAspsps, aspspsLoading, setAspspsLoading, aspspCountry, setAspspCountry, aspspSearch, setAspspSearch,
+    aspsps, aspspsLoading, aspspCountry, changeAspspCountry, aspspSearch, setAspspSearch,
     openBankPicker, handleBankConnect, handleBankDisconnect, handleToggleAccount,
   }
 }
