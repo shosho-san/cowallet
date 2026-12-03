@@ -188,7 +188,7 @@ def start_connect(
     conn = models.BankConnection(
         user_id=user.id,
         saltedge_customer_id=auth_code,   # réutilisé pour stocker l'auth_code
-        replaces_id=body.replaces_id or 0,
+        replaces_id=(body.replaces_id or 0) if "replaces_id" in body.model_fields_set else None,
         provider_name=body.aspsp_name,
         provider_code=body.aspsp_country,
         status="pending",

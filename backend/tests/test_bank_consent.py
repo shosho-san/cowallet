@@ -234,13 +234,17 @@ def test_paypal_import_date_bounds(bclient, db, monkeypatch):
 def test_adding_another_connection_preserves_same_provider(bclient, db, monkeypatch):
     token = register(bclient, "camille", PW)
     old = _connect(db, "old-session")
-    db.add(models.BankConnection(user_id=old.user_id, saltedge_customer_id="code", provider_name="Banque Demo",
-                                 provider_code="FR", status="pending", replaces_id=0,
-                                 oauth_state=f"st|{int(time.time())}"))
-    db.commit()
+    states = []
+    def start(name, country, url, state):
+        states.append(state)
+        return {"url": "https://bank.example"}
+    monkeypatch.setattr(enablebanking, "start_auth", start)
+    assert bclient.post("/api/bank/connect", headers=headers(token), json={
+        "aspsp_name": old.provider_name, "return_to": "http://testserver/bank/callback", "replaces_id": None,
+    }).status_code == 200
     monkeypatch.setattr(enablebanking, "create_session", lambda code: {
         "session_id": "new-session", "accounts": [{"uid": "another", "name": "Compte joint"}]})
-    assert bclient.post("/api/bank/finish", json={"auth_code": "code", "state": "st"},
+    assert bclient.post("/api/bank/finish", json={"auth_code": "code", "state": states[0]},
                         headers=headers(token)).status_code == 200
     assert db.query(models.BankConnection).filter_by(status="active").count() == 2
     assert len({a.profile_key for a in db.query(models.BankAccount)}) == 2
