@@ -475,6 +475,12 @@
     "chart_swipe_hint": "Swipe the chart to see all of it →"
   },
   "settings": {
+    "bank_owners": "Banks and owners",
+    "bank_auto_owner": "Automatic",
+    "bank_name": "Bank name",
+    "bank_owner": "Owner",
+    "add_owner_bank": "Add",
+    "bank_owner_error": "Could not load or save bank ownership.",
     "field_cards": "My bank card (last 4 digits)",
     "cards_hint": "Card purchases will show “your name's card”. Several cards: separate them with a comma.",
     "nav_label": "Settings sections",

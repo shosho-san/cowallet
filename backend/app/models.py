@@ -283,3 +283,11 @@ class BankAccount(Base):
     enabled              = Column(Boolean, default=True)
 
     connection = relationship("BankConnection", back_populates="accounts")
+
+
+class BankOwner(Base):
+    __tablename__ = "bank_owners"
+    group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)
+    provider_key = Column(String(200), primary_key=True)
+    provider_name = Column(String(200), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)

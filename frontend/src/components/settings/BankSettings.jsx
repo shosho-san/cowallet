@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import BankOwners from './BankOwners'
 import Section from './Section'
 
 // Rubrique Banque : connexion, échéance de l'accès, comptes suivis, déconnexion
@@ -12,6 +13,7 @@ export default function BankSettings({ bankStatus, bankConnecting, bankDisconnec
 
   return (
     <div id="settings-bank" className="space-y-4 scroll-mt-4">
+      <BankOwners />
       {/* Bank connection */}
       <Section title={t('settings.section_bank')}>
           {!bankStatus && <p className="text-sm text-slate-400 py-2">{t('settings.bank_loading')}</p>}

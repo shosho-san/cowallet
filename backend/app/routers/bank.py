@@ -1,6 +1,4 @@
 import datetime
-import re
-import unicodedata
 import hmac
 import secrets
 import time
@@ -10,6 +8,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
@@ -376,15 +375,47 @@ def import_transactions(
     return bank_sync.add_transactions(db, group, month, [tx.model_dump() for tx in body.transactions], conn)
 
 
-def _holder_key(name):
-    plain = unicodedata.normalize("NFKD", name.casefold())
-    plain = "".join(c for c in plain if not unicodedata.combining(c))
-    return tuple(sorted(re.findall(r"[^\W_]+", plain)))
+def _provider_key(name):
+    return " ".join((name or "").split()).casefold()
 
 
-def _holder_tag(description, aliases):
-    holder = re.search(r"\bCBLM[ \t]+([^\r\n]+)\s*$", description or "", re.I)
-    return aliases.get(_holder_key(holder[1])) if holder else None
+class BankOwnerChoice(BaseModel):
+    provider: Annotated[str, Field(min_length=1, max_length=200)]
+    user_id: int | None
+
+
+@router.get("/owners")
+def bank_owners(db: Session = Depends(get_db), group: models.Group = Depends(get_current_group),
+                user: models.User = Depends(get_current_user)):
+    members = [{"id": u.id, "name": u.username} for u in (group.user1, group.user2) if u]
+    banks = {}
+    imported = db.query(models.BankTransaction.source_provider).join(models.Month).filter(
+        models.Month.group_id == group.id, models.BankTransaction.source_provider.isnot(None)).distinct()
+    connected = db.query(models.BankConnection.provider_name).filter_by(user_id=user.id, status="active")
+    for (name,) in [*imported, *connected]:
+        if key := _provider_key(name):
+            banks[key] = {"provider": name, "user_id": None}
+    for row in db.query(models.BankOwner).filter_by(group_id=group.id):
+        banks[row.provider_key] = {"provider": row.provider_name, "user_id": row.user_id}
+    return {"members": members, "banks": [banks[k] for k in sorted(banks)]}
+
+
+@router.put("/owners")
+def assign_bank_owner(body: BankOwnerChoice, db: Session = Depends(get_db),
+                      group: models.Group = Depends(get_current_group)):
+    key = _provider_key(body.provider)
+    if not key or (body.user_id is not None and body.user_id not in (group.user1_id, group.user2_id)):
+        raise HTTPException(422, "Invalid bank or household member")
+    model = models.BankOwner
+    if body.user_id is None:
+        db.query(model).filter_by(group_id=group.id, provider_key=key).delete()
+    else:
+        stmt = sqlite_insert(model).values(group_id=group.id, provider_key=key,
+                                           provider_name=body.provider.strip(), user_id=body.user_id)
+        db.execute(stmt.on_conflict_do_update(index_elements=[model.group_id, model.provider_key],
+                                              set_={"user_id": body.user_id}))
+    db.commit()
+    return {"user_id": body.user_id}
 
 
 @router.get("/months/{month_id}/transactions")
@@ -401,25 +432,14 @@ def get_month_transactions(
         models.BankTransaction.date.desc()
     ).all()
     # « 4242 » -> « Camille » : qui a payé, d'après les cartes renseignées dans Réglages › Compte
-    members = {}
-    aliases = {}
-    card_tags = {}
+    members = {u.id: u.username for u in (group.user1, group.user2) if u}
+    assigned = {row.provider_key: members[row.user_id] for row in db.query(models.BankOwner)
+                .filter_by(group_id=group.id) if row.user_id in members}
     owners = {}
     for u in (group.user1, group.user2):
-        if not u:
-            continue
-        members[u.id] = u.username
-        configured = db.get(models.AppConfig, f"bank_holder:{u.id}")
-        for name in (u.get_display_name(), u.username, configured.value if configured else ""):
-            if key := _holder_key(name):
-                if key in aliases and aliases[key] != u.username:
-                    aliases[key] = None
-                else:
-                    aliases[key] = u.username
-        for digits in (u.card_digits or "").split(","):
+        for digits in ((u.card_digits or "").split(",") if u else []):
             if digits.strip():
                 owners[digits.strip()] = u.get_display_name()
-                card_tags[digits.strip()] = u.username
 
     transfers = transfer_matching.candidates(db, group.id) if any(
         tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
@@ -447,8 +467,7 @@ def get_month_transactions(
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
             "source_provider": tx.source_provider,
-            "user_tag": (_holder_tag(tx.description, aliases) or card_tags.get(tx.card_last4 or "")
-                         or members.get(tx.source_user_id)),
+            "user_tag": assigned.get(_provider_key(tx.source_provider)) or members.get(tx.source_user_id),
             "transfer": tx.transfer,
             "transfer_candidates": [{"id": c.id, "merchant": c.description, "date": c.date,
                                      "account": transfer_matching.account(c)} for c in transfers.get(tx, [])],

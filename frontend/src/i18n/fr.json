@@ -475,6 +475,12 @@
     "chart_swipe_hint": "Faites glisser le graphique pour le voir en entier →"
   },
   "settings": {
+    "bank_owners": "Banques et titulaires",
+    "bank_auto_owner": "Automatique",
+    "bank_name": "Nom de la banque",
+    "bank_owner": "Titulaire",
+    "add_owner_bank": "Ajouter",
+    "bank_owner_error": "Impossible de charger ou d’enregistrer le rattachement.",
     "field_cards": "Ma carte bancaire (4 derniers chiffres)",
     "cards_hint": "Les achats par carte afficheront « Carte de votre prénom ». Plusieurs cartes : séparez-les par une virgule.",
     "nav_label": "Rubriques des réglages",
