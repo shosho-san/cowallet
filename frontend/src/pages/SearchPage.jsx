@@ -13,6 +13,10 @@ export default function SearchPage() {
   const { categoriesMap } = useCategoriesMap()
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '')
+  const [kind, setKind] = useState(params.get('kind') ?? 'all')
+  const [category, setCategory] = useState(params.get('category') ?? '')
+  const [minAmount, setMinAmount] = useState(params.get('min_amount') ?? '')
+  const [maxAmount, setMaxAmount] = useState(params.get('max_amount') ?? '')
   const [res, setRes] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -22,17 +26,23 @@ export default function SearchPage() {
 
   useEffect(() => {
     const query = q.trim()
-    setParams(query ? { q: query } : {}, { replace: true })
-    if (query.length < 2) { setRes(null); setError(null); return }
+    const filters = { kind, category, min_amount: minAmount, max_amount: maxAmount }
+    const next = {}
+    if (query) next.q = query
+    Object.entries(filters).forEach(([key, value]) => { if (value !== '') next[key] = value })
+    setParams(next, { replace: true })
+    const hasFilters = Object.entries(filters).some(([key, value]) => key !== 'kind' && value !== '') || kind !== 'all'
+    if (query.length < 2 && !hasFilters) { setRes(null); setError(null); return }
     setLoading(true)
+    let cancelled = false
     const timer = setTimeout(() => {
-      api.search(query)
-        .then(r => { setRes(r); setError(null) })
-        .catch(e => setError(e.message))
-        .finally(() => setLoading(false))
+      api.search(query, filters)
+        .then(r => { if (!cancelled) { setRes(r); setError(null) } })
+        .catch(e => { if (!cancelled) setError(e.message) })
+        .finally(() => { if (!cancelled) setLoading(false) })
     }, 300)
-    return () => clearTimeout(timer)
-  }, [q])
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [q, kind, category, minAmount, maxAmount])
 
   const fmtDate = iso => new Date(`${iso}T00:00:00`).toLocaleDateString(i18n.language?.startsWith('en') ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' })
   const dot = cat => <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: categoriesMap.get(cat)?.color ?? '#cbd5e1' }} />
@@ -41,6 +51,7 @@ export default function SearchPage() {
     : <span className="text-sm font-bold tabular-nums text-slate-800 shrink-0">{fmt(a)}</span>
 
   const empty = res && !res.charges.length && !res.transactions.length
+  const hasFilters = kind !== 'all' || category || minAmount || maxAmount
 
   return (
     <div className="min-h-screen bg-slate-50 pb-safe page-enter">
@@ -74,10 +85,23 @@ export default function SearchPage() {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        {q.trim().length < 2 && <p className="text-sm text-slate-500 text-center py-8">{t('search.hint')}</p>}
+        <section aria-label={t('search.filters')} className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <select aria-label={t('search.kind')} value={kind} onChange={e => setKind(e.target.value)} className="min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700">
+            <option value="all">{t('search.kind_all')}</option>
+            <option value="charges">{t('search.kind_charges')}</option>
+            <option value="transactions">{t('search.kind_transactions')}</option>
+          </select>
+          <select aria-label={t('search.category')} value={category} onChange={e => setCategory(e.target.value)} className="min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700">
+            <option value="">{t('search.category_all')}</option>
+            {[...categoriesMap.keys()].sort((a, b) => a.localeCompare(b, i18n.language)).map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+          <input aria-label={t('search.min_amount')} type="number" min="0" step="0.01" value={minAmount} onChange={e => setMinAmount(e.target.value)} placeholder={t('search.min_amount')} className="min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          <input aria-label={t('search.max_amount')} type="number" min="0" step="0.01" value={maxAmount} onChange={e => setMaxAmount(e.target.value)} placeholder={t('search.max_amount')} className="min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+        </section>
+        {q.trim().length < 2 && !hasFilters && <p className="text-sm text-slate-500 text-center py-8">{t('search.hint')}</p>}
         {error && <div className="bg-red-50 text-red-600 text-sm px-4 py-3 rounded-xl">{t('search.error')}</div>}
         {loading && !res && <p className="text-sm text-slate-400 text-center py-8">{t('search.loading')}</p>}
-        {empty && <p className="text-sm text-slate-500 text-center py-8">{t('search.no_results', { q: q.trim() })}</p>}
+        {empty && <p className="text-sm text-slate-500 text-center py-8">{t('search.no_results', { q: q.trim() || t('search.filters') })}</p>}
 
         {res?.charges.length > 0 && (
           <section className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
@@ -87,7 +111,7 @@ export default function SearchPage() {
             <ul className="divide-y divide-slate-50">
               {res.charges.map(c => (
                 <li key={`c${c.id}`}>
-                  <button onClick={() => navigate(`/months/${c.month_id}`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
+                  <button onClick={() => navigate(`/months/${c.month_id}?charge=${c.id}`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
                     {dot(c.category)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-900 truncate">{c.label}</span>
@@ -109,7 +133,7 @@ export default function SearchPage() {
             <ul className="divide-y divide-slate-50">
               {res.transactions.map(tx => (
                 <li key={`t${tx.id}`}>
-                  <button onClick={() => navigate(`/months/${tx.month_id}?tab=transactions`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
+                  <button onClick={() => navigate(`/months/${tx.month_id}?tab=transactions&transaction=${tx.id}`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
                     {dot(tx.category)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-900 truncate">{tx.description}</span>
