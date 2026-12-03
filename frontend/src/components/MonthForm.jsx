@@ -64,6 +64,7 @@ export default function MonthForm({ open, onClose, onCreated, config }) {
           <div>
             <label className="block text-sm font-medium text-slate-600 mb-1.5">{t('monthform.field_month')}</label>
             <select
+              aria-label={t('monthform.field_month')}
               value={month}
               onChange={e => setMonth(e.target.value)}
               className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent appearance-none"
@@ -76,6 +77,7 @@ export default function MonthForm({ open, onClose, onCreated, config }) {
           <div>
             <label className="block text-sm font-medium text-slate-600 mb-1.5">{t('monthform.field_year')}</label>
             <select
+              aria-label={t('monthform.field_year')}
               value={year}
               onChange={e => setYear(parseInt(e.target.value))}
               className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent appearance-none"
@@ -98,6 +100,7 @@ export default function MonthForm({ open, onClose, onCreated, config }) {
           <div className="relative px-1">
             <input
               type="range"
+              aria-label={t('monthform.field_split')}
               min="1"
               max="99"
               value={share}

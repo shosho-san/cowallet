@@ -97,7 +97,8 @@ export default function Layout({ children }) {
             return (
               <button
                 key={to}
-                onClick={() => navigate(to)}
+                aria-current={active ? 'page' : undefined}
+              onClick={() => navigate(to)}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
                   active
                     ? 'bg-white/20 text-white'
@@ -168,7 +169,7 @@ export default function Layout({ children }) {
               key={to}
               onClick={() => navigate(to)}
               className={`flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-xs font-medium transition-colors ${
-                active ? 'text-violet-600' : 'text-slate-400'
+                active ? 'text-violet-600' : 'text-slate-500'
               }`}
             >
               {icon}

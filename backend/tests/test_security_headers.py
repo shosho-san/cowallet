@@ -12,4 +12,6 @@ def test_security_headers(monkeypatch):
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["x-content-type-options"] == "nosniff"
-    assert "content-security-policy-report-only" in response.headers
+    assert "content-security-policy" in response.headers
+    assert response.headers["cross-origin-opener-policy"] == "same-origin-allow-popups"
+    assert response.headers["x-robots-tag"] == "noindex, nofollow"

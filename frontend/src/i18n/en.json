@@ -578,6 +578,7 @@
     "enable": "Enable"
   },
   "common": {
+    "close": "Close",
     "back": "Back",
     "logout": "Sign out"
   },

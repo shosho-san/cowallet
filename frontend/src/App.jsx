@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
 import MonthsPage from './pages/MonthsPage'
-import MonthDetailPage from './pages/MonthDetailPage'
+const MonthDetailPage = lazy(() => import('./pages/MonthDetailPage'))
 
 // Chargées à la demande : les graphiques (Historique, Budget) pèsent plus que tout le reste,
 // le premier écran (Mes mois, un mois) s'ouvre sans les attendre
@@ -22,30 +22,29 @@ const BankCallbackPage = lazy(() => import('./pages/BankCallbackPage'))
 const BankImportPage   = lazy(() => import('./pages/BankImportPage'))
 const SearchPage       = lazy(() => import('./pages/SearchPage'))
 
+function LoadingScreen() {
+  return <div role="status" aria-busy="true" className="flex justify-center py-16"><span className="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin" /></div>
+}
+
 function PrivateRoute({ children }) {
   const { user, config, ready } = useAuth()
-  if (!ready) return null
+  if (!ready) return <LoadingScreen />
   if (!user) return <Navigate to="/" replace />
   if (config && !config.has_group) return <Navigate to="/group-setup" replace />
-  return <Layout><Suspense fallback={null}>{children}</Suspense></Layout>
+  return <Layout><Suspense fallback={<LoadingScreen />}>{children}</Suspense></Layout>
 }
 
 function PublicRoute({ children }) {
   const { user, ready } = useAuth()
-  if (!ready) return null
+  if (!ready) return <LoadingScreen />
   if (user) return <Navigate to="/months" replace />
   return children
 }
 
 export default function App() {
-  // Une fois l'appli ouverte, Historique et Budget se chargent en fond : l'onglet s'ouvre sans attente
-  useEffect(() => {
-    const id = setTimeout(() => { historyPage(); budgetPage() }, 1500)
-    return () => clearTimeout(id)
-  }, [])
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingScreen />}>
     <Routes>
       <Route path="/"            element={<PublicRoute><LandingPage /></PublicRoute>} />
       <Route path="/setup"       element={<SetupPage />} />

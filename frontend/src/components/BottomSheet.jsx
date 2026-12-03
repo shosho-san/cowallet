@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 
 export default function BottomSheet({ open, onClose, title, children }) {
+  const { t } = useTranslation()
   const frameRef = useRef(null)
 
   useLayoutEffect(() => {
@@ -43,6 +45,8 @@ export default function BottomSheet({ open, onClose, title, children }) {
       {/* Sheet : bottom sur mobile, modale centrée sur desktop ; au-dessus de la barre du bas (z-50) */}
       <div
         ref={frameRef}
+        inert={open ? undefined : ''}
+        aria-hidden={!open}
         className={`fixed inset-0 z-[70] flex items-end justify-center lg:items-center ${
           open ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
@@ -67,6 +71,8 @@ export default function BottomSheet({ open, onClose, title, children }) {
             <div className="flex shrink-0 items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="font-semibold text-slate-900">{title}</h3>
               <button
+                type="button"
+                aria-label={t('common.close')}
                 onClick={onClose}
                 className="hit w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center hover:bg-slate-200 active:bg-slate-200 transition"
               >
