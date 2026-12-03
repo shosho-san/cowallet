@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
@@ -12,7 +12,7 @@ import TransferButton from '../components/month/TransferButton'
 import MonthHeader from '../components/month/MonthHeader'
 import MonthTabs from '../components/month/MonthTabs'
 import ChargesTab from '../components/month/ChargesTab'
-import TransactionsTab from '../components/month/TransactionsTab'
+const TransactionsTab = lazy(() => import('../components/month/TransactionsTab'))
 import ChargeOptionsSheet from '../components/month/ChargeOptionsSheet'
 import DeleteMonthSheet from '../components/month/DeleteMonthSheet'
 import DeleteChargeSheet from '../components/month/DeleteChargeSheet'
@@ -47,8 +47,7 @@ export default function MonthDetailPage() {
 
   const load = useCallback(async () => {
     try {
-      const [data, all] = await Promise.all([api.getMonth(id), api.getMonths()])
-      const bvaData = await api.getBudgetVsActual(id).catch(() => null)
+      const [data, all, bvaData] = await Promise.all([api.getMonth(id), api.getMonths(), api.getBudgetVsActual(id).catch(() => null)])
       setMonth(data)
       setUncategorized(data.uncategorized ?? 0)
       setMonths(all) // trié desc (plus récent en premier)
@@ -163,7 +162,7 @@ export default function MonthDetailPage() {
 
           {/* Virements */}
           <div className="px-4 lg:px-0">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 px-1">{t('month_detail.transfers')}</p>
+            <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2 px-1">{t('month_detail.transfers')}</p>
             <div className="flex gap-3">
               <TransferButton
                 name={config?.user1_username ?? 'User 1'}
@@ -201,7 +200,7 @@ export default function MonthDetailPage() {
           <MonthTabs activeTab={activeTab} setActiveTab={setActiveTab} uncategorized={uncategorized} />
 
           {activeTab === 'transactions' && (
-            <TransactionsTab
+            <Suspense fallback={<div role="status" aria-busy="true" className="min-h-24 flex justify-center items-center"><span className="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin" /></div>}><TransactionsTab
               monthId={id}
               month={month}
               bva={bva}
@@ -211,7 +210,7 @@ export default function MonthDetailPage() {
               categories={categories ?? []}
               onImport={() => navigate(`/bank/import/${id}`)}
               t={t}
-            />
+            /></Suspense>
           )}
 
           {/* Mois pas encore commencé (aucune opération importée) : budgets à revoir d'après les mois passés */}

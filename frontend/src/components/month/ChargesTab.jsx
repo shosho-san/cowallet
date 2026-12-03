@@ -7,7 +7,7 @@ export default function ChargesTab({ month, categoryTotals, categoriesMap, confi
   const { t } = useTranslation()
   return (<>
     <div className="flex items-center justify-between mb-2 px-1">
-      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{t('month_detail.section_expenses')}</p>
+      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">{t('month_detail.section_expenses')}</p>
       {categoryTotals.length > 0 && (
         suiviMode ? (
           <button onClick={saveSuivi} className="hit flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-violet-600 text-white text-xs font-semibold active:bg-violet-700 transition">
@@ -35,7 +35,7 @@ export default function ChargesTab({ month, categoryTotals, categoriesMap, confi
           </svg>
         </div>
         <p className="text-slate-700 font-semibold mb-1">{t('month_detail.no_expenses')}</p>
-        <p className="text-slate-400 text-sm">{t('month_detail.no_expenses_hint')}</p>
+        <p className="text-slate-600 text-sm">{t('month_detail.no_expenses_hint')}</p>
       </div>
     ) : (
       <div className="lg:columns-2 lg:gap-3">
