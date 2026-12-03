@@ -332,6 +332,19 @@ with engine.connect() as _conn:
     _conn.execute(text("DELETE FROM bank_transactions WHERE month_id NOT IN (SELECT id FROM months)"))
     _conn.commit()
 
+with engine.begin() as conn:
+    if "is_professional" not in {row[1] for row in conn.execute(text("PRAGMA table_info(bank_transactions)"))}:
+        conn.execute(text("ALTER TABLE bank_transactions ADD COLUMN is_professional BOOLEAN NOT NULL DEFAULT 0"))
+    seeded = conn.execute(text(
+        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('bank_categories_v1', '1')"
+    ))
+    if seeded.rowcount:
+        with Session(bind=conn) as db:
+            for group_id, in db.query(models.Group.id):
+                groups.seed_bank_categories(db, group_id, groups.APP_LANG)
+            db.flush()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     scheduler = create_scheduler()
