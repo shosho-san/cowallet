@@ -7,7 +7,24 @@ from . import models
 
 # Includes LCL's shortened and SEPA-prefixed versions of the PayPal creditor.
 FUNDING = re.compile(r"^(?:(?:PRLV|PRELEVEMENT|PRÉLÈVEMENT|DIRECT DEBIT)\s+(?:SEPA\s+)?)?PAYPAL(?:\s+EUROPE\b.*|\s*)$", re.I)
+LCL_DIRECT_DEBIT = re.compile(r"^PRELVT\s+SEPA\s+RECU\s+D/O\s+CONFR", re.I)
 MAX_DELAY_DAYS = 7
+
+
+def funding_evidence(row):
+    """Explicit PayPal creditor, or an unidentified LCL debit for manual review."""
+    label = (row.description or "").strip()
+    if is_wallet(row.source_provider) or row.paypal_id or row.transfer_id or row.amount <= 0:
+        return None
+    if FUNDING.match(label):
+        return "paypal"
+    if not LCL_DIRECT_DEBIT.match(label):
+        return None
+    creditor = ((row.bank_details or {}).get("creditor.name") or "").strip()
+    if creditor:
+        return "paypal" if FUNDING.fullmatch(creditor) else None
+    return "manual"
+
 
 
 def is_wallet(provider):
@@ -29,7 +46,7 @@ def candidates(db, group_id):
         if is_wallet(row.source_provider):
             if row.description.strip() and not FUNDING.match(row.description.strip()):
                 wallets[row.amount].append((day, row))
-        elif FUNDING.match(row.description.strip()):
+        elif funding_evidence(row):
             banks.append((day, row))
     matches = {}
     for bank_day, bank in banks:
@@ -64,7 +81,8 @@ def reconcile(db, group_id):
             demand[wallet.id] += 1
     for bank, options in graph.items():
         wallet = options[0]
-        if (not (bank.category and wallet.category and bank.category != wallet.category)
+        if (funding_evidence(bank) == "paypal"
+                and not (bank.category and wallet.category and bank.category != wallet.category)
                 and len(options) == 1 and demand[wallet.id] == 1
                 and bank.source_currency and wallet.source_currency
                 and bank.source_user_id and wallet.source_user_id):
