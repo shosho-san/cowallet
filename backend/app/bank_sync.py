@@ -135,6 +135,13 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
                        psu_headers: dict = None) -> list:
     """Transactions des comptes activés de la connexion, les plus récentes d'abord.
     psu_headers : à passer quand l'utilisateur est devant l'écran (lecture non comptée par la banque)."""
+    if paypal_matching.is_wallet(conn.provider_name):
+        today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+        if from_date > today:
+            return []
+        # date_to is inclusive: even the end of today can be in PayPal's future.
+        if to_date and to_date >= today:
+            to_date = None
     accounts = db.query(models.BankAccount).filter_by(connection_id=conn.id, enabled=True).all()
     result = []
     account_hashes = None
