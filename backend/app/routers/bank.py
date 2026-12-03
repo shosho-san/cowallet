@@ -447,7 +447,8 @@ def get_month_transactions(
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
             "source_provider": tx.source_provider,
-            "user_tag": (_holder_tag(tx.description, aliases) or card_tags.get(tx.card_last4 or "")\n                         or members.get(tx.source_user_id)),
+            "user_tag": (_holder_tag(tx.description, aliases) or card_tags.get(tx.card_last4 or "")
+                         or members.get(tx.source_user_id)),
             "transfer": tx.transfer,
             "transfer_candidates": [{"id": c.id, "merchant": c.description, "date": c.date,
                                      "account": transfer_matching.account(c)} for c in transfers.get(tx, [])],
