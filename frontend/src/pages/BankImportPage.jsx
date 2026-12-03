@@ -1,3 +1,4 @@
+import BankDetails from '../components/BankDetails'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -43,7 +44,9 @@ export default function BankImportPage() {
         const id = connectionId || status.connections?.[0]?.id
         if (!id) throw new Error(t('settings.bank_connect_hint'))
 
-        const paypal = /^paypal\b/i.test(status.connections.find(bank => bank.id === id)?.provider_name || '')
+        const bankName = status.connections.find(bank => bank.id === id)?.provider_name || ''
+        const incompleteN26 = new Set(alreadyImported.filter(tx => tx.source_provider === bankName && !tx.bank_details).map(tx => tx.saltedge_id))
+        const paypal = /^paypal\b/i.test(bankName)
         const importedIds = new Set(alreadyImported.filter(tx => !paypal || (tx.source_provider && tx.description?.trim() &&
           /^\d{4}-\d{2}-\d{2}$/.test(tx.date)))
           .flatMap(tx => [tx.saltedge_id, tx.paypal_id]))
@@ -52,7 +55,10 @@ export default function BankImportPage() {
         const toDate   = `${m.year}-${String(m.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
         const txs      = await api.getBankTransactions(fromDate, toDate, id)
 
-        if (current) setTx(txs.map(tx => ({ ...tx, already_imported: tx.linked || importedIds.has(tx.id) })))
+        if (current) setTx(txs.map(tx => {
+          const canComplete = Boolean(tx.bank_details && incompleteN26.has(tx.id))
+          return { ...tx, canComplete, already_imported: tx.linked || (importedIds.has(tx.id) && !canComplete) }
+        }))
       } catch (e) {
         if (current) setError(e.message)
       } finally {
@@ -104,6 +110,7 @@ export default function BankImportPage() {
           is_card:      tx.is_card ?? false,
           is_debit:     tx.is_debit ?? true,
           detail:       tx.detail ?? null,
+          bank_details: tx.bank_details ?? null,
           card_last4:   tx.card_last4 ?? null,
           purchase_date: tx.purchase_date ?? null,
         })),
@@ -204,38 +211,41 @@ export default function BankImportPage() {
           ) : (
             <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden divide-y divide-slate-50">
               {displayed.map(tx => (
-                <label
-                  key={tx.id}
-                  className={`w-full min-h-11 cursor-pointer flex items-center gap-3 px-4 py-3.5 text-left transition ${
-                    selected.has(tx.id) ? 'bg-violet-50' : 'active:bg-slate-50'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected.has(tx.id)}
-                    onChange={() => toggle(tx.id)}
-                    className="w-5 h-5 shrink-0 accent-violet-600"
-                  />
+                <div key={tx.id}>
+                  <label
+                    className={`w-full min-h-11 cursor-pointer flex items-center gap-3 px-4 py-3.5 text-left transition ${
+                      selected.has(tx.id) ? 'bg-violet-50' : 'active:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected.has(tx.id)}
+                      onChange={() => toggle(tx.id)}
+                      className="w-5 h-5 shrink-0 accent-violet-600"
+                    />
 
-                  <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium text-slate-800 truncate">{tx.description || t('month_detail.missing_merchant')}</span>
-                      {tx.is_card && (
-                        <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">CB</span>
-                      )}
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-sm font-medium text-slate-800 truncate">{tx.description || t('month_detail.missing_merchant')}</span>
+                        {tx.is_card && (
+                          <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">CB</span>
+                        )}
+                      </span>
+                      {tx.canComplete && <span className="block text-xs text-violet-700">{t('bank_details.complete')}</span>}
+                      {tx.detail && <span className="block text-xs text-slate-600 break-words">{tx.detail}</span>}
+                      <span className="block text-xs text-slate-600 mt-0.5">
+                        {formatDate(tx.date) || t('month_detail.missing_date')} · {tx.account_name}
+                      </span>
                     </span>
-                    {tx.detail && <span className="block text-xs text-slate-600 break-words">{tx.detail}</span>}
-                    <span className="block text-xs text-slate-600 mt-0.5">
-                      {formatDate(tx.date) || t('month_detail.missing_date')} · {tx.account_name}
-                    </span>
-                  </span>
 
-                  <span className={`text-sm font-bold tabular-nums shrink-0 ${
-                    tx.is_debit ? 'text-slate-800' : 'text-emerald-600'
-                  }`}>
-                    {tx.is_debit ? '' : '+'}{fmt(tx.amount)}
-                  </span>
-                </label>
+                    <span className={`text-sm font-bold tabular-nums shrink-0 ${
+                      tx.is_debit ? 'text-slate-800' : 'text-emerald-600'
+                    }`}>
+                      {tx.is_debit ? '' : '+'}{fmt(tx.amount)}
+                    </span>
+                  </label>
+                  <BankDetails details={tx.bank_details} />
+                </div>
               ))}
             </div>
           )}

@@ -131,14 +131,64 @@ def paypal_fields(tx, parsed):
     parsed["date"] = ""
 
 
+
+N26_FIELDS = (
+    "bank_transaction_code.description",
+    "bank_transaction_code.code",
+    "bank_transaction_code.sub_code",
+    "booking_date",
+    "value_date",
+    "transaction_date",
+    "credit_debit_indicator",
+    "status",
+    "transaction_amount.amount",
+    "transaction_amount.currency",
+    "creditor.name",
+    "creditor_account.iban",
+    "debtor.name",
+    "debtor_account.iban",
+    "remittance_information",
+    "note",
+    "entry_reference",
+    "reference_number",
+    "reference_number_schema",
+    "merchant_category_code",
+    "balance_after_transaction.amount",
+    "balance_after_transaction.currency",
+    "exchange_rate.instructed_amount.amount",
+    "exchange_rate.instructed_amount.currency",
+    "exchange_rate.exchange_rate",
+    "exchange_rate.unit_currency",
+    "exchange_rate.rate_type",
+    "exchange_rate.contract_identification",
+)
+
+
+def n26_details(transaction):
+    details = {}
+    for path in N26_FIELDS:
+        value = transaction
+        for key in path.split("."):
+            value = value.get(key) if isinstance(value, dict) else None
+        if isinstance(value, list):
+            value = "\n".join(line.strip() for line in value if isinstance(line, str) and line.strip())
+        if value is None or not str(value).strip():
+            continue
+        value = str(value).strip()
+        if path.endswith(".iban"):
+            value = "•••• " + value.replace(" ", "")[-4:]
+        details[path] = value[:2000]
+    return details
+
 def n26_fields(tx, parsed):
+    parsed["bank_details"] = n26_details(tx)
     party = tx.get("creditor" if parsed["is_debit"] else "debtor") or {}
     name = (party.get("name") or "").strip()
     note = (tx.get("note") or "").strip()
     labels = [name, parsed["description"].strip(), note, parsed["detail"]]
     distinct = list(dict.fromkeys(label for label in labels if label))
     parsed["description"] = distinct[0][:300] if distinct else ""
-    parsed["detail"] = " · ".join(distinct[1:])[:300] or None
+    parsed["detail"] = " · ".join(distinct[1:])[:200] or None
 
 
 def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str, to_date: str = None,
@@ -196,6 +246,8 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
                         richer = {**tx, **{k: v for k, v in detail.items() if v}}
                         enriched = parse_transaction(richer, account)
                         enrich(richer, enriched)
+                        if is_n26:
+                            parsed["bank_details"].update(enriched["bank_details"])
                         for field in (("description", "date") if is_paypal else ("description", "detail")):
                             parsed[field] = enriched[field] or parsed[field]
             result.append(parsed)
@@ -340,14 +392,26 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
         if db.query(models.BankTransaction.id).filter_by(paypal_id=tx["saltedge_id"]).first():
             skipped += 1
             continue
+        if connection and re.match(r"^N26\b", connection.provider_name or "", re.I) and tx.get("bank_details"):
+            details = {key: tx["bank_details"][key] for key in N26_FIELDS if key in tx["bank_details"]}
+            for key in ("creditor_account.iban", "debtor_account.iban"):
+                if key in details:
+                    details[key] = "•••• " + details[key].replace(" ", "")[-4:]
+            values["bank_details"] = details
+            db.execute(table.update().where(
+                table.c.month_id == month.id, table.c.saltedge_id == tx["saltedge_id"],
+                table.c.source_user_id == connection.user_id, table.c.source_provider == connection.provider_name,
+                table.c.bank_details.is_(None),
+            ).values(bank_details=details))
         if tx["saltedge_id"].startswith("eb1:"):
             # L'ancien import du matin a pu enregistrer une ligne avec un identifiant vide.
             # Réparer la ligne sur correspondance, en gardant sa note et sa catégorie.
-            match = {k: v for k, v in values.items() if k not in ("saltedge_id", "category")}
+            match = {k: v for k, v in values.items() if k not in ("saltedge_id", "category", "bank_details")}
             table = models.BankTransaction.__table__
             repaired = db.execute(table.update().prefix_with("OR IGNORE")
                                   .where(table.c.saltedge_id == "", *(table.c[k] == v for k, v in match.items()))
-                                  .values(saltedge_id=tx["saltedge_id"], **provenance))
+                                  .values(saltedge_id=tx["saltedge_id"], **provenance,
+                                          **({"bank_details": values["bank_details"]} if "bank_details" in values else {})))
             if repaired.rowcount:
                 skipped += 1
                 continue

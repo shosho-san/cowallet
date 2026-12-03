@@ -75,6 +75,7 @@ class TransactionImportItem(BaseModel):
     is_card:      bool = False
     is_debit:     bool = True
     detail:        Optional[Annotated[str, Field(max_length=200)]] = None
+    bank_details: Optional[Annotated[dict[Annotated[str, Field(max_length=60)], Annotated[str, Field(max_length=2000)]], Field(max_length=40)]] = None
     card_last4:    Optional[Annotated[str, Field(max_length=4)]] = None
     purchase_date: Optional[Annotated[str, Field(max_length=10)]] = None
 
@@ -385,6 +386,7 @@ def get_month_transactions(
             "account_name": tx.account_name,
             "is_card":      tx.is_card,
             "detail":        tx.detail,
+            "bank_details":  tx.bank_details,
             "card_last4":    tx.card_last4,
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,

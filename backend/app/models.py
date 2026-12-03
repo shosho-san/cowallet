@@ -1,7 +1,7 @@
 import secrets
 from datetime import datetime
 
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, UniqueConstraint, LargeBinary, DateTime
+from sqlalchemy import JSON, Column, Integer, String, Float, Boolean, ForeignKey, UniqueConstraint, LargeBinary, DateTime
 from sqlalchemy.orm import relationship
 
 from .database import Base
@@ -200,6 +200,7 @@ class BankTransaction(Base):
     # Note libre du couple (« Canapé, 2e échéance sur 4 ») : la banque ne dit pas à qui va un prélèvement PayPal
     note          = Column(String, nullable=True)
     # Paiement par carte : 4 derniers chiffres et vraie date d'achat (la banque enregistre 1 à 3 jours plus tard)
+    bank_details  = Column(JSON(none_as_null=True), nullable=True)
     card_last4    = Column(String, nullable=True)
     purchase_date = Column(String, nullable=True)
 

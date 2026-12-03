@@ -1,3 +1,4 @@
+import BankDetails from '../BankDetails'
 import CategoryIcon from '../CategoryIcon'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -69,6 +70,7 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.amount)}
           </p>
         </div>
+        <BankDetails details={tx.bank_details} />
         <PaypalRepair key={tx.id} tx={tx} onComplete={onCompletePaypal} t={t} />
         {tx.paypal_candidates?.length > 0 && (
           <fieldset className="space-y-2" disabled={Object.keys(edits).length > 0}>
