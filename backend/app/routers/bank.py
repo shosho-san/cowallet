@@ -388,6 +388,7 @@ def get_month_transactions(
         models.BankTransaction.date.desc()
     ).all()
     # « 4242 » -> « Camille » : qui a payé, d'après les cartes renseignées dans Réglages › Compte
+    members = {u.id: u.get_display_name() for u in (group.user1, group.user2) if u}
     owners = {}
     for u in (group.user1, group.user2):
         for digits in ((u.card_digits or "").split(",") if u else []):
@@ -420,6 +421,7 @@ def get_month_transactions(
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
             "source_provider": tx.source_provider,
+            "source_user_name": members.get(tx.source_user_id),
             "transfer": tx.transfer,
             "transfer_candidates": [{"id": c.id, "merchant": c.description, "date": c.date,
                                      "account": transfer_matching.account(c)} for c in transfers.get(tx, [])],

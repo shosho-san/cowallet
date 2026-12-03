@@ -8,7 +8,7 @@ import { useArm } from '../../hooks/useArm'
 import BudgetVsActualCard from './BudgetVsActualCard'
 import PaypalDetail from './PaypalDetail'
 import TransactionSheet from './TransactionSheet'
-import { txLabel, txKindLabel, txDay, dayLabel } from './transactions'
+import { transactionListLabel, txKind, txDay, dayLabel } from './transactions'
 
 // ── Transactions tab ───────────────────────────────────────────────────────────
 export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUncategorizedChange, categoriesMap, categories, onImport, t }) {
@@ -253,21 +253,22 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
               {day.txs.map(tx => {
                 const cat = tx.category ? categoriesMap.get(tx.category) : null
-                const kind = txKindLabel(tx, t)
+                const title = transactionListLabel(tx)
+                const owner = tx.card_owner || tx.source_user_name
+                const kind = txKind(tx)
                 return (
                   <button key={tx.id} onClick={() => setOpenTx(tx)}
                     className={`w-full px-4 py-3 flex items-start gap-3 text-left transition active:bg-violet-50 ${tx.category ? '' : 'bg-amber-50/40'}`}>
                     <span className="flex-1 min-w-0 space-y-1.5">
-                      <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{txLabel(tx.description) || t('month_detail.missing_merchant')}</span>
+                      <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{title || t('month_detail.missing_merchant')}</span>
                       {tx.transfer && <span className="block text-xs text-slate-600">{tx.account_name || tx.source_provider} → {tx.transfer.account}</span>}
                       {tx.transfer_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_transfer')}</span>}
                       <PaypalDetail tx={tx} />
                       {tx.paypal_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_paypal')}</span>}
-                      {tx.budget_detail && <span className="block text-xs text-slate-600">{tx.budget_detail}</span>}
+                      {tx.budget_detail && tx.budget_detail !== title && <span className="block text-xs text-slate-600">{tx.budget_detail}</span>}
                       {tx.is_refund && <span className="block text-xs text-emerald-700">{t('month_detail.refund')}</span>}
                       {tx.is_professional && <span className="text-xs text-violet-700">{t('month_detail.professional_expense')}</span>}
-                      {tx.detail && <span className="block text-xs text-slate-500 -mt-1 break-words">{tx.detail}</span>}
-                      {tx.note && (
+                      {tx.note && tx.note.trim() !== title && (
                         <span className="flex items-start gap-1 text-xs font-medium text-violet-700 -mt-1 break-words">
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 4.5l3 3L8 19H5v-3L16.5 4.5z" /></svg>
                           <span className="min-w-0">{tx.note}</span>
@@ -279,7 +280,9 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                           {tx.category ?? t('month_detail.to_categorize_chip')}
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.6} stroke="currentColor" className="w-3 h-3" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" /></svg>
                         </span>
-                        {kind && <span className="text-xs text-slate-500">{kind}</span>}
+                        {tx.source_provider && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800">{tx.source_provider}</span>}
+                        {owner && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-800">{owner}</span>}
+                        {kind === 'debit' && <span className="text-xs text-slate-500">{t('month_detail.tx_debit')}</span>}
                       </span>
                     </span>
                     <span className={`text-[15px] font-bold tabular-nums whitespace-nowrap ${tx.amount < 0 ? 'text-emerald-600' : 'text-slate-900'}`}>
