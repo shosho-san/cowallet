@@ -155,8 +155,8 @@ export const api = {
   startBankConnect:     (return_to, aspsp_name, aspsp_country = 'FR') => request('/bank/connect', { method: 'POST', body: JSON.stringify({ return_to, aspsp_name, aspsp_country }) }),
   finishBankConnect:    (auth_code, state) => request('/bank/finish', { method: 'POST', body: JSON.stringify({ auth_code, state }) }),
   toggleBankAccount:    (id)          => request(`/bank/accounts/${id}`, { method: 'PATCH' }),
-  deleteBankConnection: ()            => request('/bank/connection', { method: 'DELETE' }),
-  getBankTransactions:  (from_date, to_date) => request(`/bank/transactions?${from_date ? `from_date=${from_date}` : ''}${to_date ? `&to_date=${to_date}` : ''}`),
+  deleteBankConnection: (id)          => request(`/bank/connection?connection_id=${id}`, { method: 'DELETE' }),
+  getBankTransactions:  (from_date, to_date, connectionId) => request(`/bank/transactions?connection_id=${connectionId}&${from_date ? `from_date=${from_date}` : ''}${to_date ? `&to_date=${to_date}` : ''}`),
   importTransactions:   (data)        => request('/bank/transactions/import', { method: 'POST', body: JSON.stringify(data) })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
   getMonthTransactions: (mid)         => request(`/bank/months/${mid}/transactions`),
