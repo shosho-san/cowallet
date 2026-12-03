@@ -18,6 +18,10 @@ def eligible(row):
                  and details.get("bank_transaction_code.code") in {"RCDT", "ICDT"}))
 
 
+def currency(row):
+    return row.source_currency or (row.bank_details or {}).get("transaction_amount.currency")
+
+
 def account(row):
     return " · ".join(filter(None, (row.source_provider, row.account_name)))
 
@@ -48,8 +52,8 @@ def candidates(db, group_id):
                          and debit.source_provider.casefold() != credit.source_provider.casefold())
                         or (debit.account_name and credit.account_name
                             and debit.account_name.strip().casefold() != credit.account_name.strip().casefold()))
-                   and (not debit.source_currency or not credit.source_currency
-                        or debit.source_currency == credit.source_currency)]
+                   and (not currency(debit) or not currency(credit)
+                        or currency(debit) == currency(credit))]
         if options:
             graph[debit] = options
     return graph
@@ -76,6 +80,6 @@ def reconcile(db, group_id):
         ref = (debit.bank_details or {}).get("end_to_end_id", "").strip()
         same_reference = (len(ref) >= 8 and ref.upper() not in {"NOTPROVIDED", "NOT PROVIDED"}
                           and ref == (credit.bank_details or {}).get("end_to_end_id"))
-        if (debit.source_currency and debit.source_currency == credit.source_currency
+        if (currency(debit) and currency(debit) == currency(credit)
                 and (same_reference or debit.category in CATEGORIES and credit.category in CATEGORIES)):
             merge(db, debit, credit)

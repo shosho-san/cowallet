@@ -29,3 +29,22 @@ def test_transfer_choice_and_reimport(db):
     assert ingest("in", "N26", False)["skipped"] == 1
     assert ingest("out", "LCL", True)["skipped"] == 1
     assert db.query(models.BankTransaction).count() == 2
+
+
+def test_categorizing_existing_standing_order_reconciles_both_sides(db):
+    group = models.Group(user1_id=1, invite_code="existing-transfer")
+    month = models.Month(group=group, year=2026, month=12, label="Décembre")
+    db.add(month)
+    db.flush()
+    def booked(key, amount, account, description, category):
+        return models.BankTransaction(month=month, saltedge_id=key, amount=amount,
+                                      date="2026-12-01", account_name=account, description=description,
+                                      category=category, bank_details={"transaction_amount.currency": "EUR"})
+    outgoing = booked("out", 2000, "Compte perso", "VIR.PERMANENT Compte commun", "Virements internes")
+    incoming = booked("in", -2000, "Compte commun", "VIR.PERMANENT Titulaire", None)
+    db.add_all([outgoing, incoming])
+    db.commit()
+    bank.categorize_transaction(incoming.id, bank.CategorizeRequest(category="Virements internes"), db, group)
+    assert db.query(models.BankTransaction).one().transfer_id == "in"
+    assert outgoing.amount == 0
+    assert outgoing.transfer["amount"] == 2000

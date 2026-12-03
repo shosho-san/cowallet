@@ -533,8 +533,12 @@ def categorize_transaction(
             if bank_sync.merchant_key(other.description) == key:
                 other.category = body.category
                 also += 1
+    result = {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": also}
+    if "category" in sent and body.category in transfer_matching.CATEGORIES:
+        db.flush()
+        transfer_matching.reconcile(db, group.id)
     db.commit()
-    return {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": also}
+    return result
 
 
 @router.delete("/transactions/{tx_id}", status_code=204)
