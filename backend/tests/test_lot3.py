@@ -70,6 +70,49 @@ def test_merchant_key(description, key):
     assert bank_sync.merchant_key(description) == key
 
 
+def test_missing_bank_references_manual_import_and_retry(client, db, monkeypatch):
+    token, _, (month,) = _setup(client, db)
+    conn = db.query(models.BankConnection).one()
+    first = db.query(models.BankAccount).one()
+    db.add(models.BankAccount(connection_id=conn.id, saltedge_account_id="acc-2", name="Autre compte"))
+    db.commit()
+    account_hashes = {"acc-1": "stable-a", "acc-2": "stable-b"}
+    monkeypatch.setattr(enablebanking, "get_session", lambda _: {
+        "accounts_data": [{"uid": uid, "identification_hash": key} for uid, key in account_hashes.items()]
+    })
+    purchase = _eb(None, "TEST ACHAT", 10)
+    distinct = _eb(None, "AUTRE ACHAT", 10)
+    rows = [purchase, distinct, purchase, _eb("existing-id", "ACHAT AVEC ID", 2)]
+    monkeypatch.setattr(enablebanking, "get_transactions", lambda uid, *args:
+                        [purchase] if uid == "acc-2" else rows)
+    url = "/api/bank/transactions?from_date=2026-10-01&to_date=2026-10-31"
+    response = client.get(url, headers=headers(token))
+    assert response.status_code == 200
+    transactions = response.json()
+    ids = {tx["id"] for tx in transactions}
+    assert len(ids) == len(transactions) == 5
+    assert "existing-id" in ids and "" not in ids
+
+    # Une ligne de l'ancien import automatique doit conserver sa catégorie et sa note.
+    legacy = _tx(db, month, "", "TEST ACHAT", date="2026-10-12", category="Alimentation")
+    legacy.note = "à conserver"
+    db.commit()
+    body = {"month_id": month.id, "transactions": [{**tx, "saltedge_id": tx["id"]} for tx in transactions]}
+    response = client.post("/api/bank/transactions/import", json=body, headers=headers(token))
+    assert response.status_code == 200
+    assert response.json()["imported"] == 4
+    assert legacy.saltedge_id in ids and legacy.note == "à conserver" and legacy.category == "Alimentation"
+
+    # Le renouvellement change l'UID de session ; l'ordre de la banque peut changer aussi.
+    account_hashes["new-uid"] = account_hashes.pop("acc-1")
+    first.saltedge_account_id = "new-uid"
+    db.commit()
+    rows.reverse()
+    report = bank_sync.auto_import(db, today=datetime.date(2026, 10, 20))
+    assert report[0]["imported"] == 0 and report[0]["skipped"] == 5
+    assert {tx.saltedge_id for tx in db.query(models.BankTransaction)} == ids
+
+
 def test_auto_import_morning(client, db, monkeypatch):
     _, g, (oct_,) = _setup(client, db)
     _tx(db, oct_, "old", "EPICERIE CENTREFR DEMOVILLE", category="Alimentation")

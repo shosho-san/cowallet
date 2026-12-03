@@ -2,10 +2,14 @@
 
 Partagé par l'écran d'import (routers/bank.py) et la tâche du matin (scheduler.py)."""
 import datetime
+import hashlib
+import json
 import logging
 import re
 import unicodedata
+from collections import Counter
 
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from . import models, enablebanking
@@ -76,7 +80,7 @@ def parse_transaction(tx: dict, account: models.BankAccount) -> dict:
         description = str(remittance)
 
     # transaction_id peut être null : entry_reference à défaut
-    tx_id = tx.get("transaction_id") or tx.get("entry_reference") or tx.get("id", "")
+    tx_id = tx.get("transaction_id") or tx.get("entry_reference") or tx.get("id") or ""
     return {
         "id":           str(tx_id),
         "date":         tx.get("booking_date") or tx.get("value_date") or tx.get("date", ""),
@@ -93,19 +97,45 @@ def parse_transaction(tx: dict, account: models.BankAccount) -> dict:
     }
 
 
+def _fallback_id(group_scope, account_hash, parsed, remittance, occurrences):
+    # La date comptable et le compte délimitent les occurrences : le résultat reste le
+    # même pour la lecture d'un jour, du mois ou d'une période à cheval sur deux mois.
+    fields = [group_scope, account_hash, parsed["date"], parsed["amount"],
+              parsed["currency"], parsed["is_debit"], remittance]
+    digest = hashlib.sha256(json.dumps(fields, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    occurrences[digest] += 1
+    return f"eb1:{digest}:{occurrences[digest]}"
+
+
 def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str, to_date: str = None,
                        psu_headers: dict = None) -> list:
     """Transactions des comptes activés de la connexion, les plus récentes d'abord.
     psu_headers : à passer quand l'utilisateur est devant l'écran (lecture non comptée par la banque)."""
     accounts = db.query(models.BankAccount).filter_by(connection_id=conn.id, enabled=True).all()
     result = []
+    account_hashes = None
+    occurrences = Counter()
     for account in accounts:
         for tx in enablebanking.get_transactions(account.saltedge_account_id, from_date, to_date, psu_headers):
             # Seulement les opérations passées : une opération en attente (PDNG) change de numéro une fois
             # passée, elle serait importée deux fois (un péage vu en double, puis en triple)
             if tx.get("status", "BOOK") != "BOOK":
                 continue
-            result.append(parse_transaction(tx, account))
+            parsed = parse_transaction(tx, account)
+            if not parsed["id"].strip():
+                if account_hashes is None:
+                    session = enablebanking.get_session(conn.saltedge_connection_id)
+                    account_hashes = {a["uid"]: a["identification_hash"] for a in session["accounts_data"]}
+                    group_id = db.query(models.Group.id).filter(
+                        (models.Group.user1_id == conn.user_id) | (models.Group.user2_id == conn.user_id)
+                    ).scalar()
+                    group_scope = group_id if group_id is not None else f"user:{conn.user_id}"
+                account_hash = account_hashes.get(account.saltedge_account_id)
+                if not account_hash:
+                    raise ValueError("Missing stable account identification for bank import")
+                parsed["id"] = _fallback_id(group_scope, account_hash, parsed,
+                                            tx.get("remittance_information") or [], occurrences)
+            result.append(parsed)
     result.sort(key=lambda x: x["date"], reverse=True)
     return result
 
@@ -197,11 +227,8 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
     index = category_index(db, group)
     imported = skipped = auto_categorized = 0
     for tx in items:
-        if db.query(models.BankTransaction).filter_by(saltedge_id=tx["saltedge_id"]).first():
-            skipped += 1
-            continue
         cat = guess_category(index, tx["description"])
-        db.add(models.BankTransaction(
+        values = dict(
             month_id=month.id,
             saltedge_id=tx["saltedge_id"],
             date=tx["date"],
@@ -214,9 +241,25 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             card_last4=tx.get("card_last4"),
             purchase_date=tx.get("purchase_date"),
             category=cat,
-        ))
-        imported += 1
-        auto_categorized += bool(cat)
+        )
+        if tx["saltedge_id"].startswith("eb1:"):
+            # L'ancien import du matin a pu enregistrer une ligne avec un identifiant vide.
+            # Réparer la ligne sur correspondance, en gardant sa note et sa catégorie.
+            match = {k: v for k, v in values.items() if k not in ("saltedge_id", "category")}
+            table = models.BankTransaction.__table__
+            repaired = db.execute(table.update().prefix_with("OR IGNORE")
+                                  .where(table.c.saltedge_id == "", *(table.c[k] == v for k, v in match.items()))
+                                  .values(saltedge_id=tx["saltedge_id"]))
+            if repaired.rowcount:
+                skipped += 1
+                continue
+        outcome = db.execute(insert(models.BankTransaction).values(**values).on_conflict_do_nothing(
+            index_elements=["saltedge_id"]))
+        if outcome.rowcount:
+            imported += 1
+            auto_categorized += bool(cat)
+        else:
+            skipped += 1
     db.commit()
     return {"imported": imported, "skipped": skipped, "auto_categorized": auto_categorized}
 
