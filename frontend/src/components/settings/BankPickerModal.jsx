@@ -2,8 +2,13 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
 
 // Bank picker modal : pays, recherche, puis la banque à connecter
-export default function BankPickerModal({ setShowBankPicker, aspsps, setAspsps, aspspsLoading, setAspspsLoading, aspspCountry, setAspspCountry, aspspSearch, setAspspSearch, handleBankConnect, setError }) {
+export default function BankPickerModal({ bankStatus, setShowBankPicker, aspsps, setAspsps, aspspsLoading, setAspspsLoading, aspspCountry, setAspspCountry, aspspSearch, setAspspSearch, handleBankConnect, setError }) {
   const { t } = useTranslation()
+  const available = aspsps.filter(b => {
+    const name = b.name || b.full_name || ''
+    return name.toLowerCase().includes(aspspSearch.toLowerCase()) &&
+      !bankStatus?.connections?.some(conn => conn.country === aspspCountry && conn.provider_name === name)
+  })
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm px-0 sm:px-4">
       <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col max-h-[85vh]">
@@ -58,9 +63,7 @@ export default function BankPickerModal({ setShowBankPicker, aspsps, setAspsps, 
             </div>
           ) : (
             <div className="divide-y divide-slate-50">
-              {aspsps
-                .filter(b => !aspspSearch || (b.name || b.full_name || '').toLowerCase().includes(aspspSearch.toLowerCase()))
-                .map((b, i) => (
+              {available.map((b, i) => (
                   <button
                     key={i}
                     onClick={() => handleBankConnect(b.name || b.full_name)}
@@ -75,7 +78,7 @@ export default function BankPickerModal({ setShowBankPicker, aspsps, setAspsps, 
                   </button>
                 ))
               }
-              {!aspspsLoading && aspsps.filter(b => !aspspSearch || (b.name || b.full_name || '').toLowerCase().includes(aspspSearch.toLowerCase())).length === 0 && (
+              {!aspspsLoading && available.length === 0 && (
                 <p className="text-center text-slate-400 text-sm py-8">{t('settings.bank_no_results')}</p>
               )}
             </div>

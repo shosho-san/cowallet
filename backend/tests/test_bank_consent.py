@@ -157,3 +157,47 @@ def test_status_flags_connection_without_accounts(bclient, db, monkeypatch):
     st = bclient.get("/api/bank/status", headers=headers(token)).json()
     assert st["connected"] and st["no_accounts"] and not st["expired"]
     assert not bclient.get("/api/bank/status", headers=headers(token)).json()["expires_soon"]
+
+
+def test_second_bank_independent_from_first(bclient, db, monkeypatch):
+    auth = headers(register(bclient, "camille", PW))
+    other = headers(register(bclient, "alex", PW))
+    lcl = _connect(db, "lcl")
+    lcl.provider_name = "LCL"
+    lcl.accounts[0].enabled = False
+    db.commit()
+
+    states = []
+    def start(name, country, url, state):
+        states.append(state)
+        return {"url": "https://bank.example"}
+    monkeypatch.setattr(enablebanking, "start_auth", start)
+    monkeypatch.setattr(enablebanking, "create_session", lambda code: {
+        "session_id": code, "accounts": [{"uid": code, "name": "Solde PayPal"}],
+    })
+    for code in ("paypal", "paypal-renewed"):
+        response = bclient.post("/api/bank/connect", headers=auth, json={
+            "aspsp_name": "PayPal", "return_to": "http://testserver/bank/callback",
+        })
+        assert response.status_code == 200
+        assert bclient.post("/api/bank/finish", headers=auth, json={
+            "state": states[-1], "auth_code": code,
+        }).status_code == 200
+        rows = bclient.get("/api/bank/status?consent=false", headers=auth).json()["connections"]
+        assert {row["provider_name"] for row in rows} == {"LCL", "PayPal"}
+        assert len(rows) == 2
+
+    paypal = next(row for row in rows if row["provider_name"] == "PayPal")
+    account_id = paypal["accounts"][0]["id"]
+    transactions = f"/api/bank/transactions?connection_id={paypal['id']}"
+    connection = f"/api/bank/connection?connection_id={paypal['id']}"
+    monkeypatch.setattr(bank.bank_sync, "fetch_transactions", lambda db, conn, *args: [conn.provider_name])
+    assert bclient.get(transactions, headers=auth).json() == ["PayPal"]
+    assert bclient.get(transactions, headers=other).status_code == 404
+    assert bclient.patch(f"/api/bank/accounts/{account_id}", headers=other).status_code == 404
+    assert bclient.patch(f"/api/bank/accounts/{account_id}", headers=auth).json()["enabled"] is False
+    assert bclient.delete("/api/bank/connection", headers=auth).status_code == 409
+    assert bclient.delete(connection, headers=other).status_code == 404
+    assert bclient.delete(connection, headers=auth).status_code == 200
+    assert db.query(models.BankConnection).one().saltedge_connection_id == "lcl"
+    assert db.query(models.BankAccount).one().enabled is False

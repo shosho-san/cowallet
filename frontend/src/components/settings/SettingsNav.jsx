@@ -17,6 +17,7 @@ export default function SettingsNav({ active, bankStatus, categories, paymentMet
       if (!bankStatus) return { text: '' }
       if (!bankStatus.configured) return { text: t('settings.sum_bank_unconfigured') }
       if (!bankStatus.connected) return { text: t('settings.sum_bank_off') }
+      if (bankStatus.connections?.length > 1) return { text: bankStatus.connections.map(b => b.provider_name).join(', ') }
       const bank = bankStatus.provider_name
       if (bankStatus.expired) return { text: t('settings.sum_bank_expired', { bank }), tone: 'text-red-600' }
       if (!bankStatus.valid_until) return { text: bank }
