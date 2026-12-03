@@ -395,7 +395,7 @@ def get_month_transactions(
     transfers = transfer_matching.candidates(db, group.id) if any(
         tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
     matches = paypal_matching.candidates(db, group.id) if any(
-        not tx.paypal_id and paypal_matching.FUNDING.match(tx.description.strip()) for tx in txs
+        paypal_matching.funding_evidence(tx) for tx in txs
     ) else {}
     return [
         {
