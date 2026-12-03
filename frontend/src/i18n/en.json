@@ -178,6 +178,7 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "joint_account_tag": "Joint",
     "linked_entry": "Linked entry",
     "manual_lookup": "Link by amount",
     "manual_window": "Entries with the same amount within seven days before or after this entry.",
