@@ -127,6 +127,21 @@ describe('TransactionSheet', () => {
     expect(onSave).toHaveBeenCalledWith({ category: 'Maison' })
   })
 
+  it('affiche une action Associer pour chaque paiement PayPal proposé', () => {
+    const onMatchPaypal = vi.fn()
+    const candidates = [
+      { id: 8, merchant: 'Librairie', date: '2026-09-10', account: 'Perso' },
+      { id: 9, merchant: 'Cinéma', date: '2026-09-11', account: 'Perso' },
+    ]
+    render(<TransactionSheet tx={{ ...tx, paypal_candidates: candidates }} categories={categories}
+      onMatchPaypal={onMatchPaypal} onClose={() => {}} t={t} />)
+    const buttons = screen.getAllByRole('button', { name: /Associer/ })
+    expect(buttons).toHaveLength(2)
+    expect(buttons[1]).toHaveTextContent('Cinéma')
+    fireEvent.click(buttons[1])
+    expect(onMatchPaypal).toHaveBeenCalledWith(9)
+  })
+
   it('retoucher la catégorie choisie la retire', () => {
     const onSave = vi.fn()
     render(<TransactionSheet tx={{ ...tx, category: 'Courses' }} categories={categories} onSave={onSave} onDelete={() => {}} onClose={() => {}} t={t} />)

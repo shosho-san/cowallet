@@ -73,9 +73,17 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
           <fieldset className="space-y-2" disabled={Object.keys(edits).length > 0}>
             <legend className="font-semibold">{t('month_detail.choose_paypal')}</legend>
             {tx.paypal_candidates.map(w => (
-              <button key={w.id} onClick={() => onMatchPaypal(w.id)}
-                className="block w-full rounded-xl border p-3 text-left disabled:opacity-50">
-                {w.merchant} · {new Date(w.date + 'T00:00:00').toLocaleDateString(i18n.language)} · {fmt(tx.amount)} · {w.account}
+              <button key={w.id} type="button" onClick={() => onMatchPaypal(w.id)}
+                className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-left hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700 disabled:opacity-50">
+                <span className="min-w-0 flex-1 basis-32 break-words">
+                  <span className="block font-semibold text-slate-900">{w.merchant}</span>
+                  <span className="block text-sm text-slate-600">
+                    {new Date(w.date + 'T00:00:00').toLocaleDateString(i18n.language)} · {fmt(tx.amount)}{w.account && ` · ${w.account}`}
+                  </span>
+                </span>
+                <span className="inline-flex min-h-11 items-center justify-center rounded-xl bg-violet-700 px-4 font-semibold text-white">
+                  {t('month_detail.link_paypal')}
+                </span>
               </button>
             ))}
           </fieldset>

@@ -148,6 +148,7 @@
     "merchant": "Merchant",
     "save_paypal": "Save PayPal payment",
     "choose_paypal": "Link the PayPal payment",
+    "link_paypal": "Link",
     "paypal_detail": "Paid via PayPal on {{paid}} · debited from {{bank}} on {{booked}}",
     "professional_expense": "Business expense",
     "apply_rules": "Categorize pending transactions",

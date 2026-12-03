@@ -148,6 +148,7 @@
     "merchant": "Commerçant",
     "save_paypal": "Enregistrer le paiement PayPal",
     "choose_paypal": "Associer le paiement PayPal",
+    "link_paypal": "Associer",
     "paypal_detail": "Payé via PayPal le {{paid}} · débité sur {{bank}} le {{booked}}",
     "professional_expense": "Dépense professionnelle",
     "apply_rules": "Classer les opérations en attente",
