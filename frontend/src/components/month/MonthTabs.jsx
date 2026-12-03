@@ -6,21 +6,23 @@ export default function MonthTabs({ activeTab, setActiveTab, uncategorized }) {
   return (
     <div className="flex gap-1 bg-slate-100 p-1 rounded-2xl mb-4">
       <button
+        aria-pressed={activeTab === 'charges'}
         onClick={() => setActiveTab('charges')}
         className={`flex-1 py-2 rounded-xl text-sm font-semibold transition ${
           activeTab === 'charges'
             ? 'bg-white text-slate-800 shadow-sm'
-            : 'text-slate-500 active:bg-white/50'
+            : 'text-slate-600 active:bg-white/50'
         }`}
       >
         {t('month_detail.tab_forecast')}
       </button>
       <button
+        aria-pressed={activeTab === 'transactions'}
         onClick={() => setActiveTab('transactions')}
         className={`flex-1 py-2 rounded-xl text-sm font-semibold transition ${
           activeTab === 'transactions'
             ? 'bg-white text-slate-800 shadow-sm'
-            : 'text-slate-500 active:bg-white/50'
+            : 'text-slate-600 active:bg-white/50'
         }`}
       >
         {t('month_detail.tab_transactions')}

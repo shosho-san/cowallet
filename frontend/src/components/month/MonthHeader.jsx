@@ -10,6 +10,7 @@ export default function MonthHeader({ month, prevMonth, nextMonth }) {
       <div className="max-w-6xl mx-auto lg:px-6 flex items-center gap-2 sm:gap-3 lg:gap-4">
         {/* Retour */}
         <button
+          aria-label={t('month_detail.aria_back_months')}
           onClick={() => navigate('/months')}
           className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center active:bg-white/30 transition shrink-0 lg:hidden"
         >

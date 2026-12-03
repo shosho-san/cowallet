@@ -141,6 +141,7 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "aria_back_months": "Back to months",
     "missing_date": "Date unavailable",
     "missing_merchant": "Merchant unavailable",
     "repair_paypal": "Complete this PayPal payment",

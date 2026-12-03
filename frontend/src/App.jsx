@@ -2,8 +2,8 @@ import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
-import LoginPage from './pages/LoginPage'
-import MonthsPage from './pages/MonthsPage'
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const MonthsPage = lazy(() => import('./pages/MonthsPage'))
 const MonthDetailPage = lazy(() => import('./pages/MonthDetailPage'))
 
 // Chargées à la demande : les graphiques (Historique, Budget) pèsent plus que tout le reste,
