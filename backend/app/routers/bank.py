@@ -379,6 +379,15 @@ def _provider_key(name):
     return " ".join((name or "").split()).casefold()
 
 
+def _account_owner_fields(tx, assigned, members):
+    # Le libellé de l'opération peut désigner le compte destinataire.
+    # Seul le nom du compte source détermine ici son caractère commun.
+    account = " ".join((tx.account_name or "").casefold().split())
+    shared = account in {"compte commun", "compte joint", "lcl compte commun", "lcl compte joint"}
+    owner = assigned.get(_provider_key(tx.source_provider)) or members.get(tx.source_user_id)
+    return {"is_joint_account": shared, "user_tag": None if shared else owner}
+
+
 class BankOwnerChoice(BaseModel):
     provider: Annotated[str, Field(min_length=1, max_length=200)]
     user_id: int | None
@@ -467,7 +476,7 @@ def get_month_transactions(
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
             "source_provider": tx.source_provider,
-            "user_tag": assigned.get(_provider_key(tx.source_provider)) or members.get(tx.source_user_id),
+            **_account_owner_fields(tx, assigned, members),
             "transfer": tx.transfer,
             "transfer_candidates": [{"id": c.id, "merchant": c.description, "date": c.date,
                                      "account": transfer_matching.account(c)} for c in transfers.get(tx, [])],
