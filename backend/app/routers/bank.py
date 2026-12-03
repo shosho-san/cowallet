@@ -304,7 +304,8 @@ def get_transactions(
                        models.BankTransaction.paypal_id.isnot(None)).all()}
         for tx in result:
             tx["linked"] = tx["id"] in aliases
-            tx["linked_missing_details"] = aliases.get(tx["id"], False)
+            if aliases.get(tx["id"]):
+                tx["linked_missing_details"] = True
     return result
 
 
