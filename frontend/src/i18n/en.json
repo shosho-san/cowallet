@@ -178,6 +178,15 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "linked_entry": "Linked entry",
+    "manual_lookup": "Link by amount",
+    "manual_window": "Entries with the same amount within seven days before or after this entry.",
+    "manual_empty": "No compatible entry within seven days of this date.",
+    "manual_credit": "Money in",
+    "manual_debit": "Money out",
+    "manual_keep": "The open entry will be kept. The amount will be counted once.",
+    "manual_offset": "These entries have opposite signs. Confirming will record an internal transfer with no budget impact.",
+    "manual_confirm": "Confirm link",
     "group_expense": "Expenses",
     "group_income": "Income",
     "group_transfer": "Account transfers",

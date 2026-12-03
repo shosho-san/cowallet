@@ -234,6 +234,22 @@ class BankTransaction(Base):
     month = relationship("Month", back_populates="bank_transactions")
 
 
+    def absorb_manual_sources(self, other):
+        sources = self.manual_sources
+        while other.manual_sources:
+            sources.append(other.manual_sources.pop())
+
+    manual_sources = relationship("ManualSource", cascade="all, delete-orphan", order_by="ManualSource.id")
+
+
+class ManualSource(Base):
+    __tablename__ = "manual_transaction_sources"
+    id = Column(Integer, primary_key=True)
+    transaction_id = Column(Integer, ForeignKey("bank_transactions.id"), nullable=False, index=True)
+    import_id = Column(String, nullable=False, unique=True)
+    original = Column(JSON, nullable=False)
+
+
 class BankConnection(Base):
     """Connexion bancaire d'un utilisateur via Salt Edge."""
     __tablename__ = "bank_connections"

@@ -70,6 +70,7 @@ def merge(db, debit, credit):
     debit.category = next((name for name in (debit.category, credit.category) if name in CATEGORIES), CATEGORIES[0])
     debit.note = " · ".join(dict.fromkeys(n for n in (debit.note, credit.note) if n)) or None
     debit.is_professional = debit.is_professional or credit.is_professional
+    debit.absorb_manual_sources(credit)
     db.delete(credit)
 
 

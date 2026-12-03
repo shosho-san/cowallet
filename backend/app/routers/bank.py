@@ -2,16 +2,16 @@ import datetime
 import hmac
 import secrets
 import time
-from typing import Annotated, Optional, List
+from typing import Literal, Annotated, Optional, List
 
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
-from .. import models, enablebanking, bank_sync, paypal_matching, transfer_matching
+from .. import manual_matching, models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
@@ -311,7 +311,9 @@ def get_transactions(
             tx["linked"] = tx["id"] in aliases
             if aliases.get(tx["id"]):
                 tx["linked_missing_details"] = True
-    linked_transfers = set()
+    linked_transfers = {key for key, in db.query(models.ManualSource.import_id)
+                        .join(models.BankTransaction).join(models.Month).join(models.Group).filter(
+                            (models.Group.user1_id == user.id) | (models.Group.user2_id == user.id)).all()}
     for key, side in (db.query(models.BankTransaction.transfer_id, models.BankTransaction.transfer)
                       .join(models.Month).join(models.Group).filter(
                           (models.Group.user1_id == user.id) | (models.Group.user2_id == user.id),
@@ -382,7 +384,7 @@ def get_month_transactions(
     if not month:
         raise HTTPException(status_code=404, detail="Month not found")
 
-    txs = db.query(models.BankTransaction).filter_by(month_id=month_id).order_by(
+    txs = db.query(models.BankTransaction).options(selectinload(models.BankTransaction.manual_sources)).filter_by(month_id=month_id).order_by(
         models.BankTransaction.date.desc()
     ).all()
     # « 4242 » -> « Camille » : qui a payé, d'après les cartes renseignées dans Réglages › Compte
@@ -424,12 +426,25 @@ def get_month_transactions(
             "paypal_id": tx.paypal_id,
             "paypal_date": tx.paypal_date,
             "bank_label": tx.bank_label,
+            "manual_sources": [manual_matching.summary(src.original) for src in tx.manual_sources],
             "paypal_candidates": [{"id": w.id, "merchant": w.description, "date": w.date,
                                    "account": w.account_name} for w in matches.get(tx, [])],
             "note":          tx.note,
         }
         for tx in txs
     ]
+
+
+@router.get("/transactions/{tx_id}/manual-candidates")
+def manual_candidates(tx_id: int, db: Session = Depends(get_db), group: models.Group = Depends(get_current_group)):
+    row = manual_matching.lookup(db, group.id, tx_id)
+    return [manual_matching.describe(other) for other in manual_matching.options(db, group.id, row)]
+
+
+@router.post("/transactions/{tx_id}/manual-link/{other_id}")
+def manual_link(tx_id: int, other_id: int, mode: Literal["duplicate", "transfer"],
+                db: Session = Depends(get_db), group: models.Group = Depends(get_current_group)):
+    return manual_matching.associate(db, group.id, tx_id, other_id, mode)
 
 
 class PaypalDetails(BaseModel):

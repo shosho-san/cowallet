@@ -173,6 +173,8 @@ export const api = {
   completePaypal: (id, fields) => request(`/bank/transactions/${id}/paypal-details`, {
     method: 'PATCH', body: JSON.stringify(fields),
   }).then(r => { invalidate('months', 'month:*', 'stats'); return r }),
+  manualCandidates: id => request(`/bank/transactions/${id}/manual-candidates`),
+  linkManually: (id, otherId, mode) => request(`/bank/transactions/${id}/manual-link/${otherId}?mode=${mode}`, { method: 'POST' }),
   matchTransfer: (debitId, creditId) => request(`/bank/transactions/${debitId}/transfer/${creditId}`, { method: 'POST' })
     .then(r => { invalidate('months', 'month:*', 'stats'); return r }),
   matchPaypal: (bankId, walletId) => request(`/bank/transactions/${bankId}/paypal/${walletId}`, { method: 'POST' })

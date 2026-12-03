@@ -178,6 +178,15 @@
     "btn_loading": "Création…"
   },
   "month_detail": {
+    "linked_entry": "Écriture associée",
+    "manual_lookup": "Associer par montant",
+    "manual_window": "Opérations du même montant dans les 7 jours avant ou après cette écriture.",
+    "manual_empty": "Aucune autre écriture compatible dans les 7 jours avant ou après cette date.",
+    "manual_credit": "Entrée",
+    "manual_debit": "Sortie",
+    "manual_keep": "La fiche ouverte sera conservée. Les deux écritures compteront une seule fois.",
+    "manual_offset": "Les montants sont de sens opposés. Confirmer les classera en virement interne, avec un impact budgétaire nul.",
+    "manual_confirm": "Confirmer l’association",
     "group_expense": "Dépenses",
     "group_income": "Revenus",
     "group_transfer": "Mouvements entre comptes",
