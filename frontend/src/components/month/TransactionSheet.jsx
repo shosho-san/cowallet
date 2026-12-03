@@ -68,9 +68,10 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
   if (counterpart.trim() !== (tx.counterpart_account ?? '')) edits.counterpart_account = counterpart.trim() || null
   function selectCategory(c) {
     const category = c.name === tx.category ? null : c.name
-    const fields = { ...edits, category, budget_detail: null }
-    if (c.budget_group !== 'transfer' || !category) fields.counterpart_account = null
-    if (c.budget_group !== 'expense' && c.budget_group) fields.is_refund = false
+    const fields = { ...edits, category }
+    delete fields.budget_detail
+    if (c.budget_group !== 'transfer' || !category) delete fields.counterpart_account
+    if (c.budget_group !== 'expense' && c.budget_group) delete fields.is_refund
     onSave(fields)
   }
   const close = () => Object.keys(edits).length ? onSave(edits) : onClose()
