@@ -141,6 +141,10 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "professional_expense": "Business expense",
+    "apply_rules": "Categorize pending transactions",
+    "rules_result": "Transactions categorized: {{total}}",
+    "update_failed": "Could not save. Please try again.",
     "sugg_title": "Budgets to adjust?",
     "sugg_hint": "Spent in recent months, above the planned budget:",
     "sugg_planned": "Planned",

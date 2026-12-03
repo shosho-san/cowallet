@@ -82,6 +82,7 @@ class ImportTransactionsRequest(BaseModel):
     transactions: List[TransactionImportItem]
 
 class CategorizeRequest(BaseModel):
+    is_professional: bool = False
     # Champs absents de la requête : inchangés (la catégorie et la note s'enregistrent séparément)
     category: Optional[Annotated[str, Field(max_length=60)]] = None
     note:     Optional[Annotated[str, Field(max_length=200)]] = None
@@ -348,6 +349,7 @@ def get_month_transactions(
             "description":  tx.description,
             "amount":       tx.amount,
             "category":     tx.category,
+            "is_professional": tx.is_professional,
             "account_name": tx.account_name,
             "is_card":      tx.is_card,
             "detail":        tx.detail,
@@ -358,6 +360,21 @@ def get_month_transactions(
         }
         for tx in txs
     ]
+
+
+@router.post("/months/{month_id}/categorize")
+def categorize_month(month_id: int, db: Session = Depends(get_db), group: models.Group = Depends(get_current_group)):
+    if not db.query(models.Month).filter_by(id=month_id, group_id=group.id).first():
+        raise HTTPException(status_code=404, detail="Month not found")
+    pending = db.query(models.BankTransaction).filter_by(month_id=month_id, category=None)
+    index = bank_sync.category_index(db, group)
+    count = 0
+    for tx_id, description in pending.with_entities(models.BankTransaction.id, models.BankTransaction.description).all():
+        category = bank_sync.guess_category(index, description)
+        if category:
+            count += pending.filter_by(id=tx_id).update({"category": category}, synchronize_session=False)
+    db.commit()
+    return {"categorized": count}
 
 
 @router.patch("/transactions/{tx_id}")
@@ -375,6 +392,8 @@ def categorize_transaction(
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found")
     sent = body.model_fields_set
+    if "is_professional" in sent:
+        tx.is_professional = body.is_professional
     if "note" in sent:
         tx.note = (body.note or "").strip() or None
     # Les autres transactions du même commerçant encore sans catégorie suivent (« EPICERIE CENTRE » une fois pour toutes)

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from .. import models, schemas
+from .. import models, schemas, bank_categories
 from ..auth import get_current_user, get_current_group
 from ..limiter import limiter
 
@@ -48,6 +48,18 @@ DEFAULT_PAYMENT_METHODS = {
 }
 
 
+def seed_bank_categories(db, group_id, lang):
+    existing = db.query(models.Category).filter_by(group_id=group_id).all()
+    names = {category.name for category in existing}
+    order = max((category.sort_order or 0 for category in existing), default=-1) + 1
+    for fr, en, icon, color in bank_categories.CATEGORIES:
+        if fr in names or en in names:
+            continue
+        name = fr if lang == "fr" else en
+        db.add(models.Category(group_id=group_id, name=name, icon=icon, color=color, sort_order=order))
+        order += 1
+
+
 def new_invite_code() -> str:
     """96 bits aléatoires (l'ancien code de 32 bits se devinait), en majuscules : la saisie ignore la casse."""
     return secrets.token_hex(12).upper()
@@ -59,6 +71,9 @@ def _seed_group(group: models.Group, db: Session):
         db.add(models.PaymentMethod(group_id=group.id, name=name, sort_order=i))
     for name, icon, color, order in DEFAULT_CATEGORIES[lang]:
         db.add(models.Category(group_id=group.id, name=name, icon=icon, color=color, sort_order=order))
+
+    db.flush()
+    seed_bank_categories(db, group.id, lang)
 
 
 @router.get("/invite-info/{code}")

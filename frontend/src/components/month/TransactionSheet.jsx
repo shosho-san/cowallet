@@ -13,11 +13,17 @@ export default function TransactionSheet({ tx, categories, onSave, onDelete, onC
   const { i18n } = useTranslation()
   const [armed, confirm] = useArm()
   const [note, setNote] = useState('')
-  useEffect(() => { setNote(tx?.note ?? '') }, [tx?.id, tx?.note])
+  const [professional, setProfessional] = useState(false)
+  useEffect(() => {
+    setNote(tx?.note ?? '')
+    setProfessional(Boolean(tx?.is_professional))
+  }, [tx?.id, tx?.note, tx?.is_professional])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
   const noteChanged = note.trim() !== (tx.note ?? '')
-  const withNote = fields => (noteChanged ? { ...fields, note: note.trim() || null } : fields)
-  const close = () => (noteChanged ? onSave({ note: note.trim() || null }) : onClose())
+  const edits = {}
+  if (noteChanged) edits.note = note.trim() || null
+  if (professional !== Boolean(tx.is_professional)) edits.is_professional = professional
+  const close = () => Object.keys(edits).length ? onSave(edits) : onClose()
   const date = new Date(`${txDay(tx)}T00:00:00`).toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })
   const kind = txKindLabel(tx, t)
   return (
@@ -40,11 +46,16 @@ export default function TransactionSheet({ tx, categories, onSave, onDelete, onC
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); close() } }}
             className="w-full h-12 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent text-sm" />
         </div>
+        <label className="flex items-center gap-3 min-h-11 text-sm font-medium text-slate-800">
+          <input type="checkbox" checked={professional} onChange={event => setProfessional(event.target.checked)}
+            className="w-5 h-5 accent-violet-600" />
+          {t('month_detail.professional_expense')}
+        </label>
         <div role="radiogroup" aria-label={t('month_detail.category')} className="grid grid-cols-2 gap-2">
           {categories.map(c => {
             const on = tx.category === c.name
             return (
-              <button key={c.id} role="radio" aria-checked={on} onClick={() => onSave(withNote({ category: on ? null : c.name }))}
+              <button key={c.id} role="radio" aria-checked={on} onClick={() => onSave({ ...edits, category: on ? null : c.name })}
                 className={`h-12 px-3 rounded-xl flex items-center gap-2.5 text-sm font-semibold text-left transition active:scale-[0.98] ${on ? 'border-2 border-violet-600 bg-violet-50 text-slate-900' : 'border border-slate-200 bg-white text-slate-800'}`}>
                 <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
                 <span className="flex-1 truncate">{c.name}</span>

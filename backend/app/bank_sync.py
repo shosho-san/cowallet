@@ -12,7 +12,7 @@ from collections import Counter
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from . import models, enablebanking
+from . import models, enablebanking, bank_categories
 
 logger = logging.getLogger(__name__)
 
@@ -140,19 +140,14 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
     return result
 
 
-# Intermédiaires de paiement qui regroupent des achats sans rapport entre eux (un prélèvement PayPal
-# peut couvrir des achats sans rapport) : jamais de catégorie devinée pour eux (2026-10-20)
-GENERIC_MERCHANTS = ("PAYPAL",)
-
-
 def is_generic(description: str) -> bool:
-    return any(g in merchant_key(description, raw=True) for g in GENERIC_MERCHANTS)
+    return bool(bank_categories.INTERMEDIARY.match(bank_categories.normalized_label(description))) or "PAYPAL" in merchant_key(description, raw=True)
 
 
 # Un virement (« VIR M ALEX MARTIN ») n'a pas de commerçant : chacun a son motif (un remboursement de dentiste,
 # puis d'une lampe) ; jamais de catégorie devinée ni recopiée d'un virement à l'autre (2026-10-22)
 def is_transfer(description: str) -> bool:
-    return merchant_key(description, raw=True).strip().startswith("VIR ")
+    return bool(bank_categories.TRANSFER.match(bank_categories.normalized_label(description)))
 
 
 def merchant_key(description: str, raw: bool = False) -> str:
@@ -165,8 +160,15 @@ def merchant_key(description: str, raw: bool = False) -> str:
     s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn").upper()
     if raw:
         return s
-    if any(g in s for g in GENERIC_MERCHANTS) or s.strip().startswith("VIR "):
+    if is_generic(description) or is_transfer(description):
         return ""
+    label = bank_categories.normalized_label(s)
+    rule = bank_categories.match_rule(label)
+    if rule:
+        # Une boucherie identifiée par son activité peut être un commerce différent.
+        return label if rule[0] == "BOUCHERIE" else rule[0]
+    if s.startswith(("CB ", "CRV*")):
+        return label
     if s.startswith("PRLV SEPA "):
         s = s[len("PRLV SEPA "):]
     elif len(s) > 17 and re.match(r"[A-Z]{2}|\d{2}", s[15:17]):
@@ -183,7 +185,9 @@ def merchant_group(description: str, is_card: bool = None, detail: str = None) -
     if is_transfer(desc):
         return f"{merchant_key(desc, raw=True)}|{detail or ''}", detail or desc, "transfer"
     if is_generic(desc):
-        return "PAYPAL", "PayPal", "debit"
+        provider = bank_categories.INTERMEDIARY.match(bank_categories.normalized_label(desc))
+        key = provider.group(1) if provider else "PAYPAL"
+        return key, {"PAYPAL": "PayPal", "SWILE": "Swile", "SUMUP": "SumUp"}[key], "debit"
     key = merchant_key(description)          # libellé d'origine : la découpe compte les espaces
     if (description or "").startswith("PRLV SEPA "):
         return key, desc[len("PRLV SEPA "):].strip(), "debit"
@@ -211,14 +215,19 @@ def category_index(db: Session, group: models.Group) -> tuple:
         key = merchant_key(t.description)
         if key:
             by_merchant.setdefault(key, t.category)
-    return exact, by_merchant
+    return exact, by_merchant, set(names)
 
 
 def guess_category(index: tuple, description: str):
     if is_generic(description) or is_transfer(description):
         return None
-    exact, by_merchant = index
-    return exact.get(description) or by_merchant.get(merchant_key(description))
+    exact, by_merchant, names = index
+    learned = exact.get(description) or by_merchant.get(merchant_key(description))
+    if learned:
+        return learned
+    rule = bank_categories.match_rule(bank_categories.normalized_label(description))
+    if rule:
+        return next((name for name in rule[1] if name in names), None)
 
 
 def add_transactions(db: Session, group: models.Group, month: models.Month, items: list) -> dict:

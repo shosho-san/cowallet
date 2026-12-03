@@ -192,6 +192,7 @@ class BankTransaction(Base):
     category     = Column(String, nullable=True)    # Null = non catégorisée
     account_name = Column(String, nullable=True)
     is_card      = Column(Boolean, nullable=False, default=False)
+    is_professional = Column(Boolean, nullable=False, default=False, server_default="0")
     # Lignes suivantes du libellé de la banque, quand elles disent quelque chose (motif, détail d'une échéance)
     detail        = Column(String, nullable=True)
     # Note libre du couple (« Canapé, 2e échéance sur 4 ») : la banque ne dit pas à qui va un prélèvement PayPal

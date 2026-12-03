@@ -159,6 +159,7 @@ export const api = {
   getBankTransactions:  (from_date, to_date) => request(`/bank/transactions?${from_date ? `from_date=${from_date}` : ''}${to_date ? `&to_date=${to_date}` : ''}`),
   importTransactions:   (data)        => request('/bank/transactions/import', { method: 'POST', body: JSON.stringify(data) })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
+  categorizeMonth: mid => request(`/bank/months/${mid}/categorize`, { method: 'POST' }),
   getMonthTransactions: (mid)         => request(`/bank/months/${mid}/transactions`),
   categorizeTransaction:(id, cat)     => api.updateTransaction(id, { category: cat }),
   // Seuls les champs envoyés changent : { category }, { note } ou les deux

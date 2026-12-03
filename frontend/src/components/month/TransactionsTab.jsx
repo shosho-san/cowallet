@@ -15,6 +15,8 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   const [transactions, setTx]   = useState([])
   const [loading,      setLoad] = useState(true)
   const [loadError,    setLoadError] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const [feedback, setFeedback] = useState('')
   const [openTx,       setOpenTx] = useState(null)
   const [filter,       setFilter] = useState('all')   // 'all' | 'todo'
   const [showBva,      setShowBva] = useState(false)
@@ -51,9 +53,27 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
 
   // fields : { category }, { note } ou les deux (la fenêtre envoie la note seulement si elle a changé)
   async function handleSave(tx, fields) {
-    setOpenTx(null)
-    await api.updateTransaction(tx.id, fields)
-    await load()
+    try {
+      await api.updateTransaction(tx.id, fields)
+      setOpenTx(null)
+      setFeedback('')
+      await load()
+    } catch {
+      setFeedback(t('month_detail.update_failed'))
+    }
+  }
+
+  async function applyRules() {
+    setApplying(true)
+    try {
+      const result = await api.categorizeMonth(monthId)
+      setFeedback(t('month_detail.rules_result', { total: result.categorized }))
+      await load()
+    } catch {
+      setFeedback(t('month_detail.update_failed'))
+    } finally {
+      setApplying(false)
+    }
   }
 
   async function handleDelete(tx) {
@@ -135,6 +155,11 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </div>
       )}
 
+      {feedback && <p role="status" className="text-sm text-slate-700">{feedback}</p>}
+      {todo > 0 && <button type="button" disabled={applying} onClick={applyRules}
+        className="min-h-11 px-3 rounded-xl text-sm font-semibold text-violet-700 bg-violet-50 disabled:opacity-50">
+        {t('month_detail.apply_rules')}
+      </button>}
       {/* Filtre et import */}
       <div className="flex items-start gap-2">
         <div role="group" aria-label={t('month_detail.filter')} className="flex-1 flex flex-wrap gap-2 min-w-0">
@@ -201,6 +226,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                     className={`w-full px-4 py-3 flex items-start gap-3 text-left transition active:bg-violet-50 ${tx.category ? '' : 'bg-amber-50/40'}`}>
                     <span className="flex-1 min-w-0 space-y-1.5">
                       <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{txLabel(tx.description)}</span>
+                      {tx.is_professional && <span className="text-xs text-violet-700">{t('month_detail.professional_expense')}</span>}
                       {tx.detail && <span className="block text-xs text-slate-500 -mt-1 break-words">{tx.detail}</span>}
                       {tx.note && (
                         <span className="flex items-start gap-1 text-xs font-medium text-violet-700 -mt-1 break-words">

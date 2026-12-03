@@ -141,6 +141,10 @@
     "btn_loading": "Création…"
   },
   "month_detail": {
+    "professional_expense": "Dépense professionnelle",
+    "apply_rules": "Classer les opérations en attente",
+    "rules_result": "Opérations classées : {{total}}",
+    "update_failed": "Échec de l’enregistrement. Réessaie.",
     "sugg_title": "Budgets à ajuster ?",
     "sugg_hint": "Dépensé ces derniers mois, au-dessus du budget prévu :",
     "sugg_planned": "Prévu",
