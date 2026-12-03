@@ -95,6 +95,8 @@ class Category(Base):
     color      = Column(String, nullable=False, default="#94a3b8")
     sort_order = Column(Integer, default=0)
 
+    archived = Column(Boolean, nullable=False, default=False, server_default="0")
+
     group = relationship("Group", back_populates="categories")
 
 

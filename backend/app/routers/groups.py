@@ -30,15 +30,7 @@ DEFAULT_CATEGORIES = {
         ("Other",         "📦", "#94a3b8", 8),
     ],
     "fr": [
-        ("Maison",         "🏠", "#3b82f6", 0),
-        ("Voiture",        "🚗", "#f97316", 1),
-        ("Alimentation",   "🛒", "#10b981", 2),
-        ("Divertissement", "🎬", "#a855f7", 3),
-        ("Projet",         "🎯", "#ef4444", 4),
-        ("Voyage",         "✈️", "#06b6d4", 5),
-        ("Santé",          "❤️", "#ec4899", 6),
-        ("Épargne",        "💰", "#eab308", 7),
-        ("Autre",          "📦", "#94a3b8", 8),
+        ("Courses alimentaires", "🛒", "#10b981", 0),
     ],
 }
 

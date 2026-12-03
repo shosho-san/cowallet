@@ -11,7 +11,7 @@ router = APIRouter(prefix="/categories", tags=["categories"])
 
 @router.get("", response_model=List[schemas.CategoryOut])
 def list_categories(db: Session = Depends(get_db), group: models.Group = Depends(get_current_group)):
-    return db.query(models.Category).filter_by(group_id=group.id).order_by(models.Category.sort_order, models.Category.id).all()
+    return db.query(models.Category).filter_by(group_id=group.id, archived=False).order_by(models.Category.sort_order, models.Category.id).all()
 
 
 @router.post("", response_model=schemas.CategoryOut, status_code=201)
