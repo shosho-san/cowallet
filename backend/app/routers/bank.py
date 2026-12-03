@@ -12,7 +12,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
-from .. import account_profiles, manual_matching, models, enablebanking, bank_sync, paypal_matching, transfer_matching
+from .. import account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
@@ -80,7 +80,7 @@ class TransactionImportItem(BaseModel):
     is_card:      bool = False
     is_debit:     bool = True
     detail:        Optional[Annotated[str, Field(max_length=200)]] = None
-    bank_details: Optional[Annotated[dict[Annotated[str, Field(max_length=60)], Annotated[str, Field(max_length=2000)]], Field(max_length=40)]] = None
+    bank_details: Optional[Annotated[dict[Annotated[str, Field(max_length=bpri_details.MAX_PATH)], Annotated[str, Field(max_length=bpri_details.MAX_VALUE)]], Field(max_length=bpri_details.MAX_FIELDS)]] = None
     card_last4:    Optional[Annotated[str, Field(max_length=4)]] = None
     purchase_date: Optional[Annotated[str, Field(max_length=10)]] = None
 

@@ -14,8 +14,12 @@ export default function BankDetails({ details, paypal = false }) {
           } else if (['credit_debit_indicator', 'status'].includes(field) && ['DBIT', 'CRDT', 'BOOK'].includes(value)) {
             display = t('bank_details.' + value)
           }
+          const labelKey = 'bank_details.' + field.replaceAll('.', '_')
+          const fallbackLabel = field.split('.').map(part =>
+            t('bank_detail_parts.' + part, { defaultValue: part.replaceAll('_', ' ') })
+          ).join(' · ')
           return <div key={field}>
-            <dt className="text-xs text-slate-500">{t('bank_details.' + field.replaceAll('.', '_'))}</dt>
+            <dt className="text-xs text-slate-500">{t(labelKey, { defaultValue: fallbackLabel })}</dt>
             <dd className="whitespace-pre-line break-words text-slate-800">{display}</dd>
           </div>
         })}
