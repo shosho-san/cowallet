@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from .. import models, enablebanking, bank_sync
+from .. import models, enablebanking, bank_sync, paypal_matching
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
 
@@ -66,6 +66,7 @@ def _check_return_to(return_to: str, request: Request) -> str:
     return f"{url.scheme}://{url.netloc}/bank/callback"
 
 class TransactionImportItem(BaseModel):
+    currency: Optional[Annotated[str, Field(min_length=3, max_length=3)]] = None
     saltedge_id:  Annotated[str, Field(min_length=1, max_length=200)]
     date:         Annotated[str, Field(max_length=10)]
     description:  Annotated[str, Field(max_length=300)]
@@ -78,6 +79,7 @@ class TransactionImportItem(BaseModel):
     purchase_date: Optional[Annotated[str, Field(max_length=10)]] = None
 
 class ImportTransactionsRequest(BaseModel):
+    connection_id: Optional[int] = None
     month_id:     int
     transactions: List[TransactionImportItem]
 
@@ -291,6 +293,14 @@ def get_transactions(
             raise HTTPException(status_code=409, detail="Bank access expired")
         raise HTTPException(status_code=502, detail=f"Enable Banking error: {exc}")
 
+    if paypal_matching.is_wallet(conn.provider_name):
+        aliases = {row[0] for row in db.query(models.BankTransaction.paypal_id)
+                   .join(models.Month, models.BankTransaction.month_id == models.Month.id)
+                   .join(models.Group, models.Month.group_id == models.Group.id).filter(
+                       (models.Group.user1_id == user.id) | (models.Group.user2_id == user.id),
+                       models.BankTransaction.paypal_id.isnot(None)).all()}
+        for tx in result:
+            tx["linked"] = tx["id"] in aliases
     return result
 
 
@@ -328,6 +338,7 @@ def delete_connection(
 @router.post("/transactions/import")
 def import_transactions(
     body:  ImportTransactionsRequest,
+    user: models.User = Depends(get_current_user),
     db:    Session       = Depends(get_db),
     group: models.Group  = Depends(get_current_group),
 ):
@@ -335,7 +346,8 @@ def import_transactions(
     if not month:
         raise HTTPException(status_code=404, detail="Month not found")
 
-    return bank_sync.add_transactions(db, group, month, [tx.model_dump() for tx in body.transactions])
+    conn = _active_connection(db, user.id, body.connection_id) if body.connection_id is not None else None
+    return bank_sync.add_transactions(db, group, month, [tx.model_dump() for tx in body.transactions], conn)
 
 
 @router.get("/months/{month_id}/transactions")
@@ -358,6 +370,9 @@ def get_month_transactions(
             if digits.strip():
                 owners[digits.strip()] = u.get_display_name()
 
+    matches = paypal_matching.candidates(db, group.id) if any(
+        not tx.paypal_id and paypal_matching.FUNDING.match(tx.description.strip()) for tx in txs
+    ) else {}
     return [
         {
             "id":           tx.id,
@@ -373,10 +388,34 @@ def get_month_transactions(
             "card_last4":    tx.card_last4,
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
+            "source_provider": tx.source_provider,
+            "paypal_id": tx.paypal_id,
+            "paypal_date": tx.paypal_date,
+            "bank_label": tx.bank_label,
+            "paypal_candidates": [{"id": w.id, "merchant": w.description, "date": w.date,
+                                   "account": w.account_name} for w in matches.get(tx, [])],
             "note":          tx.note,
         }
         for tx in txs
     ]
+
+
+@router.post("/transactions/{bank_id}/paypal/{wallet_id}")
+def match_paypal(bank_id: int, wallet_id: int, db: Session = Depends(get_db),
+                 group: models.Group = Depends(get_current_group)):
+    tx = models.BankTransaction
+    # Serialize with imports before rechecking the choice shown on the phone.
+    months = db.query(models.Month.id).filter_by(group_id=group.id)
+    scoped = db.query(tx).filter(tx.id == bank_id, tx.month_id.in_(months))
+    if not scoped.update({tx.id: tx.id}, synchronize_session=False):
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    bank = scoped.one()
+    for wallet in paypal_matching.candidates(db, group.id).get(bank, []):
+        if wallet.id == wallet_id:
+            paypal_matching.merge(db, bank, wallet)
+            db.commit()
+            return {"id": bank.id}
+    raise HTTPException(status_code=409, detail="PayPal match no longer available")
 
 
 @router.post("/months/{month_id}/categorize")

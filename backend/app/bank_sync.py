@@ -12,7 +12,7 @@ from collections import Counter
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from . import models, enablebanking, bank_categories
+from . import models, enablebanking, bank_categories, paypal_matching
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +122,10 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
             if tx.get("status", "BOOK") != "BOOK":
                 continue
             parsed = parse_transaction(tx, account)
+            if paypal_matching.is_wallet(conn.provider_name) and parsed["is_debit"]:
+                merchant = (tx.get("creditor") or {}).get("name")
+                if merchant and not paypal_matching.is_wallet(merchant):
+                    parsed["description"] = merchant
             if not parsed["id"].strip():
                 if account_hashes is None:
                     session = enablebanking.get_session(conn.saltedge_connection_id)
@@ -230,7 +234,7 @@ def guess_category(index: tuple, description: str):
         return next((name for name in rule[1] if name in names), None)
 
 
-def add_transactions(db: Session, group: models.Group, month: models.Month, items: list) -> dict:
+def add_transactions(db: Session, group: models.Group, month: models.Month, items: list, connection=None) -> dict:
     """Enregistre des transactions dans un mois, sans doublon, avec la catégorie devinée.
     items : dicts avec saltedge_id, date, description, amount, account_name, is_card, is_debit."""
     index = category_index(db, group)
@@ -251,6 +255,21 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             purchase_date=tx.get("purchase_date"),
             category=cat,
         )
+        table = models.BankTransaction.__table__
+        # Keep both import identifiers valid after the wallet row is folded into the bank debit.
+        provenance = {}
+        if connection:
+            provenance = dict(source_provider=connection.provider_name, source_user_id=connection.user_id,
+                              source_currency=tx.get("currency"))
+            backfill = dict(provenance)
+            if paypal_matching.is_wallet(connection.provider_name) and tx["description"]:
+                backfill["description"] = tx["description"]
+            db.execute(table.update().where(table.c.month_id == month.id,
+                       table.c.saltedge_id == tx["saltedge_id"], table.c.source_provider.is_(None))
+                       .values(**backfill))
+        if db.query(models.BankTransaction.id).filter_by(paypal_id=tx["saltedge_id"]).first():
+            skipped += 1
+            continue
         if tx["saltedge_id"].startswith("eb1:"):
             # L'ancien import du matin a pu enregistrer une ligne avec un identifiant vide.
             # Réparer la ligne sur correspondance, en gardant sa note et sa catégorie.
@@ -258,10 +277,11 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             table = models.BankTransaction.__table__
             repaired = db.execute(table.update().prefix_with("OR IGNORE")
                                   .where(table.c.saltedge_id == "", *(table.c[k] == v for k, v in match.items()))
-                                  .values(saltedge_id=tx["saltedge_id"]))
+                                  .values(saltedge_id=tx["saltedge_id"], **provenance))
             if repaired.rowcount:
                 skipped += 1
                 continue
+        values.update(provenance)
         outcome = db.execute(insert(models.BankTransaction).values(**values).on_conflict_do_nothing(
             index_elements=["saltedge_id"]))
         if outcome.rowcount:
@@ -269,6 +289,8 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             auto_categorized += bool(cat)
         else:
             skipped += 1
+    if connection and items:
+        paypal_matching.reconcile(db, group.id)
     db.commit()
     return {"imported": imported, "skipped": skipped, "auto_categorized": auto_categorized}
 
@@ -305,7 +327,7 @@ def auto_import(db: Session, today: datetime.date = None, only: set = None) -> l
             continue
         for ym, month in sorted(months.items(), reverse=True):
             items = [{**t, "saltedge_id": t["id"]} for t in txs if t["is_debit"] and t["date"][:7] == ym]
-            res = add_transactions(db, group, month, items)
+            res = add_transactions(db, group, month, items, conn)
             logger.info("Import automatique, %s : %s", month.label, res)
             report.append({"connection_id": conn.id, "group_id": group.id, "month_id": month.id,
                            "month": month.label, **res})

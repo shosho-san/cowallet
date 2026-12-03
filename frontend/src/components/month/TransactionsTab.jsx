@@ -5,6 +5,7 @@ import { api } from '../../api'
 import { useFmt } from '../../hooks/useFmt'
 import { useArm } from '../../hooks/useArm'
 import BudgetVsActualCard from './BudgetVsActualCard'
+import PaypalDetail from './PaypalDetail'
 import TransactionSheet from './TransactionSheet'
 import { txLabel, txKindLabel, txDay } from './transactions'
 
@@ -74,6 +75,18 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
     } finally {
       setApplying(false)
     }
+  }
+
+  async function matchPaypal(walletId) {
+    try {
+      await api.matchPaypal(openTx.id, walletId)
+      setOpenTx(null)
+      setFeedback('')
+    } catch {
+      setOpenTx(null)
+      setFeedback(t('month_detail.update_failed'))
+    }
+    await load()
   }
 
   async function handleDelete(tx) {
@@ -226,6 +239,8 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                     className={`w-full px-4 py-3 flex items-start gap-3 text-left transition active:bg-violet-50 ${tx.category ? '' : 'bg-amber-50/40'}`}>
                     <span className="flex-1 min-w-0 space-y-1.5">
                       <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{txLabel(tx.description)}</span>
+                      <PaypalDetail tx={tx} />
+                      {tx.paypal_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_paypal')}</span>}
                       {tx.is_professional && <span className="text-xs text-violet-700">{t('month_detail.professional_expense')}</span>}
                       {tx.detail && <span className="block text-xs text-slate-500 -mt-1 break-words">{tx.detail}</span>}
                       {tx.note && (
@@ -263,7 +278,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </div>
       )}
 
-      <TransactionSheet tx={openTx} categories={categories} t={t}
+      <TransactionSheet onMatchPaypal={matchPaypal} tx={openTx} categories={categories} t={t}
         onClose={() => setOpenTx(null)}
         onSave={fields => handleSave(openTx, fields)}
         onDelete={() => handleDelete(openTx)} />

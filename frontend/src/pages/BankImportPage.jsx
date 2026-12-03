@@ -43,13 +43,15 @@ export default function BankImportPage() {
         const id = connectionId || status.connections?.[0]?.id
         if (!id) throw new Error(t('settings.bank_connect_hint'))
 
-        const importedIds = new Set(alreadyImported.map(t => t.saltedge_id))
+        const paypal = /^paypal\b/i.test(status.connections.find(bank => bank.id === id)?.provider_name || '')
+        const importedIds = new Set(alreadyImported.filter(tx => tx.source_provider || !paypal)
+          .flatMap(tx => [tx.saltedge_id, tx.paypal_id]))
         const fromDate = `${m.year}-${String(m.month).padStart(2, '0')}-01`
         const lastDay  = new Date(m.year, m.month, 0).getDate()
         const toDate   = `${m.year}-${String(m.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
         const txs      = await api.getBankTransactions(fromDate, toDate, id)
 
-        if (current) setTx(txs.map(tx => ({ ...tx, already_imported: importedIds.has(tx.id) })))
+        if (current) setTx(txs.map(tx => ({ ...tx, already_imported: tx.linked || importedIds.has(tx.id) })))
       } catch (e) {
         if (current) setError(e.message)
       } finally {
@@ -90,8 +92,10 @@ export default function BankImportPage() {
     try {
       const result = await api.importTransactions({
         month_id: parseInt(monthId),
+        connection_id: connectionId || banks[0]?.id,
         transactions: toImport.map(tx => ({
           saltedge_id:  tx.id,
+          currency:     tx.currency,
           date:         tx.date,
           description:  tx.description,
           amount:       tx.amount,

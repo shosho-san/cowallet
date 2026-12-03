@@ -141,6 +141,8 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "choose_paypal": "Link the PayPal payment",
+    "paypal_detail": "Paid via PayPal on {{paid}} · debited from {{bank}} on {{booked}}",
     "professional_expense": "Business expense",
     "apply_rules": "Categorize pending transactions",
     "rules_result": "Transactions categorized: {{total}}",

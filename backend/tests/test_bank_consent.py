@@ -191,8 +191,8 @@ def test_second_bank_independent_from_first(bclient, db, monkeypatch):
     account_id = paypal["accounts"][0]["id"]
     transactions = f"/api/bank/transactions?connection_id={paypal['id']}"
     connection = f"/api/bank/connection?connection_id={paypal['id']}"
-    monkeypatch.setattr(bank.bank_sync, "fetch_transactions", lambda db, conn, *args: [conn.provider_name])
-    assert bclient.get(transactions, headers=auth).json() == ["PayPal"]
+    monkeypatch.setattr(bank.bank_sync, "fetch_transactions", lambda db, conn, *args: [{"id": conn.provider_name}])
+    assert bclient.get(transactions, headers=auth).json() == [{"id": "PayPal", "linked": False}]
     assert bclient.get(transactions, headers=other).status_code == 404
     assert bclient.patch(f"/api/bank/accounts/{account_id}", headers=other).status_code == 404
     assert bclient.patch(f"/api/bank/accounts/{account_id}", headers=auth).json()["enabled"] is False
