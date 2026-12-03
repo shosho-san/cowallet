@@ -62,7 +62,8 @@ def candidates(db, group_id):
 def merge(db, debit, credit):
     debit.transfer_id = credit.saltedge_id
     debit.transfer = dict(amount=debit.amount, account=account(credit), date=credit.date,
-                          description=credit.description, detail=credit.detail, bank_details=credit.bank_details)
+                          description=credit.description, detail=credit.detail, bank_details=credit.bank_details,
+                          credit_provider=credit.source_provider, credit_user_id=credit.source_user_id)
     debit.amount = 0
     debit.category = next((name for name in (debit.category, credit.category) if name in CATEGORIES), CATEGORIES[0])
     debit.note = " · ".join(dict.fromkeys(n for n in (debit.note, credit.note) if n)) or None
@@ -83,3 +84,102 @@ def reconcile(db, group_id):
         if (currency(debit) and currency(debit) == currency(credit)
                 and (same_reference or debit.category in CATEGORIES and credit.category in CATEGORIES)):
             merge(db, debit, credit)
+
+
+def credit_reimports(db, group, connection, items):
+    """Plan a batch against the credit sides already folded into transfers."""
+    incoming = {item["saltedge_id"]: item for item in items
+                if not item.get("is_debit", True) and not item.get("is_card") and item["amount"] > 0}
+    if not incoming or not connection:
+        return {}, {}
+    tx = models.BankTransaction
+    saved = db.query(tx).join(models.Month).filter(
+        models.Month.group_id == group.id, tx.transfer_id.isnot(None)).all()
+    known = {row.transfer_id for row in saved}
+    aliases = {}
+    by_booking = defaultdict(list)
+    for row in saved:
+        side = row.transfer or {}
+        for alias in side.get("credit_aliases", []):
+            if alias["provider"] == connection.provider_name and alias["user_id"] == connection.user_id:
+                aliases[alias["id"]] = row
+        if side.get("credit_provider") and side["credit_provider"] != connection.provider_name:
+            continue
+        if side.get("credit_user_id") and side["credit_user_id"] != connection.user_id:
+            continue
+        if side.get("amount") and side.get("account"):
+            by_booking[side.get("date"), side["amount"], side["account"].casefold()].append(row)
+
+    pairs = {}
+    demand = Counter()
+    for key, item in incoming.items():
+        name = (item.get("account_name") or "").strip()
+        if not name:
+            continue
+        matches = []
+        for account_label in (name, f"{connection.provider_name} · {name}"):
+            for row in by_booking[item["date"], item["amount"], account_label.casefold()]:
+                old_currency = (row.transfer.get("bank_details") or {}).get("transaction_amount.currency") or currency(row)
+                if old_currency and item.get("currency") and old_currency != item["currency"]:
+                    continue
+                matches.append(row)
+        if matches:
+            pairs[key] = matches
+            demand.update(row.id for row in matches)
+
+    resolved = {key: aliases[key] for key in incoming.keys() & aliases.keys()}
+    pending = {}
+    for key, rows in pairs.items():
+        if key in resolved or key in known:
+            continue
+        item = incoming[key]
+        options = rows
+        chosen = item.get("match_transfer_id")
+        if chosen == 0:  # User reviewed this credit and chose a separate booking.
+            continue
+        row = options[0]
+        if chosen is not None:
+            row = next((candidate for candidate in options if candidate.id == chosen), None)
+            if row:
+                resolved[key] = row
+                continue
+        if (row is not None and len(options) == 1 and demand[row.id] == 1
+                and not row.transfer.get("credit_aliases") and same_credit(row, item, connection)):
+            resolved[key] = row
+        else:
+            pending[key] = options
+    # Two explicitly selected credits cannot both replace the same stored credit.
+    counts = Counter(row.id for row in resolved.values())
+    for key, row in list(resolved.items()):
+        if counts[row.id] > 1 and key not in aliases:
+            pending[key] = [resolved.pop(key)]
+    for key, item in incoming.items():
+        if item.get("match_transfer_id") and key not in resolved and key not in known:
+            pending.setdefault(key, [])
+    return resolved, pending
+
+
+def same_credit(row, item, connection):
+    side = row.transfer
+    details = item.get("bank_details") or {}
+    old = side.get("bank_details") or {}
+    code = old.get("transaction_amount.currency") or currency(row)
+    if not code or item.get("currency") != code:
+        return False
+    if not side.get("credit_provider") and (
+        row.source_provider != connection.provider_name or row.source_user_id != connection.user_id
+    ):
+        return False
+    for field in ("entry_reference", "end_to_end_id"):
+        ref = old.get(field, "").strip()
+        if len(ref) >= 8 and ref.upper() not in {"NOTPROVIDED", "NOT PROVIDED"} and ref == details.get(field):
+            return True
+    # The historic short bank label can be a whole remittance line in the enriched import.
+    label = normalized_label(side.get("description"))
+    words = re.findall(r"[A-Z]+", label)
+    generic = {"VIR", "VIREMENT", "PERMANENT", "SEPA", "RECU", "DE", "CREDIT", "TRANSFERT",
+               "TRANSFER", "INSTANTANE", "INSTANT", "VERSEMENT", "COMPTE", "COMMUN"}
+    if not TRANSFER.match(label) or not any(len(word) >= 3 and word not in generic for word in words):
+        return False
+    lines = (item["description"] + "\n" + details.get("remittance_information", "")).splitlines()
+    return any(normalized_label(line) == label for line in lines)

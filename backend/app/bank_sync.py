@@ -356,6 +356,12 @@ def guess_category(index: tuple, description: str):
 def add_transactions(db: Session, group: models.Group, month: models.Month, items: list, connection=None) -> dict:
     """Enregistre des transactions dans un mois, sans doublon, avec la catégorie devinée.
     items : dicts avec saltedge_id, date, description, amount, account_name, is_card, is_debit."""
+    if connection and any(not item.get("is_debit", True) for item in items):
+        # Obtain the SQLite write lock before reading aliases or asking the user to confirm a match.
+        db.query(models.Group).filter_by(id=group.id).update(
+            {models.Group.id: models.Group.id}, synchronize_session=False)
+    resolved, pending = transfer_matching.credit_reimports(db, group, connection, items)
+    review = []
     index = category_index(db, group)
     imported = skipped = auto_categorized = 0
     for tx in items:
@@ -421,6 +427,25 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
                 table.c.source_user_id == connection.user_id, table.c.source_provider == connection.provider_name,
                 table.c.bank_details.is_(None),
             ).values(bank_details=details))
+        key = tx["saltedge_id"]
+        if key in resolved or key in pending:
+            if db.query(models.BankTransaction.id).filter_by(saltedge_id=key).first():
+                skipped += 1
+                continue
+            if key in pending:
+                review.append({"id": key, "options": [
+                    {"id": row.id, "account": row.account_name, "description": row.transfer["description"]}
+                    for row in pending[key]]})
+                continue
+            row = resolved[key]
+            aliases = list(row.transfer.get("credit_aliases", []))
+            alias = {"id": key, "provider": connection.provider_name, "user_id": connection.user_id}
+            if alias not in aliases:
+                aliases.append(alias)
+            row.transfer = {**row.transfer, "credit_aliases": aliases,
+                            "bank_details": {**(row.transfer.get("bank_details") or {}), **details}}
+            skipped += 1
+            continue
         if tx["saltedge_id"].startswith("eb1:"):
             # L'ancien import du matin a pu enregistrer une ligne avec un identifiant vide.
             # Réparer la ligne sur correspondance, en gardant sa note et sa catégorie.
@@ -446,7 +471,8 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
         db.flush()
         transfer_matching.reconcile(db, group.id)
     db.commit()
-    return {"imported": imported, "skipped": skipped, "auto_categorized": auto_categorized}
+    return {"imported": imported, "skipped": skipped, "auto_categorized": auto_categorized,
+            **({"review": review} if review else {})}
 
 
 def auto_import(db: Session, today: datetime.date = None, only: set = None) -> list:

@@ -48,3 +48,35 @@ def test_categorizing_existing_standing_order_reconciles_both_sides(db):
     assert db.query(models.BankTransaction).one().transfer_id == "in"
     assert outgoing.amount == 0
     assert outgoing.transfer["amount"] == 2000
+
+
+def test_select_all_recognizes_enriched_credit_and_keeps_other_payer(db):
+    group = models.Group(user1_id=1, invite_code="credit-reimport")
+    month = models.Month(group=group, year=2026, month=12, label="Décembre")
+    db.add(month)
+    db.flush()
+    saved = models.BankTransaction(month=month, saltedge_id="debit", account_name="Personnel",
+        date="2026-12-01", amount=0, description="VIR PERMANENT", source_provider="LCL",
+        source_user_id=1, source_currency="EUR", transfer_id="old-credit",
+        transfer={"amount": 2000, "account": "Commun", "date": "2026-12-01",
+                  "description": "VIR.PERMANENT TITULAIRE"})
+    db.add(saved)
+    db.commit()
+    conn = SimpleNamespace(provider_name="LCL", user_id=1)
+    credit = dict(saltedge_id="new-credit", account_name="Commun", date="2026-12-01",
+                  amount=2000, currency="EUR", is_debit=False, description="VIREMENT PERMANENT CREDITE")
+    other = dict(credit, saltedge_id="other", date="2026-12-02", description="AUTRE EMETTEUR")
+    result = bank_sync.add_transactions(db, group, month, [credit, other], conn)
+    assert result["imported"] == 1
+    assert result["review"][0]["options"][0]["id"] == saved.id
+    credit["bank_details"] = {"remittance_information": "VIR.PERMANENT TITULAIRE"}
+    result = bank_sync.add_transactions(db, group, month, [credit, other], conn)
+    assert "review" not in result and result["skipped"] == 2
+    assert saved.transfer_id == "old-credit" and saved.transfer["credit_aliases"][0]["id"] == "new-credit"
+    assert bank_sync.add_transactions(db, group, month, [credit], conn)["skipped"] == 1
+    assert db.query(models.BankTransaction).count() == 2
+
+    another = dict(credit, saltedge_id="same-day-other")
+    assert bank_sync.add_transactions(db, group, month, [another], conn)["review"]
+    another["match_transfer_id"] = 0
+    assert bank_sync.add_transactions(db, group, month, [another], conn)["imported"] == 1
