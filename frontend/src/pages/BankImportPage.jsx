@@ -224,6 +224,7 @@ export default function BankImportPage() {
                         <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">CB</span>
                       )}
                     </span>
+                    {tx.detail && <span className="block text-xs text-slate-600 break-words">{tx.detail}</span>}
                     <span className="block text-xs text-slate-600 mt-0.5">
                       {formatDate(tx.date) || t('month_detail.missing_date')} · {tx.account_name}
                     </span>

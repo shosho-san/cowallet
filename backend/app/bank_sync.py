@@ -131,6 +131,16 @@ def paypal_fields(tx, parsed):
     parsed["date"] = ""
 
 
+def n26_fields(tx, parsed):
+    party = tx.get("creditor" if parsed["is_debit"] else "debtor") or {}
+    name = (party.get("name") or "").strip()
+    note = (tx.get("note") or "").strip()
+    labels = [name, parsed["description"].strip(), note, parsed["detail"]]
+    distinct = list(dict.fromkeys(label for label in labels if label))
+    parsed["description"] = distinct[0][:300] if distinct else ""
+    parsed["detail"] = " · ".join(distinct[1:])[:300] or None
+
+
 def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str, to_date: str = None,
                        psu_headers: dict = None) -> list:
     """Transactions des comptes activés de la connexion, les plus récentes d'abord.
@@ -146,7 +156,10 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
     result = []
     account_hashes = None
     occurrences = Counter()
-    fetch_detail = bool(psu_headers) and paypal_matching.is_wallet(conn.provider_name)
+    is_paypal = paypal_matching.is_wallet(conn.provider_name)
+    is_n26 = re.match(r"^N26\b", conn.provider_name or "", re.I) is not None
+    enrich = paypal_fields if is_paypal else n26_fields
+    fetch_detail = bool(psu_headers) and (is_paypal or is_n26)
     detail_deadline = time.monotonic() + 15
     for account in accounts:
         for tx in enablebanking.get_transactions(account.saltedge_account_id, from_date, to_date, psu_headers):
@@ -169,8 +182,8 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
                 parsed["id"] = _fallback_id(group_scope, account_hash, parsed,
                                             tx.get("remittance_information") or [], occurrences)
             # Keep the original fallback ID, even if a later read supplies a better date.
-            if paypal_matching.is_wallet(conn.provider_name):
-                paypal_fields(tx, parsed)
+            if is_paypal or is_n26:
+                enrich(tx, parsed)
                 if (fetch_detail and time.monotonic() < detail_deadline and tx.get("transaction_id")
                         and (not parsed["date"] or not parsed["description"].strip())):
                     try:
@@ -182,8 +195,8 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
                     else:
                         richer = {**tx, **{k: v for k, v in detail.items() if v}}
                         enriched = parse_transaction(richer, account)
-                        paypal_fields(richer, enriched)
-                        for field in ("description", "date"):
+                        enrich(richer, enriched)
+                        for field in (("description", "date") if is_paypal else ("description", "detail")):
                             parsed[field] = enriched[field] or parsed[field]
             result.append(parsed)
     result.sort(key=lambda x: x["date"], reverse=True)
