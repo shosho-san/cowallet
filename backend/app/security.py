@@ -17,7 +17,7 @@ async def security_headers(request, call_next):
         response.headers["Cache-Control"] = "no-cache"
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
-    policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:"
+    policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://enablebanking.com/brands/ https://ucarecdn.com https://*.ucarecd.net; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:"
     header = "Content-Security-Policy" if os.getenv("CSP_ENFORCE", "1") == "1" else "Content-Security-Policy-Report-Only"
     response.headers[header] = policy
     return response

@@ -59,3 +59,17 @@ it('garde le bon résultat lors de la saisie et des changements rapides de pays'
   expect(screen.getByText('Banco España')).toBeVisible()
   expect(screen.queryByText('Banque belge')).toBeNull()
 })
+
+it('affiche le logo du fournisseur et remplace une image indisponible', async () => {
+  const logo = 'https://enablebanking.com/brands/FR/AXA%20Banque/'
+  api.getBankStatus.mockResolvedValue({ connections: [] })
+  api.getAspsps.mockResolvedValue([{ name: 'AXA Banque', logo }])
+  render(<Picker />)
+  fireEvent.click(screen.getByText('Ouvrir'))
+  const bank = await screen.findByRole('button', { name: 'AXA Banque' })
+  const image = bank.querySelector('img')
+  expect(image).toHaveAttribute('src', logo)
+  fireEvent.error(image)
+  expect(bank.querySelector('img')).toBeNull()
+  expect(bank).toHaveTextContent('AB')
+})

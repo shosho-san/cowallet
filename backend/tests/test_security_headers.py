@@ -15,3 +15,7 @@ def test_security_headers(monkeypatch):
     assert "content-security-policy" in response.headers
     assert response.headers["cross-origin-opener-policy"] == "same-origin-allow-popups"
     assert response.headers["x-robots-tag"] == "noindex, nofollow"
+    img_src = next(d.strip().split()[1:] for d in response.headers["content-security-policy"].split(";")
+                   if d.strip().startswith("img-src "))
+    assert "https://enablebanking.com/brands/" in img_src
+    assert "https:" not in img_src and "*" not in img_src
