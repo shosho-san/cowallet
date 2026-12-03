@@ -32,6 +32,8 @@ export default function BottomSheet({ open, onClose, title, children }) {
     }
   }, [open])
 
+  if (!open) return null
+
   return createPortal(
     <>
       {/* Backdrop */}
@@ -45,8 +47,6 @@ export default function BottomSheet({ open, onClose, title, children }) {
       {/* Sheet : bottom sur mobile, modale centrée sur desktop ; au-dessus de la barre du bas (z-50) */}
       <div
         ref={frameRef}
-        inert={open ? undefined : ''}
-        aria-hidden={!open}
         className={`fixed inset-0 z-[70] flex items-end justify-center lg:items-center ${
           open ? 'pointer-events-auto' : 'pointer-events-none'
         }`}

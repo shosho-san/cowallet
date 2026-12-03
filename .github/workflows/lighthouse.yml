@@ -1,0 +1,40 @@
+name: Lighthouse CI
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: docker build -t cowallet-lighthouse .
+      - run: docker run -d --name cowallet-lighthouse -p 127.0.0.1:8000:8000 cowallet-lighthouse
+      - name: Wait for test server
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs cowallet-lighthouse
+          exit 1
+      - name: Verify static resources and bank deep links
+        run: |
+          curl -fsS http://127.0.0.1:8000/robots.txt | grep 'Disallow: /'
+          curl -fsS http://127.0.0.1:8000/manifest.webmanifest | python -m json.tool
+          curl -fsS http://127.0.0.1:8000/sw.js | grep notificationclick
+          curl -fsS http://127.0.0.1:8000/bank/callback | grep 'id="root"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/missing.js)" = 404
+      - run: npx --yes --package=@lhci/cli@0.15.1 lhci autorun
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-report
+          path: .lighthouseci/
+          include-hidden-files: true
+      - if: always()
+        run: docker rm -f cowallet-lighthouse || true

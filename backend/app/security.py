@@ -13,7 +13,7 @@ async def security_headers(request, call_next):
         response.headers["Cache-Control"] = "no-store"
     elif response.status_code in (200, 304) and _HASHED_ASSET.fullmatch(request.url.path):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    else:
+    elif "Cache-Control" not in response.headers:
         response.headers["Cache-Control"] = "no-cache"
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
