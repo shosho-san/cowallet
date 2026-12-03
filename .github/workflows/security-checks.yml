@@ -20,7 +20,29 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements-dev.txt
       - run: sudo install -d -o "$(id -u)" -g "$(id -g)" /data
-      - run: pytest -q
+      - run: pytest -q --junitxml=pytest-results.xml
+      - if: failure()
+        id: failed
+        run: |
+          python - <<'PY'
+          import os, re, xml.etree.ElementTree as ET
+          from pathlib import Path
+          failures = []
+          for case in ET.parse("pytest-results.xml").iter("testcase"):
+              for failure in [*case.findall("failure"), *case.findall("error")]:
+                  lines = (failure.text or "").splitlines()
+                  locations = [line for line in lines if re.search(r"\.py:\d+", line)]
+                  summary = case.get("name", "") + "-" + (locations[-1] if locations else failure.get("type", ""))
+                  failures.append(re.sub(r"[^a-zA-Z0-9_-]+", "-", summary)[:110])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("cases=" + "_".join(failures)[:200], file=out)
+          Path("failed-tests.txt").write_text("\n".join(failures))
+          PY
+      - if: failure() && steps.failed.outputs.cases != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-${{ steps.failed.outputs.cases }}
+          path: backend/failed-tests.txt
       - run: pip install pip-audit
       - run: pip-audit -r requirements-dev.txt
   image:
