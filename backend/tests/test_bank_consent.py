@@ -201,3 +201,31 @@ def test_second_bank_independent_from_first(bclient, db, monkeypatch):
     assert bclient.delete(connection, headers=auth).status_code == 200
     assert db.query(models.BankConnection).one().saltedge_connection_id == "lcl"
     assert db.query(models.BankAccount).one().enabled is False
+
+
+def test_paypal_import_date_bounds(bclient, db, monkeypatch):
+    auth = headers(register(bclient, "camille", PW))
+    conn = _connect(db)
+    conn.provider_name = "PayPal"
+    db.commit()
+    calls = []
+
+    def transactions(account, start, end, psu):
+        calls.append((start, end))
+        return []
+
+    monkeypatch.setattr(enablebanking, "get_transactions", transactions)
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    yesterday = today - datetime.timedelta(days=1)
+    tomorrow = today + datetime.timedelta(days=1)
+    for start, end, expected in (
+        (yesterday, yesterday, [(str(yesterday), str(yesterday))]),
+        (today, today, [(str(today), None)]),
+        (today, tomorrow, [(str(today), None)]),
+        (tomorrow, tomorrow, []),
+    ):
+        calls.clear()
+        resp = bclient.get("/api/bank/transactions", headers=auth,
+                           params={"from_date": str(start), "to_date": str(end)})
+        assert resp.status_code == 200 and resp.json() == []
+        assert calls == expected
