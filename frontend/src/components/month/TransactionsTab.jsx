@@ -1,3 +1,4 @@
+import CategoryIcon from '../CategoryIcon'
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -236,7 +237,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                       )}
                       <span className="flex items-center gap-2 flex-wrap">
                         <span className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold border ${tx.category ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-amber-50 border-amber-300 text-amber-800'}`}>
-                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: tx.category ? (cat?.color ?? '#94a3b8') : '#f59e0b' }} />
+                          {tx.category ? <CategoryIcon compact name={tx.category} category={cat} /> : <span className="w-2 h-2 rounded-full bg-amber-500" />}
                           {tx.category ?? t('month_detail.to_categorize_chip')}
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.6} stroke="currentColor" className="w-3 h-3" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" /></svg>
                         </span>

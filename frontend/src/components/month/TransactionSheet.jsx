@@ -1,3 +1,4 @@
+import CategoryIcon from '../CategoryIcon'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFmt } from '../../hooks/useFmt'
@@ -56,9 +57,9 @@ export default function TransactionSheet({ tx, categories, onSave, onDelete, onC
             const on = tx.category === c.name
             return (
               <button key={c.id} role="radio" aria-checked={on} onClick={() => onSave({ ...edits, category: on ? null : c.name })}
-                className={`h-12 px-3 rounded-xl flex items-center gap-2.5 text-sm font-semibold text-left transition active:scale-[0.98] ${on ? 'border-2 border-violet-600 bg-violet-50 text-slate-900' : 'border border-slate-200 bg-white text-slate-800'}`}>
-                <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-                <span className="flex-1 truncate">{c.name}</span>
+                className={`min-h-12 py-2 px-2 rounded-xl flex items-center gap-2 text-sm font-semibold text-left transition active:scale-[0.98] ${on ? 'border-2 border-violet-600 bg-violet-50 text-slate-900' : 'border border-slate-200 bg-white text-slate-800'}`}>
+                <CategoryIcon name={c.name} category={c} />
+                <span className="flex-1 min-w-0 leading-tight break-words">{c.name}</span>
                 {on && (
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-4 h-4 text-violet-700 shrink-0" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 12.5l4.5 4.5L19 7" />

@@ -1,3 +1,4 @@
+import CategoryIcon from '../CategoryIcon'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFmt } from '../../hooks/useFmt'
@@ -106,11 +107,12 @@ export default function CategoryBreakdown({ stats, months, categoriesMap, shortL
           const over = !unplanned && actual > budget
           const gap = round2(actual - budget)
           const isOpen = open === category
-          const merchants = isOpen ? merchantsOf(stats, labels, category) : []
+          const merchants = merchantsOf(stats, labels, category)
+          const count = merchants.reduce((sum, merchant) => sum + merchant.count, 0)
           const shown = merchants.slice(0, TOP_MERCHANTS)
           const rest = merchants.slice(TOP_MERCHANTS)
           const badge = uncategorized
-            ? { text: t('history.to_sort', { count: merchantsOf(stats, labels, category).reduce((s, m) => s + m.count, 0) }), cls: 'bg-amber-100 text-amber-800' }
+            ? { text: t('history.to_sort', { count }), cls: 'bg-amber-100 text-amber-800' }
             : unplanned ? { text: t('history.not_planned'), cls: 'bg-slate-100 text-slate-600' }
             : actual === 0 ? { text: t('history.nothing_spent'), cls: 'bg-slate-100 text-slate-600' }
             : gap === 0 ? null
@@ -125,11 +127,12 @@ export default function CategoryBreakdown({ stats, months, categoriesMap, shortL
                 className="w-full text-left px-2 py-3 space-y-2 disabled:cursor-default"
               >
                 <div className="flex items-center gap-2">
-                  <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                  <span className={`text-sm font-semibold flex-1 min-w-0 truncate ${uncategorized ? 'text-amber-800' : 'text-slate-700'}`}>
+                  <CategoryIcon name={category} category={categoriesMap.get(category)} />
+                  <span className={`text-sm font-semibold flex-1 min-w-0 break-words ${uncategorized ? 'text-amber-800' : 'text-slate-700'}`}>
                     {uncategorized ? t('month_detail.uncategorized_row') : category}
+                    {count > 0 && <span className="block text-xs font-normal text-slate-500">{t('month_detail.cat_count', { count })}</span>}
                   </span>
-                  {badge && <span className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded-full shrink-0 ${badge.cls}`}>{badge.text}</span>}
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800">{fmtCents(actual)}</span>
                   {actual > 0 && (
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
@@ -147,7 +150,7 @@ export default function CategoryBreakdown({ stats, months, categoriesMap, shortL
                       : unplanned ? t('history.nothing_planned')
                       : <>{t('history.planned')} <span className="font-medium text-slate-600 tabular-nums">{fmt(budget)}</span></>}
                   </span>
-                  <span>{t('history.actual')} <span className="font-bold text-slate-700 tabular-nums">{fmt(actual)}</span></span>
+                  {badge && <span className={`font-semibold px-2 py-0.5 rounded-full ${badge.cls}`}>{badge.text}</span>}
                 </div>
               </button>
 
