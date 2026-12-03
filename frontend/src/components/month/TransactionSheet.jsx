@@ -103,9 +103,9 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
         {tx.manual_sources?.map(source => <p key={source.id} className="text-sm text-slate-600">
           {t('month_detail.linked_entry')} · {source.date} · {source.description}
         </p>)}
-        {tx.amount !== 0 && onManualLink && <ManualAssociation key={tx.id} tx={tx} t={t}
+        {tx.amount !== 0 && onManualLink && <ManualAssociation key={`manual-${tx.id}`} tx={tx} t={t}
           disabled={Object.keys(edits).length > 0} onLink={onManualLink} />}
-        <PaypalRepair key={tx.id} tx={tx} onComplete={onCompletePaypal} t={t} />
+        <PaypalRepair key={`paypal-${tx.id}`} tx={tx} onComplete={onCompletePaypal} t={t} />
         {options?.length > 0 && (
           <fieldset className="space-y-2" disabled={Object.keys(edits).length > 0}>
             <legend className="font-semibold">{t(transferOptions ? 'month_detail.choose_transfer' : 'month_detail.choose_paypal')}</legend>
