@@ -25,8 +25,15 @@ models.Base.metadata.create_all(bind=engine)
 with engine.connect() as _conn:
     initialize_slots(_conn)
     _conn.commit()
+    if "display_name" not in {r[1] for r in _conn.execute(text("PRAGMA table_info(bank_connections)"))}:
+        _conn.execute(text("ALTER TABLE bank_connections ADD COLUMN display_name TEXT"))
+    if "replaces_id" not in {r[1] for r in _conn.execute(text("PRAGMA table_info(bank_connections)"))}:
+        _conn.execute(text("ALTER TABLE bank_connections ADD COLUMN replaces_id INTEGER"))
+    if "profile_key" not in {r[1] for r in _conn.execute(text("PRAGMA table_info(bank_accounts)"))}:
+        _conn.execute(text("ALTER TABLE bank_accounts ADD COLUMN profile_key TEXT"))
+    _conn.execute(text("UPDATE bank_accounts SET profile_key=lower(hex(randomblob(16))) WHERE profile_key IS NULL"))
     existing = {row[1] for row in _conn.execute(text("PRAGMA table_info(bank_transactions)"))}
-    for column, kind in (("source_provider", "TEXT"), ("source_currency", "TEXT"),
+    for column, kind in (("source_account_key", "TEXT"), ("source_provider", "TEXT"), ("source_currency", "TEXT"),
                          ("source_user_id", "INTEGER"), ("paypal_id", "TEXT"),
                          ("paypal_date", "TEXT"), ("bank_label", "TEXT"), ("bank_details", "JSON"),
                          ("paypal_details", "JSON"), ("transfer_id", "TEXT"), ("transfer", "JSON")):

@@ -178,6 +178,7 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "joint_account_tag": "Joint",
     "linked_entry": "Linked entry",
     "manual_lookup": "Link by amount",
     "manual_window": "Entries with the same amount within seven days before or after this entry.",
@@ -475,6 +476,13 @@
     "chart_swipe_hint": "Swipe the chart to see all of it →"
   },
   "settings": {
+    "account_profiles": "Account profiles",
+    "account_nickname": "Account display name",
+    "bank_nickname": "Bank display name",
+    "account_profile": "Profile",
+    "save_profile": "Save",
+    "bank_defaults": "Default bank settings",
+    "no_accounts_yet": "Accounts appear here after connecting or importing.",
     "bank_owners": "Banks and owners",
     "bank_auto_owner": "Automatic",
     "bank_name": "Bank name",

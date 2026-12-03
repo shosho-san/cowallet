@@ -369,6 +369,9 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
     resolved, pending = transfer_matching.credit_reimports(db, group, connection, items)
     review = []
     index = category_index(db, group)
+    account_keys = {}
+    if connection and any(item.get("account_id") for item in items):
+        account_keys = {str(a.id): a.profile_key for a in db.query(models.BankAccount).filter_by(connection_id=connection.id)}
     imported = auto_categorized = 0
     skipped = skipped_sources
     for tx in items:
@@ -397,6 +400,12 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
         if connection:
             provenance = dict(source_provider=connection.provider_name, source_user_id=connection.user_id,
                               source_currency=tx.get("currency"))
+            account_key = account_keys.get(str(tx.get("account_id")))
+            if account_key:
+                provenance["source_account_key"] = account_key
+                db.execute(table.update().where(table.c.month_id == month.id, table.c.saltedge_id == tx["saltedge_id"],
+                    table.c.source_user_id == connection.user_id, table.c.source_provider == connection.provider_name,
+                    table.c.source_account_key.is_(None)).values(source_account_key=account_key))
             backfill = dict(provenance)
             if paypal_matching.is_wallet(connection.provider_name) and tx["description"]:
                 backfill["description"] = tx["description"]

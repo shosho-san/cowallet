@@ -1,10 +1,34 @@
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useState } from 'react'
+import { api } from '../../api'
+import AccountProfiles from './AccountProfiles'
 import BankOwners from './BankOwners'
 import Section from './Section'
 
+function BankName({ bank, refresh, t }) {
+  const [value, setValue] = useState(bank.nickname || '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  return <form className="flex items-end gap-2" onSubmit={async e => {
+    e.preventDefault()
+    setBusy(true)
+    setError(false)
+    try { await api.renameBankConnection(bank.id, value.trim()); await refresh() }
+    catch { setError(true) }
+    finally { setBusy(false) }
+  }}>
+    <label className="flex-1 text-sm">{t('settings.bank_nickname')}
+      <input maxLength={80} value={value} placeholder={bank.provider_name} disabled={busy}
+        className="block w-full rounded-lg border p-2" onChange={e => setValue(e.target.value)} />
+    </label>
+    {value.trim() !== (bank.nickname || '') && <button disabled={busy} className="rounded-lg border p-2 text-sm">{t('settings.save_profile')}</button>}
+    {error && <span role="alert">{t('settings.bank_owner_error')}</span>}
+  </form>
+}
+
 // Rubrique Banque : connexion, échéance de l'accès, comptes suivis, déconnexion
-export default function BankSettings({ bankStatus, bankConnecting, bankDisconnecting, armed, openBankPicker, handleBankConnect, handleBankDisconnect, handleToggleAccount }) {
+export default function BankSettings({ refreshBankStatus, bankStatus, bankConnecting, bankDisconnecting, armed, openBankPicker, handleBankConnect, handleBankDisconnect, handleToggleAccount }) {
   const { t, i18n } = useTranslation()
   const [searchParams]    = useSearchParams()
 
@@ -13,7 +37,8 @@ export default function BankSettings({ bankStatus, bankConnecting, bankDisconnec
 
   return (
     <div id="settings-bank" className="space-y-4 scroll-mt-4">
-      <BankOwners />
+      <AccountProfiles onSaved={refreshBankStatus} />
+      <details className="rounded-xl border p-3"><summary className="cursor-pointer text-sm">{t('settings.bank_defaults')}</summary><BankOwners /></details>
       {/* Bank connection */}
       <Section title={t('settings.section_bank')}>
           {!bankStatus && <p className="text-sm text-slate-400 py-2">{t('settings.bank_loading')}</p>}
@@ -61,7 +86,7 @@ export default function BankSettings({ bankStatus, bankConnecting, bankDisconnec
                       🏦
                     </div>
                     <div>
-                      <p className="font-semibold text-slate-800 text-sm">{bank.provider_name}</p>
+                      <p className="font-semibold text-slate-800 text-sm">{bank.display_name || bank.provider_name}</p>
                       {bank.no_accounts ? (
                         <p className="text-xs text-red-500 font-medium">{t('settings.bank_no_accounts')}</p>
                       ) : bank.expired ? (
@@ -78,13 +103,15 @@ export default function BankSettings({ bankStatus, bankConnecting, bankDisconnec
                     </div>
                   </div>
 
+                  <BankName bank={bank} refresh={refreshBankStatus} t={t} />
+
                   {(bank.no_accounts || bank.expired || bank.expires_soon) ? (
                     <div>
                       <p className="text-sm text-slate-500 mb-3">
                         {t(bank.no_accounts ? 'settings.bank_no_accounts_hint' : bank.expired ? 'settings.bank_expired_hint' : 'settings.bank_expires_hint')}
                       </p>
                       <button
-                        onClick={() => handleBankConnect(bank.provider_name, bank.country)}
+                        onClick={() => handleBankConnect(bank.provider_name, bank.country, bank.id)}
                         disabled={bankConnecting}
                         className="w-full py-3 rounded-2xl bg-violet-600 text-white font-semibold active:bg-violet-700 transition disabled:opacity-60"
                       >
@@ -93,7 +120,7 @@ export default function BankSettings({ bankStatus, bankConnecting, bankDisconnec
                     </div>
                   ) : (
                     <button
-                      onClick={() => handleBankConnect(bank.provider_name, bank.country)}
+                      onClick={() => handleBankConnect(bank.provider_name, bank.country, bank.id)}
                       disabled={bankConnecting}
                       className="w-full py-3 rounded-2xl border border-violet-200 text-violet-600 font-semibold active:bg-violet-50 transition disabled:opacity-60"
                     >

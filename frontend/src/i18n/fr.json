@@ -178,6 +178,7 @@
     "btn_loading": "Création…"
   },
   "month_detail": {
+    "joint_account_tag": "Commun",
     "linked_entry": "Écriture associée",
     "manual_lookup": "Associer par montant",
     "manual_window": "Opérations du même montant dans les 7 jours avant ou après cette écriture.",
@@ -475,6 +476,13 @@
     "chart_swipe_hint": "Faites glisser le graphique pour le voir en entier →"
   },
   "settings": {
+    "account_profiles": "Profils des comptes",
+    "account_nickname": "Nom affiché du compte",
+    "bank_nickname": "Nom affiché de la banque",
+    "account_profile": "Profil",
+    "save_profile": "Enregistrer",
+    "bank_defaults": "Réglages par défaut des banques",
+    "no_accounts_yet": "Les comptes apparaîtront ici après une connexion ou un import.",
     "bank_owners": "Banques et titulaires",
     "bank_auto_owner": "Automatique",
     "bank_name": "Nom de la banque",
