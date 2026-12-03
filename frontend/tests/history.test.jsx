@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import CategoryBreakdown, { breakdownRows, merchantsOf, UNCATEGORIZED } from '../src/components/history/CategoryBreakdown'
 
 // useFmt lit la devise du groupe : pas de groupe chargé, donc l'euro
@@ -88,7 +88,9 @@ describe('CategoryBreakdown', () => {
     expect(screen.getByText('Août 2026')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Sans catégorie/ }))
     expect(screen.getByText('PayPal du 19 août')).toBeInTheDocument()
-    expect(screen.getByText('25,00 €')).toBeInTheDocument()
+    const merchant = screen.getByText('PayPal du 19 août').parentElement.parentElement
+    expect(within(merchant).getByText('25,00 €')).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /Sans catégorie/ })).getByText('25,00 €')).toBeInTheDocument()
     expect(screen.getByText('1 prélèvement')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Classer dans Août 2026' }))
     expect(onOpenMonth).toHaveBeenCalledWith(1)
