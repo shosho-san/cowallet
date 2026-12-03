@@ -1,8 +1,21 @@
 import { useTranslation } from 'react-i18next'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 function searchKey(value = '') {
   return (value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+}
+
+function BankLogo({ bank }) {
+  const [failedUrl, setFailedUrl] = useState(null)
+  const name = bank.name || bank.full_name || ''
+  const src = bank.logo || bank.group?.logo
+  if (src && src !== failedUrl) {
+    return <img src={src} alt="" width={32} height={32} loading="lazy"
+      referrerPolicy="no-referrer" onError={() => setFailedUrl(src)}
+      className="w-8 h-8 rounded-lg object-contain shrink-0 bg-slate-50" />
+  }
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
+  return <span aria-hidden="true" className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 text-xs font-semibold">{initials}</span>
 }
 
 // Bank picker modal : pays, recherche, puis la banque à connecter
@@ -69,17 +82,13 @@ export default function BankPickerModal({ bankStatus, setShowBankPicker, aspsps,
           </div>
         ) : (
           <div className="divide-y divide-slate-50">
-            {available.map((b, i) => (
+            {available.map((b) => (
                 <button
-                  key={i}
+                  key={aspspCountry + ':' + (b.name || b.full_name)}
                   onClick={() => handleBankConnect(b.name || b.full_name)}
                   className="w-full flex items-center gap-3 px-5 py-3.5 hover:bg-violet-50 active:bg-violet-100 transition text-left"
                 >
-                  {b.logo ? (
-                    <img src={b.logo} alt="" className="w-8 h-8 rounded-lg object-contain shrink-0 bg-slate-50" />
-                  ) : (
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 text-sm">🏦</div>
-                  )}
+                  <BankLogo bank={b} />
                   <span className="text-sm font-medium text-slate-800 truncate">{b.name || b.full_name}</span>
                 </button>
               ))
