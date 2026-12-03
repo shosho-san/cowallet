@@ -5,6 +5,7 @@ import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { useFmt } from '../hooks/useFmt'
 import { useArm } from '../hooks/useArm'
+import { currentMonth, monthlyAmount } from '../utils/budgetSchedule'
 import { cleanAmountInput, parseAmount } from '../utils/amount'
 
 const INCOME_COLORS     = ['#7c82d6','#6870cc','#555ec2']
@@ -108,12 +109,50 @@ function buildSankeyData(entries, sharedTotal, sharedLabel = 'Shared expenses') 
   return { nodes, links, colors, centerIdx }
 }
 
-function EntryRow({ entry, onUpdate, onDelete }) {
+const frequencies = ['monthly', 'weekly', 'quarterly', 'yearly', 'once', 'four_times']
+
+function PaymentSchedule({ plan, month, amount, onChange, disabled }) {
+  const { t } = useTranslation()
+  const fmt = useFmt({ minimumFractionDigits: 0, maximumFractionDigits: 2 })
+  const frequency = plan?.frequency || 'monthly'
+  const dated = frequency === 'four_times' || frequency === 'once'
+  function changeFrequency(value) {
+    onChange(value === 'four_times' || value === 'once'
+      ? { frequency: value, start_month: plan?.start_month || month }
+      : { frequency: value })
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-2 py-1 text-xs text-slate-600">
+      <select aria-label={t('budget.frequency')} value={frequency} disabled={disabled}
+        className="rounded-lg border border-slate-200 bg-white p-2" onChange={e => changeFrequency(e.target.value)}>
+        {frequencies.map(f => <option key={f} value={f}>{t('budget.freq_' + f)}</option>)}
+      </select>
+      {frequency === 'four_times' && <span>{t('budget.purchase_total')}</span>}
+      {dated && <label>{t('budget.first_month')} <input type="month" value={plan.start_month}
+        disabled={disabled} onChange={e => e.target.value && onChange({ ...plan, start_month: e.target.value })}
+        className="rounded-lg border p-1" /></label>}
+      {frequency !== 'monthly' && <span>{t(dated ? 'budget.in_month' : 'budget.monthly_average',
+        { amount: fmt(monthlyAmount(amount || 0, plan, month)) })}</span>}
+    </div>
+  )
+}
+
+function EntryRow({ month, entry, onUpdate, onDelete }) {
   const { t } = useTranslation()
   const [armed, confirmDelete] = useArm()
   const [label, setLabel]   = useState(entry.label)
   const [amount, setAmount] = useState(String(entry.amount))
   const [saved, setSaved]   = useState(false)
+
+  const [savingPlan, setSavingPlan] = useState(false)
+  const [error, setError] = useState(false)
+  async function savePlan(payment_plan) {
+    setSavingPlan(true)
+    setError(false)
+    try { await onUpdate(entry.id, { payment_plan }) }
+    catch { setError(true) }
+    finally { setSavingPlan(false) }
+  }
 
   async function handleBlur() {
     const amt = parseAmount(amount)
@@ -129,6 +168,7 @@ function EntryRow({ entry, onUpdate, onDelete }) {
   }
 
   return (
+    <div>
     <div className="flex items-center rounded-xl bg-white border border-slate-100 overflow-hidden group">
       <input value={label} onChange={e => setLabel(e.target.value)} onBlur={handleBlur} onKeyDown={handleKeyDown}
         className="flex-1 min-w-0 px-3 py-2 text-sm text-slate-900 bg-transparent border-none outline-none" />
@@ -151,19 +191,37 @@ function EntryRow({ entry, onUpdate, onDelete }) {
             </button>
       }
     </div>
+    {entry.type === 'expense' && <PaymentSchedule month={month} plan={entry.payment_plan}
+      amount={parseAmount(amount)} onChange={savePlan} disabled={savingPlan} />}
+    {error && <span role="alert">{t('budget.save_error')}</span>}
+    </div>
   )
 }
 
-function AddEntryForm({ type, onAdd, onCancel = null, category = null, hint = null }) {
+function AddEntryForm({ month, type, onAdd, onCancel = null, category = null, hint = null }) {
   const { t } = useTranslation()
   const [label, setLabel]   = useState(hint?.label || '')
   const [amount, setAmount] = useState(hint?.amount || '')
   const [saved, setSaved]   = useState(false)
 
+  const [plan, setPlan] = useState(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(false)
+  const expense = type === 'expense'
+
   async function trySubmit() {
     const amt = parseAmount(amount)
     if (!label.trim() || isNaN(amt) || amt <= 0) return
-    await onAdd({ type, label: label.trim(), amount: amt, category })
+    if (pending) return
+    setPending(true)
+    setError(false)
+    try {
+      await onAdd({ type, label: label.trim(), amount: amt, category, ...(expense && { payment_plan: plan }) })
+    } catch {
+      setError(true)
+      return
+    } finally { setPending(false) }
+    setPlan(null)
     setLabel(''); setAmount('')
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
@@ -175,12 +233,13 @@ function AddEntryForm({ type, onAdd, onCancel = null, category = null, hint = nu
   }
 
   return (
+    <div>
     <div className="flex items-center rounded-xl border border-dashed border-slate-200 bg-slate-50 overflow-hidden">
-      <input value={label} onChange={e => setLabel(e.target.value)} onBlur={trySubmit} onKeyDown={handleKeyDown}
-        className="flex-1 px-3 py-2 text-sm text-slate-900 bg-transparent border-none outline-none placeholder-slate-400"
+      <input value={label} onChange={e => setLabel(e.target.value)} onBlur={expense ? undefined : trySubmit} onKeyDown={handleKeyDown}
+        className="flex-1 min-w-0 px-3 py-2 text-sm text-slate-900 bg-transparent border-none outline-none placeholder-slate-400"
         placeholder={t('budget.field_label_placeholder')} />
       <div className="w-px h-6 bg-slate-200 shrink-0" />
-      <input value={amount} onChange={e => setAmount(cleanAmountInput(e.target.value))} onBlur={trySubmit} onKeyDown={handleKeyDown}
+      <input value={amount} onChange={e => setAmount(cleanAmountInput(e.target.value))} onBlur={expense ? undefined : trySubmit} onKeyDown={handleKeyDown}
         type="text" inputMode="decimal" autoComplete="off"
         className="w-24 px-3 py-2 text-sm text-slate-900 bg-transparent border-none outline-none text-right placeholder-slate-400"
         placeholder="0" />
@@ -196,18 +255,25 @@ function AddEntryForm({ type, onAdd, onCancel = null, category = null, hint = nu
         )
       }
     </div>
+    {expense && <>
+      <PaymentSchedule month={month} plan={plan} amount={parseAmount(amount)} onChange={setPlan} disabled={pending} />
+      <button onClick={trySubmit} disabled={pending || !label.trim() || !(parseAmount(amount) > 0)}
+        className="px-3 py-2 text-sm font-medium text-violet-700 disabled:opacity-50">{t('budget.save_expense')}</button>
+    </>}
+    {error && <span role="alert">{t('budget.save_error')}</span>}
+    </div>
   )
 }
 
-function CategoryGroup({ name, entries, type, onAdd, onUpdate, onDelete, onRename, onDeleteCategory }) {
+function CategoryGroup({ month, name, entries, type, onAdd, onUpdate, onDelete, onRename, onDeleteCategory }) {
   const { t } = useTranslation()
-  const fmt = useFmt({ maximumFractionDigits: 0 })
+  const fmt = useFmt({ minimumFractionDigits: 0, maximumFractionDigits: 2 })
   const [editingName, setEditingName] = useState(false)
   const [newName, setNewName]         = useState(name)
   const [formKey, setFormKey]         = useState(0)
   const [armed, confirmDelete]        = useArm()
   const showForm                      = formKey > 0
-  const total = entries.reduce((s, e) => s + e.amount, 0)
+  const total = entries.reduce((s, e) => s + e.monthly, 0)
 
   async function handleAdd(data) {
     await onAdd(data)
@@ -254,10 +320,10 @@ function CategoryGroup({ name, entries, type, onAdd, onUpdate, onDelete, onRenam
       </div>
       <div className="p-3 space-y-2">
         {entries.map(entry => (
-          <EntryRow key={entry.id} entry={entry} onUpdate={onUpdate} onDelete={onDelete} />
+          <EntryRow month={month} key={entry.id} entry={entry} onUpdate={onUpdate} onDelete={onDelete} />
         ))}
         {showForm && (
-          <AddEntryForm key={formKey} type={type} onAdd={handleAdd} onCancel={() => setFormKey(0)} category={name} hint={entries.length === 0 ? ({
+          <AddEntryForm month={month} key={formKey} type={type} onAdd={handleAdd} onCancel={() => setFormKey(0)} category={name} hint={entries.length === 0 ? ({
             [t('budget.default_cat_income')]:        { label: t('budget.hint_salary'),       amount: '2500' },
             [t('budget.default_cat_investments')]:   { label: t('budget.hint_stocks'),        amount: '150'  },
             [t('budget.default_cat_subscriptions')]: { label: 'Netflix',                      amount: '18'   },
@@ -274,7 +340,7 @@ function CategoryGroup({ name, entries, type, onAdd, onUpdate, onDelete, onRenam
   )
 }
 
-function TabContent({ type, entries, onAdd, onUpdate, onDelete, onRename, onDeleteCategory }) {
+function TabContent({ month, type, entries, onAdd, onUpdate, onDelete, onRename, onDeleteCategory }) {
   const { t } = useTranslation()
   const [addingCat, setAddingCat]   = useState(false)
   const [newCatName, setNewCatName] = useState('')
@@ -301,7 +367,7 @@ function TabContent({ type, entries, onAdd, onUpdate, onDelete, onRename, onDele
     <div className="space-y-3">
       {/* Groupes */}
       {allCats.map(cat => (
-        <CategoryGroup
+        <CategoryGroup month={month}
           key={cat}
           name={cat}
           entries={entries.filter(e => e.category === cat)}
@@ -411,9 +477,12 @@ function makeSankeyRenderers(colors, centerIdx, nodeNames, fmt) {
 
 export default function BudgetPage() {
   const { t, i18n } = useTranslation()
-  const fmt = useFmt({ maximumFractionDigits: 0 })
+  const fmt = useFmt({ minimumFractionDigits: 0, maximumFractionDigits: 2 })
   const { getMyUserKey } = useAuth()
-  const [entries, setEntries]         = useState([])
+  const [rawEntries, setEntries] = useState([])
+  const [month, setMonth] = useState(currentMonth)
+  const entries = rawEntries.map(e => ({ ...e, monthly: e.type === 'expense'
+    ? monthlyAmount(e.amount, e.payment_plan, month) : e.amount }))
   const [months, setMonths]           = useState([])
   const [sharedMode, setSharedMode]   = useState('avg') // 'avg' | 'last' | 'custom'
   const [sharedCustom, setSharedCustom] = useState(null) // entrée budget type "shared"
@@ -496,7 +565,7 @@ export default function BudgetPage() {
 
   async function handleUpdate(id, data) {
     const updated = await api.updateBudgetEntry(id, data)
-    setEntries(prev => prev.map(e => e.id === id ? updated : e))
+    setEntries(prev => prev.map(e => e.id === id ? { ...e, ...Object.fromEntries(Object.keys(data).map(key => [key, updated[key]])) } : e))
   }
 
   async function handleDelete(id) {
@@ -521,12 +590,12 @@ export default function BudgetPage() {
   }
 
   const sharedTotal = getSharedTotal()
-  const sankeyData  = buildSankeyData(entries, sharedTotal, t('budget.tab_shared'))
+  const sankeyData  = buildSankeyData(entries.filter(e => e.monthly > 0).map(e => ({ ...e, amount: e.monthly })), sharedTotal, t('budget.tab_shared'))
   const nodeNames   = sankeyData?.nodes.map(n => n.name) || []
   const { NodeRenderer, LinkRenderer } = makeSankeyRenderers(sankeyData?.colors || [], sankeyData?.centerIdx ?? 0, nodeNames, fmt)
 
   const totalIncome     = entries.filter(e => e.type === 'income').reduce((s, e) => s + e.amount, 0)
-  const totalExpense    = entries.filter(e => e.type === 'expense').reduce((s, e) => s + e.amount, 0)
+  const totalExpense    = entries.filter(e => e.type === 'expense').reduce((s, e) => s + e.monthly, 0)
   const totalInvestment = entries.filter(e => e.type === 'investment').reduce((s, e) => s + e.amount, 0)
   const balance         = totalIncome - totalExpense - totalInvestment - sharedTotal
   const remaining       = Math.max(0, balance)
@@ -581,12 +650,17 @@ export default function BudgetPage() {
         ]
         return (
           <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <label className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-slate-700">
+              {t('budget.projection_month')}
+              <input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)}
+                className="rounded-lg border border-slate-200 p-1" />
+            </label>
             {/* Onglets */}
             <div className="flex border-b border-slate-100">
               {TABS.map(({ key, label, short, color, badge }) => {
                 const total = key === 'shared'
                   ? sharedTotal
-                  : entries.filter(e => e.type === key).reduce((s, e) => s + e.amount, 0)
+                  : entries.filter(e => e.type === key).reduce((s, e) => s + e.monthly, 0)
                 const isActive = activeTab === key
                 return (
                   <button key={key} onClick={() => setActiveTab(key)}
@@ -603,7 +677,7 @@ export default function BudgetPage() {
             {/* Contenu de l'onglet actif */}
             <div className="p-4">
               {activeTab !== 'shared' ? (
-                <TabContent
+                <TabContent month={month}
                   type={activeTab}
                   entries={entries.filter(e => e.type === activeTab)}
                   onAdd={handleAdd}

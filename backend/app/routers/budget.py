@@ -48,7 +48,10 @@ def create_entry(
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if body.payment_plan and body.type != "expense":
+        raise HTTPException(422, "Payment schedules apply to personal expenses")
     entry = models.BudgetEntry(
+        payment_plan=body.payment_plan.model_dump() if body.payment_plan else None,
         user_id=current_user.id,
         type=body.type,
         label=body.label,
@@ -73,6 +76,10 @@ def update_entry(
     entry = db.query(models.BudgetEntry).filter_by(id=entry_id, user_id=current_user.id).first()
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
+    if "payment_plan" in body.model_fields_set:
+        if body.payment_plan and entry.type != "expense":
+            raise HTTPException(422, "Payment schedules apply to personal expenses")
+        entry.payment_plan = body.payment_plan.model_dump() if body.payment_plan else None
     if body.label is not None:
         entry.label = body.label
     if body.amount is not None:

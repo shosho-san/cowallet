@@ -47,6 +47,10 @@ with engine.connect() as _conn:
         except Exception:
             pass
 
+    if "payment_plan" not in {row[1] for row in _conn.execute(text("PRAGMA table_info(budget_entries)"))}:
+        _conn.execute(text("ALTER TABLE budget_entries ADD COLUMN payment_plan JSON"))
+        _conn.commit()
+
     # Colonne category sur budget_entries
     try:
         _conn.execute(text("ALTER TABLE budget_entries ADD COLUMN category TEXT"))
