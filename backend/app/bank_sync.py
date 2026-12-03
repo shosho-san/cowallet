@@ -360,10 +360,17 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
         # Obtain the SQLite write lock before reading aliases or asking the user to confirm a match.
         db.query(models.Group).filter_by(id=group.id).update(
             {models.Group.id: models.Group.id}, synchronize_session=False)
+    source_ids = {key for key, in db.query(models.ManualSource.import_id)
+                  .join(models.BankTransaction).join(models.Month)
+                  .filter(models.Month.group_id == group.id).all()}
+    retained = [item for item in items if item["saltedge_id"] not in source_ids]
+    skipped_sources = len(items) - len(retained)
+    items = retained
     resolved, pending = transfer_matching.credit_reimports(db, group, connection, items)
     review = []
     index = category_index(db, group)
-    imported = skipped = auto_categorized = 0
+    imported = auto_categorized = 0
+    skipped = skipped_sources
     for tx in items:
         if db.query(models.BankTransaction.id).filter_by(transfer_id=tx["saltedge_id"]).first():
             skipped += 1

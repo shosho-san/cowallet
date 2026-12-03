@@ -302,7 +302,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </div>
       )}
 
-      <TransactionSheet onCompletePaypal={completePaypal} onMatchPaypal={id => matchTransaction(id, api.matchPaypal)} onMatchTransfer={id => matchTransaction(id, api.matchTransfer)} tx={openTx} categories={categories} t={t}
+      <TransactionSheet onManualLink={(id, mode) => matchTransaction(id, (source, target) => api.linkManually(source, target, mode))} onCompletePaypal={completePaypal} onMatchPaypal={id => matchTransaction(id, api.matchPaypal)} onMatchTransfer={id => matchTransaction(id, api.matchTransfer)} tx={openTx} categories={categories} t={t}
         onClose={() => setOpenTx(null)}
         onSave={fields => handleSave(openTx, fields)}
         onDelete={() => handleDelete(openTx)} />
