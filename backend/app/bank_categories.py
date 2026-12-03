@@ -18,6 +18,11 @@ CATEGORIES = (
     ("Retrait d'espèces", "Cash withdrawal", "💶", "#15803d"),
     ("Virements internes", "Internal transfer", "↔️", "#64748b"),
 )
+ADDITIONAL_FRENCH_CATEGORIES = [
+    ("Location", "🔑", "#0f766e", 8),
+    ("Crédit immobilier", "🏠", "#2563eb", 9),
+    ("Virements internes", "↔️", "#4338ca", 10),
+]
 FRENCH_CATALOG = [
     ("Sorties au restaurant", "🍽️", "#7e22ce", 0),
     ("Alimentation", "🛒", "#c2410c", 1),
@@ -27,6 +32,7 @@ FRENCH_CATALOG = [
     ("Shopping", "🛍️", "#be185d", 5),
     ("Services", "☁️", "#2563eb", 6),
     ("Santé", "♥", "#15803d", 7),
+    *ADDITIONAL_FRENCH_CATEGORIES,
 ]
 LABELS = {fr: (fr, en) for fr, en, _, _ in CATEGORIES}
 RULES = (
@@ -38,7 +44,7 @@ RULES = (
     (r"ANIMALIS", ("Pets",)),
     (r"LUSH", ("Personal care",)),
     (r"(?:MGP\*)?VINTED|MUJI", LABELS["Shopping"]),
-    (r"PRET IMMOBILIER ECH", ("Mortgage",)),
+    (r"PRET IMMOBILIER ECH", LABELS["Crédit immobilier"]),
     (r"FREE (?:TELECOM|MOBILE)", ("Services", "Phone and internet")),
     (r"COTISATION MENSUELLE CARTE", ("Bank fees",)),
     (r"RETRAIT DU", ("Cash withdrawal",)),

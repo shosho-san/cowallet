@@ -361,6 +361,13 @@ with engine.begin() as conn:
         from .category_migration import update_french_catalog
         update_french_catalog(conn, groups.APP_LANG)
 
+    restored = conn.execute(text(
+        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('restore_french_categories_v5', '1')"
+    ))
+    if restored.rowcount and not migrated.rowcount:
+        from .category_migration import restore_french_categories
+        restore_french_categories(conn, groups.APP_LANG)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

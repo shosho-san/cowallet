@@ -1,6 +1,6 @@
 """Mise à jour des catégories françaises livrées avec les premiers budgets."""
 from sqlalchemy import text
-from .bank_categories import FRENCH_CATALOG
+from .bank_categories import ADDITIONAL_FRENCH_CATEGORIES, FRENCH_CATALOG
 
 
 def update_french_catalog(conn, app_lang):
@@ -39,23 +39,37 @@ def update_french_catalog(conn, app_lang):
         # Garder le détail des anciennes affectations, notamment les virements.
         conn.execute(text("""
             UPDATE categories SET archived=1 WHERE group_id=:g AND name IN (
-                'Crédit immobilier', 'Assurance', 'Retrait d''espèces', 'Téléphone et internet',
-                'Frais bancaires', 'Virements internes', 'Location'
+                'Assurance', 'Retrait d''espèces', 'Téléphone et internet',
+                'Frais bancaires'
             )
         """), {"g": group_id})
-        for name, icon, color, order in FRENCH_CATALOG:
-            params = {"g": group_id, "name": name, "icon": icon, "color": color, "ord": order}
-            existing = conn.execute(text("""
-                SELECT id FROM categories WHERE group_id=:g AND name=:name ORDER BY archived, id LIMIT 1
-            """), params).first()
-            if existing:
-                conn.execute(text("UPDATE categories SET archived=0, sort_order=:ord WHERE id=:id"),
-                             {"id": existing[0], "ord": order})
-            else:
-                conn.execute(text("""
-                    INSERT INTO categories (group_id, name, icon, color, sort_order, archived)
-                    VALUES (:g, :name, :icon, :color, :ord, 0)
-                """), params)
+        activate_categories(conn, group_id, FRENCH_CATALOG)
+
+
+def restore_french_categories(conn, app_lang):
+    groups = conn.execute(text("""
+        SELECT id FROM groups WHERE :lang='fr' OR id IN (
+            SELECT group_id FROM categories WHERE name IN ('Alimentation', 'Sorties au restaurant')
+        )
+    """), {"lang": app_lang}).fetchall()
+    for (group_id,) in groups:
+        activate_categories(conn, group_id, ADDITIONAL_FRENCH_CATEGORIES)
+
+
+def activate_categories(conn, group_id, catalog):
+    for name, icon, color, order in catalog:
+        params = {"g": group_id, "name": name, "icon": icon, "color": color, "ord": order}
+        existing = conn.execute(text("""
+            SELECT id FROM categories WHERE group_id=:g AND name=:name ORDER BY archived, id LIMIT 1
+        """), params).first()
+        if existing:
+            conn.execute(text("UPDATE categories SET archived=0, sort_order=:ord WHERE id=:id"),
+                         {"id": existing[0], "ord": order})
+        else:
+            conn.execute(text("""
+                INSERT INTO categories (group_id, name, icon, color, sort_order, archived)
+                VALUES (:g, :name, :icon, :color, :ord, 0)
+            """), params)
 
 
 def rename_category(conn, group_id, old, new):
