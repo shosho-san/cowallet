@@ -66,6 +66,7 @@ def _check_return_to(return_to: str, request: Request) -> str:
     return f"{url.scheme}://{url.netloc}/bank/callback"
 
 class TransactionImportItem(BaseModel):
+    match_transfer_id: Optional[Annotated[int, Field(ge=0)]] = None
     currency: Optional[Annotated[str, Field(min_length=3, max_length=3)]] = None
     saltedge_id:  Annotated[str, Field(min_length=1, max_length=200)]
     date:         Annotated[str, Field(max_length=10)]
@@ -306,10 +307,15 @@ def get_transactions(
             tx["linked"] = tx["id"] in aliases
             if aliases.get(tx["id"]):
                 tx["linked_missing_details"] = True
-    linked_transfers = {key for key, in db.query(models.BankTransaction.transfer_id)
-                        .join(models.Month).join(models.Group).filter(
-                            (models.Group.user1_id == user.id) | (models.Group.user2_id == user.id),
-                            models.BankTransaction.transfer_id.isnot(None)).all()}
+    linked_transfers = set()
+    for key, side in (db.query(models.BankTransaction.transfer_id, models.BankTransaction.transfer)
+                      .join(models.Month).join(models.Group).filter(
+                          (models.Group.user1_id == user.id) | (models.Group.user2_id == user.id),
+                          models.BankTransaction.transfer_id.isnot(None)).all()):
+        linked_transfers.add(key)
+        for alias in (side or {}).get("credit_aliases", []):
+            if alias["provider"] == conn.provider_name and alias["user_id"] == user.id:
+                linked_transfers.add(alias["id"])
     for tx in result:
         if tx["id"] in linked_transfers:
             tx["linked"] = True
@@ -533,8 +539,12 @@ def categorize_transaction(
             if bank_sync.merchant_key(other.description) == key:
                 other.category = body.category
                 also += 1
+    result = {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": also}
+    if "category" in sent and body.category in transfer_matching.CATEGORIES:
+        db.flush()
+        transfer_matching.reconcile(db, group.id)
     db.commit()
-    return {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": also}
+    return result
 
 
 @router.delete("/transactions/{tx_id}", status_code=204)

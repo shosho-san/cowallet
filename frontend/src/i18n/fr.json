@@ -577,6 +577,12 @@
     "error_no_accounts": "La banque a autorisé l'accès sans partager aucun compte, rien ne pourrait être importé. Réessayez ; si elle vous propose une liste de comptes, cochez votre compte joint. Votre connexion précédente est conservée."
   },
   "bank_import": {
+    "review_credits": "Crédits à vérifier",
+    "review_hint": "Les autres opérations ont été traitées. Pour chaque crédit en attente, choisis le virement correspondant ou importe-le séparément.",
+    "choose_credit": "Choisir un virement",
+    "separate_credit": "Importer comme crédit distinct",
+    "confirm_credits": "Confirmer les choix",
+    "review_later": "Laisser ces crédits en attente",
     "choose_bank": "Choisir la banque à importer",
     "title": "Importer des transactions",
     "debits_only": "Débits uniquement",

@@ -25,6 +25,8 @@ export default function BankImportPage() {
   const [error,         setError]     = useState(null)
   const [debitsOnly,    setDebitsOnly]= useState(true)
 
+  const [review, setReview] = useState(null)
+  const [choices, setChoices] = useState({})
   const [banks, setBanks] = useState([])
   const [connectionId, setConnectionId] = useState(null)
 
@@ -94,13 +96,15 @@ export default function BankImportPage() {
   }
 
   async function handleImport() {
-    if (!toImport.length) return
+    const batch = review ? transactions.filter(tx => review.some(item => item.id === tx.id)) : toImport
+    if (!batch.length) return
     setImporting(true)
     try {
       const result = await api.importTransactions({
         month_id: parseInt(monthId),
         connection_id: connectionId || banks[0]?.id,
-        transactions: toImport.map(tx => ({
+        transactions: batch.map(tx => ({
+          match_transfer_id: review ? choices[tx.id] : undefined,
           saltedge_id:  tx.id,
           currency:     tx.currency,
           date:         tx.date,
@@ -115,6 +119,12 @@ export default function BankImportPage() {
           purchase_date: tx.purchase_date ?? null,
         })),
       })
+      if (result.review?.length) {
+        setReview(result.review)
+        setChoices({})
+        setImporting(false)
+        return
+      }
       const msg = result.auto_categorized
         ? `?tab=transactions&imported=${result.imported}&auto=${result.auto_categorized}`
         : `?tab=transactions`
@@ -157,6 +167,36 @@ export default function BankImportPage() {
         )}
         <button onClick={() => navigate(-1)} className="text-violet-600 font-medium text-sm">{t('common.back')}</button>
       </div>
+    </div>
+  )
+
+  if (review) return (
+    <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
+      <h1 className="font-bold">{t('bank_import.review_credits')}</h1>
+      <p className="text-sm">{t('bank_import.review_hint')}</p>
+      {review.map(item => {
+        const tx = transactions.find(row => row.id === item.id)
+        return <label key={item.id} className="block rounded-xl bg-white p-3 space-y-2">
+          <span className="block font-semibold">{fmt(tx.amount)} · {tx.account_name}</span>
+          <span className="block text-sm">{formatDate(tx.date)} · {tx.description}</span>
+          <select className="w-full min-h-11 border rounded-lg" value={choices[item.id] ?? ''}
+            onChange={event => setChoices({ ...choices, [item.id]: Number(event.target.value) })}>
+            <option value="" disabled>{t('bank_import.choose_credit')}</option>
+            {item.options.map(option => <option key={option.id} value={option.id}>
+              {option.account} → {tx.account_name} · {option.description} (#{option.id})
+            </option>)}
+            <option value="0">{t('bank_import.separate_credit')}</option>
+          </select>
+        </label>
+      })}
+      <button className="w-full min-h-11 bg-violet-600 rounded-xl text-white" onClick={handleImport}
+        disabled={importing || review.some(item => choices[item.id] === undefined)}>
+        {t('bank_import.confirm_credits')}
+      </button>
+      <button className="w-full min-h-11 text-violet-700" disabled={importing}
+        onClick={() => navigate(`/months/${monthId}?tab=transactions`, { replace: true })}>
+        {t('bank_import.review_later')}
+      </button>
     </div>
   )
 

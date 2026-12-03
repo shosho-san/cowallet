@@ -370,6 +370,16 @@ with engine.begin() as conn:
         from .category_migration import restore_french_categories
         restore_french_categories(conn, groups.APP_LANG)
 
+    backfill = conn.execute(text(
+        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('reconcile_existing_transfers_v1', '1')"
+    ))
+    if backfill.rowcount:
+        from .transfer_matching import reconcile
+        with Session(bind=conn) as db:
+            for group_id, in db.query(models.Group.id).all():
+                reconcile(db, group_id)
+            db.flush()
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
