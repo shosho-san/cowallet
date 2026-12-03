@@ -184,6 +184,8 @@
     "payment_date": "Date du paiement",
     "merchant": "Commerçant",
     "save_paypal": "Enregistrer le paiement PayPal",
+    "choose_transfer": "Associer le virement reçu",
+    "link_transfer": "Associer ce virement",
     "choose_paypal": "Associer le paiement PayPal",
     "link_paypal": "Associer",
     "paypal_detail": "Payé via PayPal le {{paid}} · débité sur {{bank}} le {{booked}}",

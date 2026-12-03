@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from .. import models, enablebanking, bank_sync, paypal_matching
+from .. import models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
 
@@ -306,6 +306,13 @@ def get_transactions(
             tx["linked"] = tx["id"] in aliases
             if aliases.get(tx["id"]):
                 tx["linked_missing_details"] = True
+    linked_transfers = {key for key, in db.query(models.BankTransaction.transfer_id)
+                        .join(models.Month).join(models.Group).filter(
+                            (models.Group.user1_id == user.id) | (models.Group.user2_id == user.id),
+                            models.BankTransaction.transfer_id.isnot(None)).all()}
+    for tx in result:
+        if tx["id"] in linked_transfers:
+            tx["linked"] = True
     return result
 
 
@@ -375,6 +382,8 @@ def get_month_transactions(
             if digits.strip():
                 owners[digits.strip()] = u.get_display_name()
 
+    transfers = transfer_matching.candidates(db, group.id) if any(
+        tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
     matches = paypal_matching.candidates(db, group.id) if any(
         not tx.paypal_id and paypal_matching.FUNDING.match(tx.description.strip()) for tx in txs
     ) else {}
@@ -396,6 +405,9 @@ def get_month_transactions(
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
             "source_provider": tx.source_provider,
+            "transfer": tx.transfer,
+            "transfer_candidates": [{"id": c.id, "merchant": c.description, "date": c.date,
+                                     "account": transfer_matching.account(c)} for c in transfers.get(tx, [])],
             "paypal_id": tx.paypal_id,
             "paypal_date": tx.paypal_date,
             "bank_label": tx.bank_label,
@@ -436,6 +448,23 @@ def complete_paypal(tx_id: int, body: PaypalDetails, db: Session = Depends(get_d
     paypal_matching.reconcile(db, group.id)
     db.commit()
     return {"updated": True}
+
+
+@router.post("/transactions/{debit_id}/transfer/{credit_id}")
+def match_transfer(debit_id: int, credit_id: int, db: Session = Depends(get_db),
+                   group: models.Group = Depends(get_current_group)):
+    tx = models.BankTransaction
+    months = db.query(models.Month.id).filter_by(group_id=group.id)
+    scoped = db.query(tx).filter(tx.id == debit_id, tx.month_id.in_(months))
+    if not scoped.update({tx.id: tx.id}, synchronize_session=False):
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    debit = scoped.one()
+    for credit in transfer_matching.candidates(db, group.id).get(debit, []):
+        if credit.id == credit_id:
+            transfer_matching.merge(db, debit, credit)
+            db.commit()
+            return {"id": debit.id}
+    raise HTTPException(status_code=409, detail="Transfer match no longer available")
 
 
 @router.post("/transactions/{bank_id}/paypal/{wallet_id}")

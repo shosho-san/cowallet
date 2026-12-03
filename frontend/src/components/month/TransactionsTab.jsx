@@ -84,9 +84,9 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
     await load()
   }
 
-  async function matchPaypal(walletId) {
+  async function matchTransaction(candidateId, match) {
     try {
-      await api.matchPaypal(openTx.id, walletId)
+      await match(openTx.id, candidateId)
       setOpenTx(null)
       setFeedback('')
     } catch {
@@ -245,6 +245,8 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                     className={`w-full px-4 py-3 flex items-start gap-3 text-left transition active:bg-violet-50 ${tx.category ? '' : 'bg-amber-50/40'}`}>
                     <span className="flex-1 min-w-0 space-y-1.5">
                       <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{txLabel(tx.description) || t('month_detail.missing_merchant')}</span>
+                      {tx.transfer && <span className="block text-xs text-slate-600">{tx.account_name || tx.source_provider} → {tx.transfer.account}</span>}
+                      {tx.transfer_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_transfer')}</span>}
                       <PaypalDetail tx={tx} />
                       {tx.paypal_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_paypal')}</span>}
                       {tx.is_professional && <span className="text-xs text-violet-700">{t('month_detail.professional_expense')}</span>}
@@ -265,7 +267,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                       </span>
                     </span>
                     <span className={`text-[15px] font-bold tabular-nums whitespace-nowrap ${tx.amount < 0 ? 'text-emerald-600' : 'text-slate-900'}`}>
-                      {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.amount)}
+                      {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.transfer?.amount ?? tx.amount)}
                     </span>
                   </button>
                 )
@@ -284,7 +286,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </div>
       )}
 
-      <TransactionSheet onCompletePaypal={completePaypal} onMatchPaypal={matchPaypal} tx={openTx} categories={categories} t={t}
+      <TransactionSheet onCompletePaypal={completePaypal} onMatchPaypal={id => matchTransaction(id, api.matchPaypal)} onMatchTransfer={id => matchTransaction(id, api.matchTransfer)} tx={openTx} categories={categories} t={t}
         onClose={() => setOpenTx(null)}
         onSave={fields => handleSave(openTx, fields)}
         onDelete={() => handleDelete(openTx)} />

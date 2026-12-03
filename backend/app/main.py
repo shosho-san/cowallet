@@ -29,10 +29,11 @@ with engine.connect() as _conn:
     for column, kind in (("source_provider", "TEXT"), ("source_currency", "TEXT"),
                          ("source_user_id", "INTEGER"), ("paypal_id", "TEXT"),
                          ("paypal_date", "TEXT"), ("bank_label", "TEXT"), ("bank_details", "JSON"),
-                         ("paypal_details", "JSON")):
+                         ("paypal_details", "JSON"), ("transfer_id", "TEXT"), ("transfer", "JSON")):
         if column not in existing:
             _conn.execute(text(f"ALTER TABLE bank_transactions ADD COLUMN {column} {kind}"))
     _conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_paypal_id ON bank_transactions(paypal_id)"))
+    _conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_transfer_id ON bank_transactions(transfer_id)"))
     _conn.commit()
     # Colonnes charges
     for _col, _type in [

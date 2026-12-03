@@ -208,6 +208,8 @@ class BankTransaction(Base):
     source_provider = Column(String)
     source_currency = Column(String)
     source_user_id = Column(Integer)
+    transfer_id = Column(String, unique=True)
+    transfer = Column(JSON(none_as_null=True))
     paypal_id = Column(String, unique=True)
     paypal_date = Column(String)
     bank_label = Column(String)
