@@ -52,6 +52,7 @@
   },
   "nav": {
     "months": "My months",
+    "search": "Search",
     "history": "History",
     "budget": "Budget",
     "settings": "Settings"
@@ -656,14 +657,23 @@
   "search": {
     "title": "Search",
     "back": "Back",
-    "placeholder": "An expense, a shop, a category…",
-    "hint": "Search all your expenses and transactions, across every month.",
+    "placeholder": "An expense, a shop, an account, an amount…",
+    "hint": "Search labels, notes, bank details, categories and amounts across every month.",
     "loading": "Searching…",
     "error": "The search failed. Check your connection and try again.",
     "no_results": "No results for “{{q}}”.",
     "section_charges": "Expenses ({{count}})",
     "section_transactions": "Bank transactions ({{count}})",
     "uncategorized": "uncategorised",
-    "more": "{{count}} results in total: refine your search to see the others."
+    "more": "{{count}} results in total: refine your search or filters to see the others.",
+    "filters": "Filters",
+    "kind": "Record type",
+    "kind_all": "All types",
+    "kind_charges": "Planned expenses",
+    "kind_transactions": "Bank transactions",
+    "category": "Category",
+    "category_all": "All categories",
+    "min_amount": "Min amount",
+    "max_amount": "Max amount"
   }
 }

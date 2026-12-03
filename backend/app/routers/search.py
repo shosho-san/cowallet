@@ -1,7 +1,7 @@
-"""Recherche dans les dépenses et les transactions bancaires de tous les mois du groupe (2026-10-20)."""
+"""Recherche globale dans les dépenses et transactions du groupe."""
 import unicodedata
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -10,35 +10,86 @@ from ..auth import get_current_group
 from .months import effective_amount
 
 router = APIRouter(prefix="/search", tags=["search"])
-
 LIMIT = 50
 
 
-def _fold(s: str) -> str:
-    """Sans majuscules ni accents : « electricite » trouve « Électricité »."""
-    s = unicodedata.normalize("NFD", s or "")
-    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn").casefold()
+def _fold(value) -> str:
+    """Normalise la casse et les accents pour une recherche tolérante."""
+    text = unicodedata.normalize("NFD", str(value or ""))
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Mn").casefold()
+
+
+def _matches(query: str, fields) -> bool:
+    haystack = _fold(" ".join(str(value or "") for value in fields))
+    return all(term in haystack for term in query.split())
 
 
 @router.get("")
-def search(q: str = "", db: Session = Depends(get_db), group: models.Group = Depends(get_current_group)):
-    needle = _fold(q.strip())
-    if len(needle) < 2:
-        return {"charges": [], "transactions": []}
-    months = {m.id: m for m in db.query(models.Month).filter_by(group_id=group.id).all()}
-    order = lambda m: (m.year, m.month)
+def search(
+    q: str = "",
+    kind: str = Query("all", pattern="^(all|charges|transactions)$"),
+    category: str = "",
+    min_amount: float | None = None,
+    max_amount: float | None = None,
+    month_id: int | None = None,
+    db: Session = Depends(get_db),
+    group: models.Group = Depends(get_current_group),
+):
+    query = _fold(q.strip())
+    has_filters = bool(category or min_amount is not None or max_amount is not None or month_id is not None or kind != "all")
+    if len(query) < 2 and not has_filters:
+        return {"charges": [], "transactions": [], "total": 0}
 
-    charges = [
-        c for c in db.query(models.Charge).filter(models.Charge.month_id.in_(months)).all()
-        if needle in _fold(c.label) or needle in _fold(c.note or "") or needle in _fold(c.category)
-    ]
-    charges.sort(key=lambda c: order(months[c.month_id]), reverse=True)
+    months = {
+        m.id: m for m in db.query(models.Month).filter_by(group_id=group.id).all()
+        if month_id is None or m.id == month_id
+    }
+    month_ids = list(months)
+    if not month_ids:
+        return {"charges": [], "transactions": [], "total": 0}
 
-    txs = [
-        t for t in db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(months)).all()
-        if needle in _fold(t.description) or needle in _fold(t.category or "") or needle in _fold(t.note or "")
-    ]
-    txs.sort(key=lambda t: t.date, reverse=True)
+    def amount_matches(value):
+        amount = abs(float(value or 0))
+        return (min_amount is None or amount >= min_amount) and (max_amount is None or amount <= max_amount)
+
+    def category_matches(value):
+        return not category or _fold(value) == _fold(category)
+
+    charges = []
+    if kind in ("all", "charges"):
+        for charge in db.query(models.Charge).filter(models.Charge.month_id.in_(month_ids)).all():
+            month = months[charge.month_id]
+            amount = effective_amount(charge)
+            fields = (
+                charge.label, charge.note, charge.category, charge.payment_type,
+                month.label, month.year, month.month, amount, charge.is_recurring,
+                charge.paid_by_user.get_display_name() if charge.paid_by_user else "",
+            )
+            if (
+                (not query or _matches(query, fields))
+                and category_matches(charge.category)
+                and amount_matches(amount)
+            ):
+                charges.append(charge)
+        charges.sort(key=lambda c: (months[c.month_id].year, months[c.month_id].month, c.id), reverse=True)
+
+    transactions = []
+    if kind in ("all", "transactions"):
+        for tx in db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(month_ids)).all():
+            month = months[tx.month_id]
+            amount = abs(float(tx.amount or 0))
+            fields = (
+                tx.description, tx.detail, tx.note, tx.category, tx.account_name,
+                tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
+                tx.source_provider, tx.date, tx.purchase_date, month.label, amount,
+            )
+            if (
+                (not query or _matches(query, fields))
+                and category_matches(tx.category)
+                and amount_matches(amount)
+            ):
+                transactions.append(tx)
+        transactions.sort(key=lambda tx: (tx.date, tx.id), reverse=True)
 
     return {
         "charges": [{
@@ -46,8 +97,9 @@ def search(q: str = "", db: Session = Depends(get_db), group: models.Group = Dep
             "month_id": c.month_id, "month_label": months[c.month_id].label,
         } for c in charges[:LIMIT]],
         "transactions": [{
-            "id": t.id, "description": t.description, "amount": t.amount, "date": t.date, "category": t.category, "note": t.note,
-            "month_id": t.month_id, "month_label": months[t.month_id].label,
-        } for t in txs[:LIMIT]],
-        "total": len(charges) + len(txs),
+            "id": tx.id, "description": tx.description, "amount": tx.amount, "date": tx.date,
+            "category": tx.category, "note": tx.note, "month_id": tx.month_id,
+            "month_label": months[tx.month_id].label,
+        } for tx in transactions[:LIMIT]],
+        "total": len(charges) + len(transactions),
     }

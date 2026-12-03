@@ -97,7 +97,12 @@ export const api = {
   getStats:        (year)       => cached(`stats:${year ?? 'all'}`, () => request(`/stats${year ? `?year=${year}` : ''}`)),
   updateSettings:  (data)       => request('/settings', { method: 'PATCH', body: JSON.stringify(data) }),
   getMonths:       ()           => cached('months', () => request('/months')),
-  search:          (q)          => request(`/search?q=${encodeURIComponent(q)}`),
+  search:          (q, filters = {}) => {
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    Object.entries(filters).forEach(([key, value]) => { if (value !== '' && value != null) params.set(key, value) })
+    return request(`/search?${params.toString()}`)
+  },
   createMonth:     (data)       => request('/months', { method: 'POST', body: JSON.stringify(data) })
                                      .then(r => { invalidate('months', 'stats') ; return r }),
   getMonth:        (id)         => cached(`month:${id}`, () => request(`/months/${id}`)),

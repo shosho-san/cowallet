@@ -8,6 +8,16 @@ function useNav() {
   const { t } = useTranslation()
   return [
   {
+    to: '/search',
+    label: t('nav.search'),
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+        <circle cx="10.8" cy="10.8" r="6.8" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="m16 16 4.5 4.5" />
+      </svg>
+    ),
+  },
+  {
     to: '/months',
     label: t('nav.months'),
     icon: (
