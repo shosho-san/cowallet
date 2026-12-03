@@ -47,6 +47,7 @@ def candidates(db, group_id):
 def merge(db, bank, wallet):
     bank.bank_label = bank.description
     bank.paypal_id = wallet.saltedge_id
+    bank.paypal_details = wallet.bank_details
     bank.paypal_date = wallet.purchase_date or wallet.date
     bank.description = wallet.description
     bank.category = bank.category or wallet.category

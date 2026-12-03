@@ -1,5 +1,6 @@
 {
   "bank_details": {
+    "paypal_title": "PayPal details",
     "complete": "Already imported · add bank details",
     "title": "Bank details",
     "bank_transaction_code_description": "Transaction type",

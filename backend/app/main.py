@@ -28,7 +28,8 @@ with engine.connect() as _conn:
     existing = {row[1] for row in _conn.execute(text("PRAGMA table_info(bank_transactions)"))}
     for column, kind in (("source_provider", "TEXT"), ("source_currency", "TEXT"),
                          ("source_user_id", "INTEGER"), ("paypal_id", "TEXT"),
-                         ("paypal_date", "TEXT"), ("bank_label", "TEXT"), ("bank_details", "JSON")):
+                         ("paypal_date", "TEXT"), ("bank_label", "TEXT"), ("bank_details", "JSON"),
+                         ("paypal_details", "JSON")):
         if column not in existing:
             _conn.execute(text(f"ALTER TABLE bank_transactions ADD COLUMN {column} {kind}"))
     _conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_bank_paypal_id ON bank_transactions(paypal_id)"))

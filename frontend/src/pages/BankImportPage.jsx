@@ -45,7 +45,7 @@ export default function BankImportPage() {
         if (!id) throw new Error(t('settings.bank_connect_hint'))
 
         const bankName = status.connections.find(bank => bank.id === id)?.provider_name || ''
-        const incompleteN26 = new Set(alreadyImported.filter(tx => tx.source_provider === bankName && !tx.bank_details).map(tx => tx.saltedge_id))
+        const incompleteDetails = new Set(alreadyImported.filter(tx => (!tx.source_provider || tx.source_provider === bankName) && !tx.bank_details).map(tx => tx.saltedge_id))
         const paypal = /^paypal\b/i.test(bankName)
         const importedIds = new Set(alreadyImported.filter(tx => !paypal || (tx.source_provider && tx.description?.trim() &&
           /^\d{4}-\d{2}-\d{2}$/.test(tx.date)))
@@ -56,8 +56,8 @@ export default function BankImportPage() {
         const txs      = await api.getBankTransactions(fromDate, toDate, id)
 
         if (current) setTx(txs.map(tx => {
-          const canComplete = Boolean(tx.bank_details && incompleteN26.has(tx.id))
-          return { ...tx, canComplete, already_imported: tx.linked || (importedIds.has(tx.id) && !canComplete) }
+          const canComplete = Boolean(tx.bank_details && (tx.linked_missing_details || incompleteDetails.has(tx.id)))
+          return { ...tx, canComplete, already_imported: (tx.linked || importedIds.has(tx.id)) && !canComplete }
         }))
       } catch (e) {
         if (current) setError(e.message)

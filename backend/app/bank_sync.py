@@ -132,7 +132,7 @@ def paypal_fields(tx, parsed):
 
 
 
-N26_FIELDS = (
+BANK_DETAIL_FIELDS = (
     "bank_transaction_code.description",
     "bank_transaction_code.code",
     "bank_transaction_code.sub_code",
@@ -164,9 +164,9 @@ N26_FIELDS = (
 )
 
 
-def n26_details(transaction):
+def bank_details(transaction):
     details = {}
-    for path in N26_FIELDS:
+    for path in BANK_DETAIL_FIELDS:
         value = transaction
         for key in path.split("."):
             value = value.get(key) if isinstance(value, dict) else None
@@ -180,8 +180,13 @@ def n26_details(transaction):
         details[path] = value[:2000]
     return details
 
+def supports_bank_details(provider):
+    return paypal_matching.is_wallet(provider) or bool(
+        re.search(r"\b(?:N26|LCL|Cr[eé]dit Lyonnais)\b", provider or "", re.I)
+    )
+
+
 def n26_fields(tx, parsed):
-    parsed["bank_details"] = n26_details(tx)
     party = tx.get("creditor" if parsed["is_debit"] else "debtor") or {}
     name = (party.get("name") or "").strip()
     note = (tx.get("note") or "").strip()
@@ -208,6 +213,7 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
     occurrences = Counter()
     is_paypal = paypal_matching.is_wallet(conn.provider_name)
     is_n26 = re.match(r"^N26\b", conn.provider_name or "", re.I) is not None
+    include_details = supports_bank_details(conn.provider_name)
     enrich = paypal_fields if is_paypal else n26_fields
     fetch_detail = bool(psu_headers) and (is_paypal or is_n26)
     detail_deadline = time.monotonic() + 15
@@ -232,6 +238,8 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
                 parsed["id"] = _fallback_id(group_scope, account_hash, parsed,
                                             tx.get("remittance_information") or [], occurrences)
             # Keep the original fallback ID, even if a later read supplies a better date.
+            if include_details:
+                parsed["bank_details"] = bank_details(tx)
             if is_paypal or is_n26:
                 enrich(tx, parsed)
                 if (fetch_detail and time.monotonic() < detail_deadline and tx.get("transaction_id")
@@ -246,8 +254,7 @@ def fetch_transactions(db: Session, conn: models.BankConnection, from_date: str,
                         richer = {**tx, **{k: v for k, v in detail.items() if v}}
                         enriched = parse_transaction(richer, account)
                         enrich(richer, enriched)
-                        if is_n26:
-                            parsed["bank_details"].update(enriched["bank_details"])
+                        parsed["bank_details"].update(bank_details(richer))
                         for field in (("description", "date") if is_paypal else ("description", "detail")):
                             parsed[field] = enriched[field] or parsed[field]
             result.append(parsed)
@@ -389,14 +396,21 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
                     if tx["description"].strip() and not existing.description.strip():
                         existing.description = tx["description"].strip()
                     db.flush()
-        if db.query(models.BankTransaction.id).filter_by(paypal_id=tx["saltedge_id"]).first():
-            skipped += 1
-            continue
-        if connection and re.match(r"^N26\b", connection.provider_name or "", re.I) and tx.get("bank_details"):
-            details = {key: tx["bank_details"][key] for key in N26_FIELDS if key in tx["bank_details"]}
+        details = {}
+        if connection and supports_bank_details(connection.provider_name) and tx.get("bank_details"):
+            details = {key: tx["bank_details"][key] for key in BANK_DETAIL_FIELDS if key in tx["bank_details"]}
             for key in ("creditor_account.iban", "debtor_account.iban"):
                 if key in details:
                     details[key] = "•••• " + details[key].replace(" ", "")[-4:]
+        linked = db.query(models.BankTransaction).filter_by(paypal_id=tx["saltedge_id"]).first()
+        if linked:
+            if (details and paypal_matching.is_wallet(connection.provider_name)
+                    and linked.month.group_id == group.id
+                    and linked.source_user_id == connection.user_id and not linked.paypal_details):
+                linked.paypal_details = details
+            skipped += 1
+            continue
+        if details:
             values["bank_details"] = details
             db.execute(table.update().where(
                 table.c.month_id == month.id, table.c.saltedge_id == tx["saltedge_id"],

@@ -295,13 +295,16 @@ def get_transactions(
         raise HTTPException(status_code=502, detail=f"Enable Banking error: {exc}")
 
     if paypal_matching.is_wallet(conn.provider_name):
-        aliases = {row[0] for row in db.query(models.BankTransaction.paypal_id)
+        aliases = {key: missing and owner == user.id for key, missing, owner in
+                   db.query(models.BankTransaction.paypal_id, models.BankTransaction.paypal_details.is_(None),
+                            models.BankTransaction.source_user_id)
                    .join(models.Month, models.BankTransaction.month_id == models.Month.id)
                    .join(models.Group, models.Month.group_id == models.Group.id).filter(
                        (models.Group.user1_id == user.id) | (models.Group.user2_id == user.id),
                        models.BankTransaction.paypal_id.isnot(None)).all()}
         for tx in result:
             tx["linked"] = tx["id"] in aliases
+            tx["linked_missing_details"] = aliases.get(tx["id"], False)
     return result
 
 
@@ -387,6 +390,7 @@ def get_month_transactions(
             "is_card":      tx.is_card,
             "detail":        tx.detail,
             "bank_details":  tx.bank_details,
+            "paypal_details": tx.paypal_details,
             "card_last4":    tx.card_last4,
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,

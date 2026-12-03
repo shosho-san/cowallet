@@ -290,6 +290,7 @@ def test_business_flag_and_monthly_rules(client, db):
 def test_paypal_single_expense_across_months_and_replays(client, db, wallet_first):
     token, group, (october, november) = _setup(client, db, ((2026, 10, "Oct"), (2026, 11, "Nov")))
     bank = db.query(models.BankConnection).one()
+    bank.provider_name = "LCL"
     wallet = models.BankConnection(user_id=bank.user_id, provider_name="PayPal", status="active",
                                    saltedge_customer_id="wallet")
     db.add(wallet)
@@ -298,6 +299,8 @@ def test_paypal_single_expense_across_months_and_replays(client, db, wallet_firs
                    amount=36.34, currency="EUR", account_name="PayPal")
     debit = dict(saltedge_id="bank-1", description="PRLV SEPA PayPal Europe S.a.r.l",
                  date="2026-11-02", amount=36.34, currency="EUR", account_name="Compte joint")
+    payment["bank_details"] = {"reference_number": "wallet-ref"}
+    debit["bank_details"] = {"reference_number": "bank-ref"}
     batches = [(november, bank, debit), (october, wallet, payment)]
     for month, connection, item in (batches[::-1] if wallet_first else batches) + batches:
         response = client.post("/api/bank/transactions/import", headers=headers(token), json={
@@ -307,6 +310,45 @@ def test_paypal_single_expense_across_months_and_replays(client, db, wallet_firs
     assert (tx.month_id, tx.date, tx.paypal_date) == (november.id, "2026-11-02", "2026-10-31")
     assert (tx.amount, tx.description, tx.paypal_id) == (36.34, "Librairie", "wallet-1")
     assert tx.saltedge_id == debit["saltedge_id"] and tx.bank_label == debit["description"]
+
+    assert tx.bank_details == debit["bank_details"]
+    assert tx.paypal_details == payment["bank_details"]
+    # Reconstituer une ancienne association dont les détails du portefeuille manquent.
+    tx.paypal_details = None
+    db.commit()
+    replay = client.post("/api/bank/transactions/import", headers=headers(token), json={
+        "month_id": october.id, "connection_id": wallet.id, "transactions": [payment]})
+    assert replay.status_code == 200
+    rows = client.get(f"/api/bank/months/{november.id}/transactions", headers=headers(token)).json()
+    assert len(rows) == 1
+    assert rows[0]["paypal_details"] == payment["bank_details"]
+    assert rows[0]["bank_details"] == debit["bank_details"]
+
+
+@pytest.mark.parametrize("provider", ["LCL", "PayPal"])
+def test_bank_details_in_preview_and_legacy_import(client, db, monkeypatch, provider):
+    token, _, (month,) = _setup(client, db)
+    conn = db.query(models.BankConnection).one()
+    conn.provider_name = provider
+    old = _tx(db, month, "old-payment", "Librairie", category="Alimentation")
+    old.note = "Reçu conservé"
+    db.commit()
+    raw = _eb("old-payment", "Librairie", 10)
+    raw["creditor_account"] = {"iban": "FR00000000001234"}
+    raw["bank_transaction_code"] = {"description": "Paiement"}
+    monkeypatch.setattr(enablebanking, "get_transactions", lambda *args: [raw])
+    response = client.get("/api/bank/transactions", headers=headers(token),
+                          params={"connection_id": conn.id, "from_date": "2026-10-01", "to_date": "2026-10-31"})
+    assert response.status_code == 200, response.text
+    item, = response.json()
+    assert item["bank_details"]["creditor_account.iban"] == "•••• 1234"
+    assert item["bank_details"]["bank_transaction_code.description"] == "Paiement"
+    item["saltedge_id"] = item["id"]
+    result = client.post("/api/bank/transactions/import", headers=headers(token), json={
+        "month_id": month.id, "connection_id": conn.id, "transactions": [item]})
+    assert result.status_code == 200, result.text
+    row = db.query(models.BankTransaction).one()
+    assert (row.bank_details, row.note, row.category) == (item["bank_details"], "Reçu conservé", "Alimentation")
 
 
 def test_paypal_legacy_and_ambiguous_choice(client, db):

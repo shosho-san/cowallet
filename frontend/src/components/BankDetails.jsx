@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next'
 
-export default function BankDetails({ details }) {
+export default function BankDetails({ details, paypal = false }) {
   const { t, i18n } = useTranslation()
   if (!details || !Object.keys(details).length) return null
   return (
     <details className="px-4 pb-2 text-sm">
-      <summary className="cursor-pointer py-2 font-medium text-violet-700">{t('bank_details.title')}</summary>
+      <summary className="cursor-pointer py-2 font-medium text-violet-700">{t(paypal ? 'bank_details.paypal_title' : 'bank_details.title')}</summary>
       <dl className="space-y-2 py-1">
         {Object.entries(details).map(([field, value]) => {
           let display = value

@@ -70,7 +70,8 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.amount)}
           </p>
         </div>
-        <BankDetails details={tx.bank_details} />
+        <BankDetails details={tx.bank_details} paypal={/^paypal\b/i.test(tx.source_provider || '')} />
+        <BankDetails details={tx.paypal_details} paypal />
         <PaypalRepair key={tx.id} tx={tx} onComplete={onCompletePaypal} t={t} />
         {tx.paypal_candidates?.length > 0 && (
           <fieldset className="space-y-2" disabled={Object.keys(edits).length > 0}>
