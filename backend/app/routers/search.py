@@ -38,7 +38,7 @@ def search(
     query = _fold(q.strip())
     has_filters = bool(category or min_amount is not None or max_amount is not None or month_id is not None or kind != "all")
     if len(query) < 2 and not has_filters:
-        return {"charges": [], "transactions": [], "total": 0}
+        return {"charges": [], "transactions": []}
 
     months = {
         m.id: m for m in db.query(models.Month).filter_by(group_id=group.id).all()
