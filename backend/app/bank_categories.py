@@ -4,32 +4,40 @@ import unicodedata
 
 
 # Le budget existant utilise Alimentation pour les courses.
-GROCERIES = ("Courses alimentaires", "Alimentation", "Groceries")
+GROCERIES = ("Alimentation", "Groceries")
 CATEGORIES = (
-    ("Restaurants et cafés", "Restaurants and cafés", "🍽️", "#ea580c"),
-    ("Transports", "Transport", "🚆", "#0284c7"),
+    ("Restaurant", "Restaurants and cafés", "🍽️", "#ea580c"),
+    ("Transport", "Transport", "🚆", "#0284c7"),
     ("Animaux", "Pets", "🐾", "#65a30d"),
     ("Hygiène et beauté", "Personal care", "🧴", "#db2777"),
     ("Shopping", "Shopping", "🛍️", "#9333ea"),
-    ("Prêt immobilier", "Mortgage", "🏠", "#2563eb"),
-    ("Téléphone et Internet", "Phone and internet", "📱", "#0891b2"),
-    ("Assurances", "Insurance", "🛡️", "#475569"),
+    ("Crédit immobilier", "Mortgage", "🏠", "#2563eb"),
+    ("Téléphone et internet", "Phone and internet", "📱", "#0891b2"),
+    ("Assurance", "Insurance", "🛡️", "#475569"),
     ("Frais bancaires", "Bank fees", "🏦", "#64748b"),
-    ("Retrait d’espèces", "Cash withdrawal", "💶", "#15803d"),
-    ("Virement interne", "Internal transfer", "↔️", "#64748b"),
+    ("Retrait d'espèces", "Cash withdrawal", "💶", "#15803d"),
+    ("Virements internes", "Internal transfer", "↔️", "#64748b"),
 )
+FRENCH_NAMES = (
+    "Alimentation", "Transport", "Shopping", "Restaurant", "Crédit immobilier",
+    "Assurance", "Retrait d'espèces", "Téléphone et internet", "Frais bancaires",
+    "Virements internes", "Location",
+)
+_styles = {fr: (icon, color) for fr, _, icon, color in CATEGORIES}
+_styles.update({"Alimentation": ("🛒", "#10b981"), "Location": ("🔑", "#0f766e")})
+FRENCH_CATALOG = [(name, *_styles[name], order) for order, name in enumerate(FRENCH_NAMES)]
 LABELS = {fr: (fr, en) for fr, en, _, _ in CATEGORIES}
 RULES = (
     (r"FRANPRIX|E[. ]?LECLERC|MONOP VALMY|BOUCHERIE", GROCERIES),
-    (r"PLAINE CAFE|JAMIE'S DELI|SUNDAY[ *]+PIZZE", LABELS["Restaurants et cafés"]),
-    (r"TRAINLINE|RHONEXPRESS", LABELS["Transports"]),
-    (r"ANIMALIS", LABELS["Animaux"]),
-    (r"LUSH", LABELS["Hygiène et beauté"]),
+    (r"PLAINE CAFE|JAMIE'S DELI|SUNDAY[ *]+PIZZE", LABELS["Restaurant"]),
+    (r"TRAINLINE|RHONEXPRESS", LABELS["Transport"]),
+    (r"ANIMALIS", ("Pets",)),
+    (r"LUSH", ("Personal care",)),
     (r"(?:MGP\*)?VINTED|MUJI", LABELS["Shopping"]),
-    (r"PRET IMMOBILIER ECH", LABELS["Prêt immobilier"]),
-    (r"FREE (?:TELECOM|MOBILE)", LABELS["Téléphone et Internet"]),
+    (r"PRET IMMOBILIER ECH", LABELS["Crédit immobilier"]),
+    (r"FREE (?:TELECOM|MOBILE)", LABELS["Téléphone et internet"]),
     (r"COTISATION MENSUELLE CARTE", LABELS["Frais bancaires"]),
-    (r"RETRAIT DU", LABELS["Retrait d’espèces"]),
+    (r"RETRAIT DU", LABELS["Retrait d'espèces"]),
 )
 TRANSFER = re.compile(r"^VIR(?:EMENT)?\b")
 INTERMEDIARY = re.compile(r"^(PAYPAL|SWILE|SUMUP)\b")

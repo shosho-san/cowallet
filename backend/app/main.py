@@ -335,6 +335,8 @@ with engine.connect() as _conn:
 with engine.begin() as conn:
     if "is_professional" not in {row[1] for row in conn.execute(text("PRAGMA table_info(bank_transactions)"))}:
         conn.execute(text("ALTER TABLE bank_transactions ADD COLUMN is_professional BOOLEAN NOT NULL DEFAULT 0"))
+    if "archived" not in {row[1] for row in conn.execute(text("PRAGMA table_info(categories)"))}:
+        conn.execute(text("ALTER TABLE categories ADD COLUMN archived BOOLEAN NOT NULL DEFAULT 0"))
     seeded = conn.execute(text(
         "INSERT OR IGNORE INTO app_config (key, value) VALUES ('bank_categories_v1', '1')"
     ))
@@ -343,6 +345,13 @@ with engine.begin() as conn:
             for group_id, in db.query(models.Group.id):
                 groups.seed_bank_categories(db, group_id, groups.APP_LANG)
             db.flush()
+
+    migrated = conn.execute(text(
+        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('fr_category_catalog_v3', '1')"
+    ))
+    if migrated.rowcount:
+        from .category_migration import update_french_catalog
+        update_french_catalog(conn, groups.APP_LANG)
 
 
 @asynccontextmanager

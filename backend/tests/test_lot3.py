@@ -263,10 +263,10 @@ def test_note_is_saved_apart_from_category_and_searchable(client, db):
 
 def test_business_flag_and_monthly_rules(client, db):
     token, group, (month,) = _setup(client, db)
-    db.add(models.Category(group_id=group.id, name="Animaux"))
+    db.add(models.Category(group_id=group.id, name="Restaurant"))
     db.commit()
-    first = _tx(db, month, "a", "CB CRV*ANIMALIS PAR 11/01/26")
-    second = _tx(db, month, "b", "CB ANIMALIS PARIS 12/01/26")
+    first = _tx(db, month, "a", "CB CRV*PLAINE CAFE 11/01/26")
+    second = _tx(db, month, "b", "CB PLAINE CAFE 12/01/26")
     unknown = _tx(db, month, "c", "CB CRV*Swile 12/01/26")
     manual = _tx(db, month, "d", "CB TRAINLINE 13/01/26", category="Voyage")
     auth = headers(token)
@@ -278,7 +278,7 @@ def test_business_flag_and_monthly_rules(client, db):
     assert client.patch(endpoint, json={"note": "Déplacement"}, headers=auth).status_code == 200
     rows = client.get(f"/api/bank/months/{month.id}/transactions", headers=auth).json()
     assert {row["id"]: (row["category"], row["is_professional"]) for row in rows} == {
-        first.id: ("Animaux", True), second.id: ("Animaux", False),
+        first.id: ("Restaurant", True), second.id: ("Restaurant", False),
         unknown.id: (None, False), manual.id: ("Voyage", False),
     }
     assert client.patch(endpoint, json={"is_professional": False}, headers=auth).status_code == 200
