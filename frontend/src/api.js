@@ -155,13 +155,18 @@ export const api = {
                                          .then(r => { invalidate('budget') ; return r }),
 
   // Bank sync
+  renameBankConnection: (id, nickname) => request(`/bank/connection/${id}/nickname`, {
+    method: 'PUT', body: JSON.stringify({ nickname }),
+  }),
+  getAccountProfiles: () => request('/bank/account-profiles'),
+  saveAccountProfile: (key, data) => request(`/bank/account-profiles/${key}`, { method: 'PUT', body: JSON.stringify(data) }),
   getBankOwners: () => request('/bank/owners'),
   assignBankOwner: (provider, user_id) => request('/bank/owners', {
     method: 'PUT', body: JSON.stringify({ provider, user_id }),
   }),
   getBankStatus:        (consent = true) => request(consent ? '/bank/status' : '/bank/status?consent=false'),
   getAspsps:            (country = 'FR') => request(`/bank/aspsps?country=${country}`),
-  startBankConnect:     (return_to, aspsp_name, aspsp_country = 'FR') => request('/bank/connect', { method: 'POST', body: JSON.stringify({ return_to, aspsp_name, aspsp_country }) }),
+  startBankConnect:     (return_to, aspsp_name, aspsp_country = 'FR', replaces_id = null) => request('/bank/connect', { method: 'POST', body: JSON.stringify({ return_to, aspsp_name, aspsp_country, replaces_id }) }),
   finishBankConnect:    (auth_code, state) => request('/bank/finish', { method: 'POST', body: JSON.stringify({ auth_code, state }) }),
   toggleBankAccount:    (id)          => request(`/bank/accounts/${id}`, { method: 'PATCH' }),
   deleteBankConnection: (id)          => request(`/bank/connection?connection_id=${id}`, { method: 'DELETE' }),

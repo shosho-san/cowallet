@@ -224,6 +224,7 @@ class BankTransaction(Base):
     card_last4    = Column(String, nullable=True)
     purchase_date = Column(String, nullable=True)
 
+    source_account_key = Column(String(64))
     source_provider = Column(String)
     source_currency = Column(String)
     source_user_id = Column(Integer)
@@ -264,6 +265,8 @@ class BankConnection(Base):
     provider_code          = Column(String, nullable=True)
     status                 = Column(String, default="pending")  # pending | active | expired | error
     # Connexion en attente : jeton « state » envoyé à la banque et heure de départ (« jeton|horodatage »)
+    display_name = Column(String(80), nullable=True)
+    replaces_id = Column(Integer, nullable=True)
     oauth_state            = Column(String, nullable=True)
 
     user     = relationship("User", foreign_keys=[user_id])
@@ -276,6 +279,7 @@ class BankAccount(Base):
 
     id                   = Column(Integer, primary_key=True, index=True)
     connection_id        = Column(Integer, ForeignKey("bank_connections.id"), nullable=False)
+    profile_key = Column(String(64), default=lambda: secrets.token_hex(16), nullable=False)
     saltedge_account_id  = Column(String, nullable=False)
     name                 = Column(String, nullable=False)
     nature               = Column(String, nullable=True)   # account | card | savings | …
@@ -291,3 +295,11 @@ class BankOwner(Base):
     provider_key = Column(String(200), primary_key=True)
     provider_name = Column(String(200), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+
+
+class BankAccountProfile(Base):
+    __tablename__ = "bank_account_profiles"
+    group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)
+    account_key = Column(String(64), primary_key=True)
+    nickname = Column(String(80), nullable=False, default="")
+    profile = Column(String(24), nullable=False, default="auto")

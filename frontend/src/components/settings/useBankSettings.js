@@ -50,12 +50,12 @@ export function useBankSettings({ setError, confirmArm }) {
     setAspspCountry(country)
   }
 
-  async function handleBankConnect(aspspName, country = aspspCountry) {
+  async function handleBankConnect(aspspName, country = aspspCountry, replacesId = null) {
     setShowBankPicker(false)
     setBankConnecting(true)
     try {
       const returnTo = `${window.location.origin}/bank/callback`
-      const { connect_url } = await api.startBankConnect(returnTo, aspspName, country)
+      const { connect_url } = await api.startBankConnect(returnTo, aspspName, country, replacesId)
       window.location.href = connect_url
     } catch (err) {
       setError(err.message)
@@ -97,6 +97,11 @@ export function useBankSettings({ setError, confirmArm }) {
   }
 
   return {
+    async refreshBankStatus() {
+      const current = ++revision.current
+      const status = await api.getBankStatus(false)
+      if (current === revision.current) setBankStatus(status)
+    },
     bankStatus, bankConnecting, bankDisconnecting, showBankPicker, setShowBankPicker,
     aspsps, aspspsLoading, aspspCountry, changeAspspCountry, aspspSearch, setAspspSearch,
     openBankPicker, handleBankConnect, handleBankDisconnect, handleToggleAccount,

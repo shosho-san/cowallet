@@ -12,7 +12,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
-from .. import manual_matching, models, enablebanking, bank_sync, paypal_matching, transfer_matching
+from .. import account_profiles, manual_matching, models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
@@ -45,6 +45,7 @@ def _consent(conn) -> dict:
 # ── Schemas ────────────────────────────────────────────────────────────────────
 
 class ConnectRequest(BaseModel):
+    replaces_id: Optional[int] = None
     return_to:    str
     aspsp_name:   str
     aspsp_country: str = "FR"
@@ -68,6 +69,7 @@ def _check_return_to(return_to: str, request: Request) -> str:
     return f"{url.scheme}://{url.netloc}/bank/callback"
 
 class TransactionImportItem(BaseModel):
+    account_id: Optional[int] = None
     match_transfer_id: Optional[Annotated[int, Field(ge=0)]] = None
     currency: Optional[Annotated[str, Field(min_length=3, max_length=3)]] = None
     saltedge_id:  Annotated[str, Field(min_length=1, max_length=200)]
@@ -127,6 +129,16 @@ def get_status(
 
     active = db.query(models.BankConnection).filter_by(user_id=user.id, status="active").order_by(models.BankConnection.id)
     connections = [_connection_status(conn, consent) for conn in active]
+    group = db.query(models.Group).filter((models.Group.user1_id == user.id) | (models.Group.user2_id == user.id)).first()
+    prefs = account_profiles.preferences(db, group) if group else {}
+    for bank in connections:
+        labels = []
+        for acc in bank["accounts"]:
+            pref = prefs.get(acc.pop("profile_key"))
+            acc["display_name"] = pref.nickname if pref and pref.nickname else acc["name"]
+            if pref and pref.nickname and pref.nickname not in labels:
+                labels.append(pref.nickname)
+        bank["display_name"] = bank["nickname"] or " / ".join(labels) or bank["provider_name"]
     # Les anciens clients lisent le résumé de leur première connexion.
     return {**(connections[0] if connections else {}), "configured": True,
             "connected": bool(connections), "connections": connections}
@@ -137,11 +149,12 @@ def _connection_status(conn, consent):
     return {
         "id": conn.id,
         "country": conn.provider_code or "FR",
+        "nickname": conn.display_name or "",
         **(_consent(conn) if consent else {}),
         "no_accounts":   not accounts,
         "provider_name": conn.provider_name,
         "accounts": [
-            {"id": a.id, "name": a.name, "nature": a.nature, "currency": a.currency, "enabled": a.enabled}
+            {"id": a.id, "profile_key": a.profile_key, "name": a.name, "nature": a.nature, "currency": a.currency, "enabled": a.enabled}
             for a in accounts
         ],
     }
@@ -156,6 +169,10 @@ def start_connect(
 ):
     """Démarre le flux Enable Banking. Retourne un url à ouvrir côté frontend."""
     _require_enablebanking()
+    if body.replaces_id is not None:
+        old = _active_connection(db, user.id, body.replaces_id)
+        if (old.provider_name, old.provider_code or "FR") != (body.aspsp_name, body.aspsp_country):
+            raise HTTPException(422, "Invalid connection to renew")
     return_to = _check_return_to(body.return_to, request)
 
     try:
@@ -171,6 +188,7 @@ def start_connect(
     conn = models.BankConnection(
         user_id=user.id,
         saltedge_customer_id=auth_code,   # réutilisé pour stocker l'auth_code
+        replaces_id=(body.replaces_id or 0) if "replaces_id" in body.model_fields_set else None,
         provider_name=body.aspsp_name,
         provider_code=body.aspsp_country,
         status="pending",
@@ -228,24 +246,28 @@ def finish_connect(
     # Les comptes sont retournés directement dans la réponse de session
     db.query(models.BankAccount).filter_by(connection_id=conn.id).delete()
 
+    previous = db.query(models.BankConnection).filter_by(user_id=user.id, status="active",
+        provider_name=conn.provider_name, provider_code=conn.provider_code).filter(models.BankConnection.id != conn.id)
+    old = previous.filter_by(id=conn.replaces_id).first() if conn.replaces_id else None
+    if conn.replaces_id is None:  # Pending authorization started before this upgrade.
+        previous_rows = previous.limit(2).all()
+        old = previous_rows[0] if len(previous_rows) == 1 else None
     for acc in accounts:
-        uid = acc.get("uid") or acc.get("id") or acc.get("account_id", "")
-        db.add(models.BankAccount(
-            connection_id=conn.id,
-            saltedge_account_id=str(uid),
-            name=acc.get("name") or acc.get("display_name", "Compte"),
+        uid = str(acc.get("uid") or acc.get("id") or acc.get("account_id", ""))
+        name = acc.get("name") or acc.get("display_name", "Compte")
+        account = models.BankAccount(connection_id=conn.id, saltedge_account_id=uid, name=name,
             nature=acc.get("cash_account_type") or acc.get("nature"),
-            currency=acc.get("currency") or acc.get("currency_code", "EUR"),
-        ))
-
-    # Reconnexion : la nouvelle connexion remplace l'ancienne (accès expiré ou bientôt expiré)
-    for old in db.query(models.BankConnection).filter(
-        models.BankConnection.user_id == user.id,
-        models.BankConnection.id != conn.id,
-        models.BankConnection.status == "active",
-        models.BankConnection.provider_name == conn.provider_name,
-        models.BankConnection.provider_code == conn.provider_code,
-    ).all():
+            currency=acc.get("currency") or acc.get("currency_code", "EUR"))
+        if old:
+            matches = [a for a in old.accounts if uid and a.saltedge_account_id == uid]
+            if not matches and sum((a.get("name") or a.get("display_name", "Compte")) == name for a in accounts) == 1:
+                matches = [a for a in old.accounts if a.name == name]
+            if len(matches) == 1:
+                account.profile_key = matches[0].profile_key
+                account.enabled = matches[0].enabled
+        db.add(account)
+    if old:
+        conn.display_name = old.display_name
         db.delete(old)
 
     db.commit()
@@ -418,6 +440,53 @@ def assign_bank_owner(body: BankOwnerChoice, db: Session = Depends(get_db),
     return {"user_id": body.user_id}
 
 
+class BankNickname(BaseModel):
+    nickname: Annotated[str, Field(max_length=80)]
+
+
+@router.put("/connection/{connection_id}/nickname")
+def rename_connection(connection_id: int, body: BankNickname, db: Session = Depends(get_db),
+                      user: models.User = Depends(get_current_user)):
+    conn = _active_connection(db, user.id, connection_id)
+    conn.display_name = body.nickname.strip() or None
+    db.commit()
+    return {"nickname": conn.display_name or ""}
+
+
+class AccountChoice(BaseModel):
+    nickname: Annotated[str, Field(max_length=80)] = ""
+    profile: Annotated[str, Field(max_length=24)] = "auto"
+
+
+@router.get("/account-profiles")
+def get_account_profiles(db: Session = Depends(get_db), group: models.Group = Depends(get_current_group),
+                         user: models.User = Depends(get_current_user)):
+    rows, identified = account_profiles.catalog(db, group, user.id)
+    prefs = account_profiles.preferences(db, group)
+    for row in rows.values():
+        sig = account_profiles.signature(row["source_user_id"], row["provider"], row["name"])
+        pref = prefs.get(row["key"]) or (prefs.get(account_profiles.legacy_key(sig)) if len(identified[sig]) <= 1 else None)
+        row.update(nickname=pref.nickname if pref else "", profile=pref.profile if pref else "auto")
+    return {"accounts": list(rows.values()),
+            "members": [{"id": u.id, "name": u.username} for u in (group.user1, group.user2) if u]}
+
+
+@router.put("/account-profiles/{key}")
+def save_account_profile(key: str, body: AccountChoice, db: Session = Depends(get_db),
+                         group: models.Group = Depends(get_current_group), user: models.User = Depends(get_current_user)):
+    rows, _ = account_profiles.catalog(db, group, user.id)
+    if key not in rows:
+        raise HTTPException(404, "Account not found")
+    if body.profile not in {"auto", "joint", *(str(u.id) for u in (group.user1, group.user2) if u)}:
+        raise HTTPException(422, "Invalid profile")
+    fields = {"nickname": body.nickname.strip(), "profile": body.profile}
+    model = models.BankAccountProfile
+    stmt = sqlite_insert(model).values(group_id=group.id, account_key=key, **fields)
+    db.execute(stmt.on_conflict_do_update(index_elements=[model.group_id, model.account_key], set_=fields))
+    db.commit()
+    return fields
+
+
 @router.get("/months/{month_id}/transactions")
 def get_month_transactions(
     month_id: int,
@@ -441,6 +510,11 @@ def get_month_transactions(
             if digits.strip():
                 owners[digits.strip()] = u.get_display_name()
 
+    _, identified = account_profiles.catalog(db, group)
+    bank_names = dict(db.query(models.BankAccount.profile_key, models.BankConnection.display_name)
+        .join(models.BankConnection).filter(models.BankConnection.user_id.in_(list(members)),
+                                           models.BankConnection.display_name.isnot(None)).all())
+    prefs = account_profiles.preferences(db, group)
     transfers = transfer_matching.candidates(db, group.id) if any(
         tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
     matches = paypal_matching.candidates(db, group.id) if any(
@@ -467,7 +541,7 @@ def get_month_transactions(
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
             "source_provider": tx.source_provider,
-            "user_tag": assigned.get(_provider_key(tx.source_provider)) or members.get(tx.source_user_id),
+            **account_profiles.display(tx, identified, prefs, assigned, members, bank_names),
             "transfer": tx.transfer,
             "transfer_candidates": [{"id": c.id, "merchant": c.description, "date": c.date,
                                      "account": transfer_matching.account(c)} for c in transfers.get(tx, [])],

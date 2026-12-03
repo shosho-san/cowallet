@@ -110,6 +110,7 @@ export default function BankImportPage() {
           date:         tx.date,
           description:  tx.description,
           amount:       tx.amount,
+          account_id: tx.account_id,
           account_name: tx.account_name,
           is_card:      tx.is_card ?? false,
           is_debit:     tx.is_debit ?? true,
@@ -148,7 +149,7 @@ export default function BankImportPage() {
         <button key={bank.id} className="block w-full rounded-xl bg-white p-3 text-left" onClick={() => {
           setLoading(true)
           setConnectionId(bank.id)
-        }}>{bank.provider_name}</button>
+        }}>{bank.display_name || bank.provider_name}</button>
       ))}
       <button onClick={() => navigate(-1)}>{t('common.back')}</button>
     </div>

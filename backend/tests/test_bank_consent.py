@@ -229,3 +229,35 @@ def test_paypal_import_date_bounds(bclient, db, monkeypatch):
                            params={"from_date": str(start), "to_date": str(end)})
         assert resp.status_code == 200 and resp.json() == []
         assert calls == expected
+
+
+def test_adding_another_connection_preserves_same_provider(bclient, db, monkeypatch):
+    token = register(bclient, "camille", PW)
+    old = _connect(db, "old-session")
+    states = []
+    def start(name, country, url, state):
+        states.append(state)
+        return {"url": "https://bank.example"}
+    monkeypatch.setattr(enablebanking, "start_auth", start)
+    assert bclient.post("/api/bank/connect", headers=headers(token), json={
+        "aspsp_name": old.provider_name, "return_to": "http://testserver/bank/callback", "replaces_id": None,
+    }).status_code == 200
+    monkeypatch.setattr(enablebanking, "create_session", lambda code: {
+        "session_id": "new-session", "accounts": [{"uid": "another", "name": "Compte joint"}]})
+    assert bclient.post("/api/bank/finish", json={"auth_code": "code", "state": states[0]},
+                        headers=headers(token)).status_code == 200
+    assert db.query(models.BankConnection).filter_by(status="active").count() == 2
+    assert len({a.profile_key for a in db.query(models.BankAccount)}) == 2
+
+
+def test_bank_nickname_is_scoped_to_the_selected_connection(bclient, db):
+    token = register(bclient, "camille", PW)
+    first = _connect(db, "first")
+    second = _connect(db, "second")
+    result = bclient.put(f"/api/bank/connection/{second.id}/nickname", headers=headers(token),
+                         json={"nickname": "PayPal famille"})
+    assert result.status_code == 200
+    status = bclient.get("/api/bank/status?consent=false", headers=headers(token)).json()
+    labels = {c["id"]: (c["provider_name"], c["display_name"]) for c in status["connections"]}
+    assert labels[first.id] == ("Banque Demo", "Banque Demo")
+    assert labels[second.id] == ("Banque Demo", "PayPal famille")
