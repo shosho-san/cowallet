@@ -75,7 +75,7 @@ def _to_summary(m: models.Month) -> schemas.MonthSummary:
         validated_by=m.validated_by,
         uncategorized=_uncategorized(m),
         planned=round(sum(c.amount for c in m.charges), 2),
-        spent=round(sum(t.amount for t in m.bank_transactions), 2) if m.bank_transactions else None,
+        spent=round(sum(t.amount for t in m.bank_transactions if t.counts_as_spending), 2) if m.bank_transactions else None,
         spent_from=min((t.date for t in m.bank_transactions), default=None),
         spent_to=max((t.date for t in m.bank_transactions), default=None),
         total=totals["total"],

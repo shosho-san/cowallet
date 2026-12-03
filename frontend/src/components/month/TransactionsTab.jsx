@@ -179,6 +179,9 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         className="min-h-11 px-3 rounded-xl text-sm font-semibold text-violet-700 bg-violet-50 disabled:opacity-50">
         {t('month_detail.apply_rules')}
       </button>}
+      {Boolean(bva?.income) && <p className="text-sm text-slate-700">
+        {t('month_detail.group_income')} <strong>{fmt(bva.income)}</strong>
+      </p>}
       {/* Filtre et import */}
       <div className="flex items-start gap-2">
         <div role="group" aria-label={t('month_detail.filter')} className="flex-1 flex flex-wrap gap-2 min-w-0">
@@ -249,6 +252,8 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                       {tx.transfer_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_transfer')}</span>}
                       <PaypalDetail tx={tx} />
                       {tx.paypal_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_paypal')}</span>}
+                      {tx.budget_detail && <span className="block text-xs text-slate-600">{tx.budget_detail}</span>}
+                      {tx.is_refund && <span className="block text-xs text-emerald-700">{t('month_detail.refund')}</span>}
                       {tx.is_professional && <span className="text-xs text-violet-700">{t('month_detail.professional_expense')}</span>}
                       {tx.detail && <span className="block text-xs text-slate-500 -mt-1 break-words">{tx.detail}</span>}
                       {tx.note && (

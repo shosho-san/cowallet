@@ -64,6 +64,8 @@ def merge(db, debit, credit):
     debit.transfer = dict(amount=debit.amount, account=account(credit), date=credit.date,
                           description=credit.description, detail=credit.detail, bank_details=credit.bank_details,
                           credit_provider=credit.source_provider, credit_user_id=credit.source_user_id)
+    debit.budget_detail = debit.budget_detail or credit.budget_detail
+    debit.is_refund = False
     debit.amount = 0
     debit.category = next((name for name in (debit.category, credit.category) if name in CATEGORIES), CATEGORIES[0])
     debit.note = " · ".join(dict.fromkeys(n for n in (debit.note, credit.note) if n)) or None

@@ -370,6 +370,18 @@ with engine.begin() as conn:
         from .category_migration import restore_french_categories
         restore_french_categories(conn, groups.APP_LANG)
 
+    tx_columns = {row[1] for row in conn.execute(text("PRAGMA table_info(bank_transactions)"))}
+    for column, definition in (("is_refund", "BOOLEAN NOT NULL DEFAULT 0"),
+                               ("budget_detail", "VARCHAR"), ("counterpart_account", "VARCHAR")):
+        if column not in tx_columns:
+            conn.execute(text(f"ALTER TABLE bank_transactions ADD COLUMN {column} {definition}"))
+    organized = conn.execute(text(
+        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('organized_french_budget_v1', '1')"
+    ))
+    if organized.rowcount:
+        from .category_migration import organize_french_catalog
+        organize_french_catalog(conn, groups.APP_LANG)
+
     backfill = conn.execute(text(
         "INSERT OR IGNORE INTO app_config (key, value) VALUES ('reconcile_existing_transfers_v1', '1')"
     ))

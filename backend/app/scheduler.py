@@ -177,6 +177,7 @@ def notify_budget_overruns(db, month_ids):
         for c in month.charges:
             budget[c.category] = budget.get(c.category, 0.0) + c.amount
         txs = db.query(models.BankTransaction).filter_by(month_id=month.id).all()
+        txs = [tx for tx in txs if tx.counts_as_spending]
         for tx in txs:
             if tx.category:
                 actual[tx.category] = actual.get(tx.category, 0.0) + tx.amount

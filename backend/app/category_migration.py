@@ -1,6 +1,6 @@
 """Mise à jour des catégories françaises livrées avec les premiers budgets."""
 from sqlalchemy import text
-from .bank_categories import ADDITIONAL_FRENCH_CATEGORIES, FRENCH_CATALOG
+from .bank_categories import ADDITIONAL_FRENCH_CATEGORIES, FRENCH_CATALOG, LEGACY_FRENCH_CATALOG
 
 
 def update_french_catalog(conn, app_lang):
@@ -43,7 +43,7 @@ def update_french_catalog(conn, app_lang):
                 'Frais bancaires'
             )
         """), {"g": group_id})
-        activate_categories(conn, group_id, FRENCH_CATALOG)
+        activate_categories(conn, group_id, LEGACY_FRENCH_CATALOG)
 
 
 def restore_french_categories(conn, app_lang):
@@ -54,6 +54,31 @@ def restore_french_categories(conn, app_lang):
     """), {"lang": app_lang}).fetchall()
     for (group_id,) in groups:
         activate_categories(conn, group_id, ADDITIONAL_FRENCH_CATEGORIES)
+
+
+def organize_french_catalog(conn, app_lang):
+    group_ids = conn.execute(text("""
+        SELECT id FROM groups WHERE :lang='fr' OR id IN (
+            SELECT group_id FROM categories WHERE name IN ('Alimentation', 'Sorties au restaurant')
+        )
+    """), {"lang": app_lang}).fetchall()
+    for (group_id,) in group_ids:
+        conn.execute(text("""
+            UPDATE bank_transactions SET budget_detail='Crédit immobilier'
+            WHERE category='Crédit immobilier' AND month_id IN (SELECT id FROM months WHERE group_id=:g)
+        """), {"g": group_id})
+        for old, new in (("Sorties au restaurant", "Restaurants"), ("Services", "Services et abonnements"),
+                         ("Crédit immobilier", "Logement")):
+            rename_category(conn, group_id, old, new)
+        # Le sens distingue un loyer encaissé d'une location payée.
+        conn.execute(text("""
+            UPDATE bank_transactions SET category='Revenus locatifs' WHERE category='Location'
+              AND amount < 0 AND month_id IN (SELECT id FROM months WHERE group_id=:g)
+        """), {"g": group_id})
+        conn.execute(text("""
+            UPDATE categories SET archived=1 WHERE group_id=:g AND name IN ('Général', 'Location')
+        """), {"g": group_id})
+        activate_categories(conn, group_id, FRENCH_CATALOG)
 
 
 def activate_categories(conn, group_id, catalog):

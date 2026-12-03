@@ -5,6 +5,7 @@ from sqlalchemy import JSON, Column, Integer, String, Float, Boolean, ForeignKey
 from sqlalchemy.orm import relationship
 
 from .database import Base
+from .bank_categories import category_group, SUBCATEGORIES
 
 
 class User(Base):
@@ -94,6 +95,14 @@ class Category(Base):
     icon       = Column(String, nullable=False, default="📦")
     color      = Column(String, nullable=False, default="#94a3b8")
     sort_order = Column(Integer, default=0)
+
+    @property
+    def budget_group(self):
+        return category_group(self.name)
+
+    @property
+    def subcategories(self):
+        return SUBCATEGORIES.get(self.name, ())
 
     archived = Column(Boolean, nullable=False, default=False, server_default="0")
 
@@ -194,6 +203,14 @@ class BankTransaction(Base):
     category     = Column(String, nullable=True)    # Null = non catégorisée
     account_name = Column(String, nullable=True)
     is_card      = Column(Boolean, nullable=False, default=False)
+    is_refund = Column(Boolean, nullable=False, default=False, server_default="0")
+    budget_detail = Column(String)
+    counterpart_account = Column(String)
+
+    @property
+    def counts_as_spending(self):
+        return not self.transfer_id and category_group(self.category) == "expense"
+
     is_professional = Column(Boolean, nullable=False, default=False, server_default="0")
     # Lignes suivantes du libellé de la banque, quand elles disent quelque chose (motif, détail d'une échéance)
     detail        = Column(String, nullable=True)

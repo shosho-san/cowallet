@@ -177,6 +177,13 @@
     "btn_loading": "Creating..."
   },
   "month_detail": {
+    "group_expense": "Expenses",
+    "group_income": "Income",
+    "group_transfer": "Account transfers",
+    "refund": "Reimbursement",
+    "budget_detail": "Subcategory",
+    "from_account": "Source account",
+    "to_account": "Destination account",
     "aria_back_months": "Back to months",
     "missing_date": "Date unavailable",
     "missing_merchant": "Merchant unavailable",

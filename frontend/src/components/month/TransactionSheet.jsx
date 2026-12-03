@@ -44,10 +44,16 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
   const [armed, confirm] = useArm()
   const [note, setNote] = useState('')
   const [professional, setProfessional] = useState(false)
+  const [refund, setRefund] = useState(false)
+  const [detail, setDetail] = useState('')
+  const [counterpart, setCounterpart] = useState('')
   useEffect(() => {
+    setRefund(Boolean(tx?.is_refund))
+    setDetail(tx?.budget_detail ?? '')
+    setCounterpart(tx?.counterpart_account ?? '')
     setNote(tx?.note ?? '')
     setProfessional(Boolean(tx?.is_professional))
-  }, [tx?.id, tx?.note, tx?.is_professional])
+  }, [tx?.id, tx?.note, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
   const transferOptions = tx.transfer_candidates?.length > 0
   const options = transferOptions ? tx.transfer_candidates : tx.paypal_candidates
@@ -55,6 +61,18 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
   const edits = {}
   if (noteChanged) edits.note = note.trim() || null
   if (professional !== Boolean(tx.is_professional)) edits.is_professional = professional
+  const selected = categories.find(c => c.name === tx.category)
+  const role = selected?.budget_group ?? 'expense'
+  if (refund !== Boolean(tx.is_refund)) edits.is_refund = refund
+  if (detail !== (tx.budget_detail ?? '')) edits.budget_detail = detail || null
+  if (counterpart.trim() !== (tx.counterpart_account ?? '')) edits.counterpart_account = counterpart.trim() || null
+  function selectCategory(c) {
+    const category = c.name === tx.category ? null : c.name
+    const fields = { ...edits, category, budget_detail: null }
+    if (c.budget_group !== 'transfer' || !category) fields.counterpart_account = null
+    if (c.budget_group !== 'expense' && c.budget_group) fields.is_refund = false
+    onSave(fields)
+  }
   const close = () => Object.keys(edits).length ? onSave(edits) : onClose()
   const date = dayLabel(txDay(tx), i18n.language, t('month_detail.missing_date'))
   const kind = txKindLabel(tx, t)
@@ -112,11 +130,37 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
             className="w-5 h-5 accent-violet-600" />
           {t('month_detail.professional_expense')}
         </label>
-        <div role="radiogroup" aria-label={t('month_detail.category')} className="grid grid-cols-2 gap-2">
-          {categories.map(c => {
+        {tx.amount < 0 && role === 'expense' && (
+          <label className="flex items-center gap-3 min-h-11 text-sm font-medium">
+            <input type="checkbox" checked={refund} onChange={e => setRefund(e.target.checked)} />
+            {t('month_detail.refund')}
+          </label>
+        )}
+        {selected?.subcategories?.length > 0 && (
+          <label className="block text-sm">{t('month_detail.budget_detail')}
+            <select className="mt-1 block w-full min-h-11 rounded-xl border px-3" value={detail}
+              onChange={e => setDetail(e.target.value)}>
+              <option value="">—</option>
+              {selected.subcategories.map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+        )}
+        {role === 'transfer' && !tx.transfer && (
+          <label className="block text-sm">{t(tx.amount < 0 ? 'month_detail.from_account' : 'month_detail.to_account')}
+            <input className="mt-1 block w-full min-h-11 rounded-xl border px-3" maxLength={100}
+              value={counterpart} onChange={e => setCounterpart(e.target.value)} />
+          </label>
+        )}
+        {['expense', 'income', 'transfer'].map(group => {
+          const choices = categories.filter(c => (c.budget_group ?? 'expense') === group)
+          if (!choices.length) return null
+          return <fieldset key={group} className="space-y-2">
+            <legend className="text-sm font-semibold">{t('month_detail.group_' + group)}</legend>
+            <div role="radiogroup" aria-label={t('month_detail.group_' + group)} className="grid grid-cols-2 gap-2">
+          {choices.map(c => {
             const on = tx.category === c.name
             return (
-              <button key={c.id} role="radio" aria-checked={on} onClick={() => onSave({ ...edits, category: on ? null : c.name })}
+              <button key={c.id} role="radio" aria-checked={on} disabled={Boolean(tx.transfer)} onClick={() => selectCategory(c)}
                 className={`min-h-12 py-2 px-2 rounded-xl flex items-center gap-2 text-sm font-semibold text-left transition active:scale-[0.98] ${on ? 'border-2 border-violet-600 bg-violet-50 text-slate-900' : 'border border-slate-200 bg-white text-slate-800'}`}>
                 <CategoryIcon name={c.name} category={c} />
                 <span className="flex-1 min-w-0 leading-tight break-words">{c.name}</span>
@@ -128,7 +172,9 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
               </button>
             )
           })}
-        </div>
+            </div>
+          </fieldset>
+        })}
         {!tx.category && <p className="text-sm text-slate-600 bg-violet-50 rounded-xl px-3 py-2.5">{t('month_detail.same_merchant_hint')}</p>}
         <button onClick={() => confirm('del') && onDelete()}
           className={`w-full h-12 rounded-xl text-sm font-semibold transition ${armed ? 'bg-red-500 text-white' : 'border border-red-200 text-red-600 active:bg-red-50'}`}>

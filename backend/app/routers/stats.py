@@ -39,6 +39,8 @@ def get_stats(
     cat_actual: dict[str, float] = {}
     for m in months_q:
         for tx in m.bank_transactions:
+            if not tx.counts_as_spending:
+                continue
             key = tx.category or UNCATEGORIZED
             cat_actual[key] = round(cat_actual.get(key, 0) + tx.amount, 2)
 
@@ -62,6 +64,8 @@ def get_stats(
     merchants: dict[tuple, dict] = {}
     for m in months_q:
         for tx in m.bank_transactions:
+            if not tx.counts_as_spending:
+                continue
             key, name, kind = merchant_group(tx.description, tx.is_card, tx.detail)
             # PayPal ne dit pas chez qui : un achat différent à chaque fois, donc une ligne par prélèvement, datée
             date = tx.purchase_date or tx.date if key == "PAYPAL" else None
@@ -92,6 +96,8 @@ def get_stats(
     for m in months_q:
         row = {"label": m.label}
         for tx in m.bank_transactions:
+            if not tx.counts_as_spending:
+                continue
             key = tx.category or UNCATEGORIZED
             row[key] = round(row.get(key, 0) + tx.amount, 2)
         by_month_actual.append(row)

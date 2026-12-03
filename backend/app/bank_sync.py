@@ -382,6 +382,7 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             card_last4=tx.get("card_last4"),
             purchase_date=tx.get("purchase_date"),
             category=cat,
+            budget_detail=bank_categories.default_budget_detail(cat, tx["description"]),
         )
         table = models.BankTransaction.__table__
         # Keep both import identifiers valid after the wallet row is folded into the bank debit.
@@ -449,7 +450,7 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
         if tx["saltedge_id"].startswith("eb1:"):
             # L'ancien import du matin a pu enregistrer une ligne avec un identifiant vide.
             # Réparer la ligne sur correspondance, en gardant sa note et sa catégorie.
-            match = {k: v for k, v in values.items() if k not in ("saltedge_id", "category", "bank_details")}
+            match = {k: v for k, v in values.items() if k not in ("saltedge_id", "category", "bank_details", "budget_detail")}
             table = models.BankTransaction.__table__
             repaired = db.execute(table.update().prefix_with("OR IGNORE")
                                   .where(table.c.saltedge_id == "", *(table.c[k] == v for k, v in match.items()))

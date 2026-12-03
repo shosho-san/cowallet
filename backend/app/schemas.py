@@ -121,6 +121,8 @@ class GroupOut(BaseModel):
 # --- Categories ---
 
 class CategoryOut(BaseModel):
+    budget_group: str = "expense"
+    subcategories: List[str] = []
     id: int
     name: str
     icon: str

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from .. import models, enablebanking, bank_sync, paypal_matching, transfer_matching
+from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
 
@@ -86,6 +87,9 @@ class ImportTransactionsRequest(BaseModel):
     transactions: List[TransactionImportItem]
 
 class CategorizeRequest(BaseModel):
+    is_refund: bool = False
+    budget_detail: Optional[Annotated[str, Field(max_length=60)]] = None
+    counterpart_account: Optional[Annotated[str, Field(max_length=100)]] = None
     is_professional: bool = False
     # Champs absents de la requête : inchangés (la catégorie et la note s'enregistrent séparément)
     category: Optional[Annotated[str, Field(max_length=60)]] = None
@@ -402,6 +406,9 @@ def get_month_transactions(
             "amount":       tx.amount,
             "category":     tx.category,
             "is_professional": tx.is_professional,
+            "is_refund": tx.is_refund,
+            "budget_detail": tx.budget_detail,
+            "counterpart_account": tx.counterpart_account,
             "account_name": tx.account_name,
             "is_card":      tx.is_card,
             "detail":        tx.detail,
@@ -501,7 +508,8 @@ def categorize_month(month_id: int, db: Session = Depends(get_db), group: models
     for tx_id, description in pending.with_entities(models.BankTransaction.id, models.BankTransaction.description).all():
         category = bank_sync.guess_category(index, description)
         if category:
-            count += pending.filter_by(id=tx_id).update({"category": category}, synchronize_session=False)
+            fields = {"category": category, "budget_detail": default_budget_detail(category, description)}
+            count += pending.filter_by(id=tx_id).update(fields, synchronize_session=False)
     db.commit()
     return {"categorized": count}
 
@@ -521,6 +529,22 @@ def categorize_transaction(
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found")
     sent = body.model_fields_set
+    category = body.category if "category" in sent else tx.category
+    role = category_group(category)
+    if tx.transfer_id and role != "transfer":
+        raise HTTPException(400, "A matched transfer must remain an internal transfer")
+    if body.is_refund and (tx.amount >= 0 or role != "expense"):
+        raise HTTPException(400, "A refund requires an incoming payment and an expense category")
+    if body.budget_detail and body.budget_detail not in SUBCATEGORIES.get(category, ()):
+        raise HTTPException(400, "Invalid subcategory")
+    if body.counterpart_account and role != "transfer":
+        raise HTTPException(400, "A counterpart account requires an internal transfer")
+    if "budget_detail" in sent or category != tx.category:
+        tx.budget_detail = body.budget_detail
+    if "counterpart_account" in sent or role != "transfer":
+        tx.counterpart_account = (body.counterpart_account or "").strip() or None
+    if "is_refund" in sent or role != "expense":
+        tx.is_refund = body.is_refund
     if "is_professional" in sent:
         tx.is_professional = body.is_professional
     if "note" in sent:
@@ -536,7 +560,8 @@ def categorize_transaction(
             models.BankTransaction.category.is_(None),
             models.BankTransaction.id != tx.id,
         ).all():
-            if bank_sync.merchant_key(other.description) == key:
+            if (not other.transfer_id and (other.amount < 0) == (tx.amount < 0)
+                    and bank_sync.merchant_key(other.description) == key):
                 other.category = body.category
                 also += 1
     result = {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": also}
@@ -586,7 +611,7 @@ def budget_vs_actual(
     actual: dict[str, float] = {}
     txs = db.query(models.BankTransaction).filter_by(month_id=month_id).all()
     for tx in txs:
-        if tx.category:
+        if tx.counts_as_spending and tx.category:
             actual[tx.category] = actual.get(tx.category, 0.0) + tx.amount
 
     # Si pas de transactions bancaires, utiliser les actual_amount saisis manuellement
@@ -613,6 +638,7 @@ def budget_vs_actual(
     uncategorized = round(sum(tx.amount for tx in txs if not tx.category), 2)
     return {
         "rows":          result,
+        "income": round(-sum(tx.amount for tx in txs if category_group(tx.category) == "income"), 2),
         "total_budget":  round(sum(r["budget"] for r in result), 2),
         # Le réel compte aussi ce qui n'est pas encore catégorisé : sinon le total paraît sous le budget
         "total_actual":  round(sum(r["actual"] for r in result) + uncategorized, 2),
@@ -660,7 +686,7 @@ def budget_suggestions(
     history.reverse()   # du plus ancien au plus récent, pour l'affichage
 
     planned = _cat_sums(month.charges)
-    past = [(m, _cat_sums(m.charges), _cat_sums(m.bank_transactions)) for m in history]
+    past = [(m, _cat_sums(m.charges), _cat_sums(tx for tx in m.bank_transactions if tx.counts_as_spending)) for m in history]
     cat_meta = {c.name: c for c in db.query(models.Category).filter_by(group_id=group.id).all()}
 
     rows = []

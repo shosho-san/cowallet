@@ -177,6 +177,13 @@
     "btn_loading": "Création…"
   },
   "month_detail": {
+    "group_expense": "Dépenses",
+    "group_income": "Revenus",
+    "group_transfer": "Mouvements entre comptes",
+    "refund": "Remboursement",
+    "budget_detail": "Sous-catégorie",
+    "from_account": "Compte d’origine",
+    "to_account": "Compte de destination",
     "aria_back_months": "Retour aux mois",
     "missing_date": "Date non communiquée",
     "missing_merchant": "Commerçant non communiqué",

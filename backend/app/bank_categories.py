@@ -23,7 +23,7 @@ ADDITIONAL_FRENCH_CATEGORIES = [
     ("Crédit immobilier", "🏠", "#2563eb", 9),
     ("Virements internes", "↔️", "#4338ca", 10),
 ]
-FRENCH_CATALOG = [
+LEGACY_FRENCH_CATALOG = [
     ("Sorties au restaurant", "🍽️", "#7e22ce", 0),
     ("Alimentation", "🛒", "#c2410c", 1),
     ("Général", "◧", "#64748b", 2),
@@ -34,18 +34,39 @@ FRENCH_CATALOG = [
     ("Santé", "♥", "#15803d", 7),
     *ADDITIONAL_FRENCH_CATEGORIES,
 ]
+FRENCH_CATALOG = [
+    ("Alimentation", "🛒", "#c2410c", 0), ("Restaurants", "🍽️", "#7e22ce", 1),
+    ("Transport", "🚆", "#0f766e", 2), ("Logement", "🏠", "#2563eb", 3),
+    ("Impôts", "🧾", "#475569", 4), ("Shopping", "🛍️", "#be185d", 5),
+    ("Loisirs", "🎟️", "#b45309", 6), ("Santé", "♥", "#15803d", 7),
+    ("Services et abonnements", "☁️", "#2563eb", 8), ("Salaire", "💼", "#047857", 9),
+    ("Revenus locatifs", "🔑", "#0f766e", 10), ("Dons et aides", "🎁", "#a16207", 11),
+    ("Virements internes", "↔️", "#4338ca", 12),
+]
+INCOMES = {"Salaire", "Revenus locatifs", "Dons et aides"}
+TRANSFERS = ("Virements internes", "Internal transfer")
+SUBCATEGORIES = {"Logement": ("Crédit immobilier", "Assurance habitation"),
+                 "Virements internes": ("Mise en épargne",)}
+
+
+def category_group(name):
+    if name in TRANSFERS:
+        return "transfer"
+    return "income" if name in INCOMES else "expense"
+
+
 LABELS = {fr: (fr, en) for fr, en, _, _ in CATEGORIES}
 RULES = (
     (r"INTERMARCHE|FRANPRIX|E[. ]?LECLERC|MONOP VALMY|BOUCHERIE", GROCERIES),
-    (r"PLAINE CAFE|JAMIE'S DELI|SUNDAY[ *]+PIZZE", ("Sorties au restaurant", "Restaurants and cafés")),
+    (r"PLAINE CAFE|JAMIE'S DELI|SUNDAY[ *]+PIZZE", ("Restaurants", "Sorties au restaurant", "Restaurants and cafés")),
     (r"TRAINLINE|RHONEXPRESS", LABELS["Transport"]),
     (r"PHARMACIE", ("Santé", "Health")),
     (r"CINEMA", ("Loisirs", "Entertainment")),
     (r"ANIMALIS", ("Pets",)),
     (r"LUSH", ("Personal care",)),
     (r"(?:MGP\*)?VINTED|MUJI", LABELS["Shopping"]),
-    (r"PRET IMMOBILIER ECH", LABELS["Crédit immobilier"]),
-    (r"FREE (?:TELECOM|MOBILE)", ("Services", "Phone and internet")),
+    (r"PRET IMMOBILIER ECH", ("Logement", "Crédit immobilier", "Mortgage")),
+    (r"FREE (?:TELECOM|MOBILE)", ("Services et abonnements", "Services", "Phone and internet")),
     (r"COTISATION MENSUELLE CARTE", ("Bank fees",)),
     (r"RETRAIT DU", ("Cash withdrawal",)),
 )
@@ -59,6 +80,12 @@ def normalized_label(description):
     value = re.sub(r"^(?:CB\s+)?(?:CRV\*\s*)?", "", value)
     value = re.sub(r"^PRLV SEPA\s+", "", value)
     return re.sub(r"\s+\d{2}/\d{2}(?:/\d{2,4})?$", "", value).strip()
+
+
+def default_budget_detail(category, description):
+    if category == "Logement" and re.match(r"^PRET IMMOBILIER ECH\b", normalized_label(description)):
+        return "Crédit immobilier"
+    return None
 
 
 def match_rule(label):
