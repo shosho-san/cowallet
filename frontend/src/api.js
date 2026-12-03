@@ -155,6 +155,10 @@ export const api = {
                                          .then(r => { invalidate('budget') ; return r }),
 
   // Bank sync
+  getBankOwners: () => request('/bank/owners'),
+  assignBankOwner: (provider, user_id) => request('/bank/owners', {
+    method: 'PUT', body: JSON.stringify({ provider, user_id }),
+  }),
   getBankStatus:        (consent = true) => request(consent ? '/bank/status' : '/bank/status?consent=false'),
   getAspsps:            (country = 'FR') => request(`/bank/aspsps?country=${country}`),
   startBankConnect:     (return_to, aspsp_name, aspsp_country = 'FR') => request('/bank/connect', { method: 'POST', body: JSON.stringify({ return_to, aspsp_name, aspsp_country }) }),
