@@ -303,7 +303,20 @@ class MonthDetail(BaseModel):
 
 # --- Budget entries ---
 
+class RecurringPayment(BaseModel):
+    frequency: Literal["monthly", "weekly", "quarterly", "yearly"]
+
+
+class FinitePayment(BaseModel):
+    frequency: Literal["once", "four_times"]
+    start_month: Annotated[str, Field(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")]
+
+
+BudgetPaymentPlan = Annotated[RecurringPayment | FinitePayment, Field(discriminator="frequency")]
+
+
 class BudgetEntryCreate(BaseModel):
+    payment_plan: Optional[BudgetPaymentPlan] = None
     type: Literal["income", "expense", "investment", "shared"]
     label: Label
     amount: Amount
@@ -311,12 +324,14 @@ class BudgetEntryCreate(BaseModel):
     sort_order: int = 0
 
 class BudgetEntryUpdate(BaseModel):
+    payment_plan: Optional[BudgetPaymentPlan] = None
     label: Optional[Label] = None
     amount: Optional[Amount] = None
     category: Optional[Name] = None
     sort_order: Optional[int] = None
 
 class BudgetEntryOut(BaseModel):
+    payment_plan: Optional[BudgetPaymentPlan] = None
     id: int
     type: str
     label: str

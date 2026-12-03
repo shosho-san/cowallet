@@ -69,3 +69,16 @@ def test_invalid_budget_type(client):
     token = register(client, "camille")
     r = client.post("/api/budget", json={"type": "invalid", "label": "Test", "amount": 100.0}, headers=headers(token))
     assert r.status_code == 422
+
+
+def test_expense_payment_plan(client):
+    auth = headers(register(client, "camille"))
+    expense = {"type": "expense", "label": "Achat", "amount": 130.69}
+    plan = {"frequency": "four_times", "start_month": "2026-11"}
+    entry = client.post("/api/budget", json={**expense, "payment_plan": plan}, headers=auth)
+    assert entry.status_code == 201
+    url = f"/api/budget/{entry.json()['id']}"
+    assert client.patch(url, json={"amount": 150}, headers=auth).json()["payment_plan"] == plan
+    assert client.get("/api/budget", headers=auth).json()[0]["payment_plan"] == plan
+    assert client.patch(url, json={"payment_plan": {"frequency": "once"}}, headers=auth).status_code == 422
+    assert client.patch(url, json={"payment_plan": None}, headers=auth).json()["payment_plan"] is None

@@ -174,6 +174,8 @@ class BudgetEntry(Base):
     category   = Column(String, nullable=True)
     sort_order = Column(Integer, default=0)
 
+    payment_plan = Column(JSON(none_as_null=True), nullable=True)
+
     user = relationship("User", foreign_keys=[user_id])
 
 
