@@ -347,7 +347,7 @@ with engine.begin() as conn:
             db.flush()
 
     migrated = conn.execute(text(
-        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('fr_category_catalog_v3', '1')"
+        "INSERT OR IGNORE INTO app_config (key, value) VALUES ('fr_category_catalog_v4', '1')"
     ))
     if migrated.rowcount:
         from .category_migration import update_french_catalog

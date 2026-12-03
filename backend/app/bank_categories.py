@@ -18,26 +18,30 @@ CATEGORIES = (
     ("Retrait d'espèces", "Cash withdrawal", "💶", "#15803d"),
     ("Virements internes", "Internal transfer", "↔️", "#64748b"),
 )
-FRENCH_NAMES = (
-    "Alimentation", "Transport", "Shopping", "Restaurant", "Crédit immobilier",
-    "Assurance", "Retrait d'espèces", "Téléphone et internet", "Frais bancaires",
-    "Virements internes", "Location",
-)
-_styles = {fr: (icon, color) for fr, _, icon, color in CATEGORIES}
-_styles.update({"Alimentation": ("🛒", "#10b981"), "Location": ("🔑", "#0f766e")})
-FRENCH_CATALOG = [(name, *_styles[name], order) for order, name in enumerate(FRENCH_NAMES)]
+FRENCH_CATALOG = [
+    ("Sorties au restaurant", "🍽️", "#7e22ce", 0),
+    ("Alimentation", "🛒", "#c2410c", 1),
+    ("Général", "◧", "#64748b", 2),
+    ("Transport", "🚆", "#0f766e", 3),
+    ("Loisirs", "🎟️", "#b45309", 4),
+    ("Shopping", "🛍️", "#be185d", 5),
+    ("Services", "☁️", "#2563eb", 6),
+    ("Santé", "♥", "#15803d", 7),
+]
 LABELS = {fr: (fr, en) for fr, en, _, _ in CATEGORIES}
 RULES = (
-    (r"FRANPRIX|E[. ]?LECLERC|MONOP VALMY|BOUCHERIE", GROCERIES),
-    (r"PLAINE CAFE|JAMIE'S DELI|SUNDAY[ *]+PIZZE", LABELS["Restaurant"]),
+    (r"INTERMARCHE|FRANPRIX|E[. ]?LECLERC|MONOP VALMY|BOUCHERIE", GROCERIES),
+    (r"PLAINE CAFE|JAMIE'S DELI|SUNDAY[ *]+PIZZE", ("Sorties au restaurant", "Restaurants and cafés")),
     (r"TRAINLINE|RHONEXPRESS", LABELS["Transport"]),
+    (r"PHARMACIE", ("Santé", "Health")),
+    (r"CINEMA", ("Loisirs", "Entertainment")),
     (r"ANIMALIS", ("Pets",)),
     (r"LUSH", ("Personal care",)),
     (r"(?:MGP\*)?VINTED|MUJI", LABELS["Shopping"]),
-    (r"PRET IMMOBILIER ECH", LABELS["Crédit immobilier"]),
-    (r"FREE (?:TELECOM|MOBILE)", LABELS["Téléphone et internet"]),
-    (r"COTISATION MENSUELLE CARTE", LABELS["Frais bancaires"]),
-    (r"RETRAIT DU", LABELS["Retrait d'espèces"]),
+    (r"PRET IMMOBILIER ECH", ("Mortgage",)),
+    (r"FREE (?:TELECOM|MOBILE)", ("Services", "Phone and internet")),
+    (r"COTISATION MENSUELLE CARTE", ("Bank fees",)),
+    (r"RETRAIT DU", ("Cash withdrawal",)),
 )
 TRANSFER = re.compile(r"^VIR(?:EMENT)?\b")
 INTERMEDIARY = re.compile(r"^(PAYPAL|SWILE|SUMUP)\b")

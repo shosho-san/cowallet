@@ -18,7 +18,8 @@ def update_french_catalog(conn, app_lang):
 
     renames = {
         "Courses alimentaires": "Alimentation",
-        "Restaurants et cafés": "Restaurant",
+        "Restaurants et cafés": "Sorties au restaurant",
+        "Restaurant": "Sorties au restaurant",
         "Transports": "Transport",
         "Prêt immobilier": "Crédit immobilier",
         "Assurances": "Assurance",
@@ -35,6 +36,13 @@ def update_french_catalog(conn, app_lang):
         for old, new in renames.items():
             if old in names:
                 rename_category(conn, group_id, old, new)
+        # Garder le détail des anciennes affectations, notamment les virements.
+        conn.execute(text("""
+            UPDATE categories SET archived=1 WHERE group_id=:g AND name IN (
+                'Crédit immobilier', 'Assurance', 'Retrait d''espèces', 'Téléphone et internet',
+                'Frais bancaires', 'Virements internes', 'Location'
+            )
+        """), {"g": group_id})
         for name, icon, color, order in FRENCH_CATALOG:
             params = {"g": group_id, "name": name, "icon": icon, "color": color, "ord": order}
             existing = conn.execute(text("""
