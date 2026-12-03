@@ -215,7 +215,7 @@ export default function BankImportPage() {
       </div>
 
       {selected.size > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 px-4 pb-safe pt-3 z-10">
+        <div className="fixed above-nav-tight inset-x-0 lg:bottom-0 lg:left-64 bg-white border-t border-slate-100 px-4 py-3 lg:pb-safe z-10">
           <div className="max-w-2xl mx-auto">
             <button
               onClick={handleImport}
