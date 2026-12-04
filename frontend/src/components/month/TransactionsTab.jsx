@@ -1,3 +1,4 @@
+import AccountTags from './AccountTags'
 import CategoryIcon from '../CategoryIcon'
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -318,9 +319,8 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                           {tx.category ?? t('month_detail.to_categorize_chip')}
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.6} stroke="currentColor" className="w-3 h-3" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" /></svg>
                         </span>
-                        {(tx.bank_display_name || tx.source_provider) && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800">{tx.bank_display_name || tx.source_provider}</span>}
-                        {tx.purchase && tx.effective_type === 'shared' && !tx.is_joint_account && <span className="rounded-full bg-emerald-50 px-2 text-xs text-emerald-800">{t('repay.shared')}</span>}
-                        {owner && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-800">{owner}</span>}
+                        <AccountTags bank={tx.bank_display_name || tx.source_provider} owner={owner}
+                          shared={tx.purchase && tx.effective_type === 'shared' && !tx.is_joint_account} t={t} />
                         {kind === 'debit' && <span className="text-xs text-slate-500">{t('month_detail.tx_debit')}</span>}
                       </span>
                     </span>

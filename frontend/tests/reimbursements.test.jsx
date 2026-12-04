@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import ReimbursementsTab from '../src/components/month/ReimbursementsTab'
@@ -29,5 +29,23 @@ it('records a partial payment between the actual group members in cents', async 
   fireEvent.change(screen.getByLabelText(/Montant versé/), { target: { value: '100,01' } })
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer', exact: true }))
   await waitFor(() => expect(record).toHaveBeenCalledWith(expect.objectContaining({ debtor: 34, currency: 'EUR', cents: 10001 })))
+  vi.restoreAllMocks()
+})
+
+it('shows the merchant, account tags and repayment status on the purchase link', async () => {
+  vi.spyOn(api, 'reimbursements').mockResolvedValue({ members: { 19: 'Alex', 34: 'Sam' },
+    first: 19, second: 34, balance: 6200, global_balance: 6200, opening: 0, shares: [6200, 6200],
+    advances: [12400, 0], transfers: [], payments: [], refunds: [], purchases: [
+      { id: 8, month_id: 2, label: 'CARTE 123456 CB LIBRAIRIE 30/11/26 CBLM NOM COMPLET',
+        category: 'Shopping', bank_display_name: 'Compte courses', payer: 19, state: 'due',
+        date: '2026-12-01', percent: 50, net: 12400, remaining: 6200 },
+    ] })
+  render(<MemoryRouter><ReimbursementsTab month={{ id: 2, year: 2026, month: 12, label: 'Décembre' }} /></MemoryRouter>)
+  const link = await screen.findByRole('link', { name: /LIBRAIRIE/ })
+  expect(link).toHaveAttribute('href', '/months/2?tab=transactions&transaction=8')
+  for (const tag of ['Shopping', 'Compte courses', 'Alex', 'Commun', 'À rembourser']) {
+    expect(within(link).getByText(tag)).toBeVisible()
+  }
+  expect(link).not.toHaveTextContent('CBLM')
   vi.restoreAllMocks()
 })

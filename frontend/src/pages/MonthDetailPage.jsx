@@ -215,7 +215,7 @@ export default function MonthDetailPage() {
           <MonthTabs activeTab={activeTab} setActiveTab={setActiveTab} uncategorized={uncategorized} />
 
           {activeTab === 'reimbursements' && <Suspense fallback={<p role="status">…</p>}>
-            <ReimbursementsTab key={month.id} month={month} />
+            <ReimbursementsTab key={month.id} month={month} categoriesMap={categoriesMap} />
           </Suspense>}
           {activeTab === 'transactions' && (
             <Suspense fallback={<div role="status" aria-busy="true" className="min-h-24 flex justify-center items-center"><span className="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin" /></div>}><TransactionsTab

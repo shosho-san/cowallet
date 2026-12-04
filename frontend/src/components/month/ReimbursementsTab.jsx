@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import AccountTags from './AccountTags'
+import CategoryIcon from '../CategoryIcon'
+import { transactionListLabel } from './transactions'
 import { api } from '../../api'
 import { useFmt } from '../../hooks/useFmt'
 
 const control = 'block w-full min-w-0 min-h-11 rounded-xl border bg-white px-3 text-sm'
 const button = 'min-h-11 rounded-xl border border-violet-200 px-3 text-sm font-semibold text-violet-800'
 
-export default function ReimbursementsTab({ month }) {
+export default function ReimbursementsTab({ month, categoriesMap }) {
   const { t } = useTranslation()
   const fmt = useFmt()
   const [data, setData] = useState(null)
@@ -128,8 +131,19 @@ export default function ReimbursementsTab({ month }) {
       {data.purchases.length === 0 && <p className="text-sm text-slate-600">{msg('noPurchases')}</p>}
       {data.purchases.map(p => <Link key={p.id} to={'/months/' + p.month_id + '?tab=transactions&transaction=' + p.id}
         className="block py-2 border-b last:border-0 text-sm break-words">
-        <strong>{p.label}</strong> · {money(p.net)} · {members[p.payer]}<br />
-        {p.date} · {p.percent}/{100-p.percent} · {msg(p.state)} · {msg('left')} {money(p.remaining)}
+        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <strong className="min-w-0">{transactionListLabel({ description: p.label }) || t('month_detail.missing_merchant')}</strong>
+          <strong className="whitespace-nowrap tabular-nums">{money(p.net)}</strong>
+        </span>
+        <span className="my-1 flex flex-wrap items-center gap-1">
+          <span className="inline-flex max-w-full items-center gap-1 rounded-full border bg-slate-50 px-2 py-0.5 text-xs">
+            {p.category && <CategoryIcon compact name={p.category} category={categoriesMap?.get(p.category)} />}
+            {p.category || t('month_detail.to_categorize_chip')}
+          </span>
+          <AccountTags bank={p.bank_display_name} owner={members[p.payer]} shared t={t} />
+          <span className="rounded-full border px-2 py-0.5 text-xs">{msg(p.state)}</span>
+        </span>
+        <span className="text-slate-600">{p.date} · {p.percent}/{100-p.percent} · {msg('left')} {money(p.remaining)}</span>
         {p.offset > 0 && <span className="block text-xs text-slate-600">{msg('offset')} · {money(p.offset)}</span>}
       </Link>)}
       {data.refunds.map(r => <p key={r.id} className="text-sm">{msg('merchantRefund')} · −{money(r.cents)}</p>)}
