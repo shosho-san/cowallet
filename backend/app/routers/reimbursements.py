@@ -185,7 +185,7 @@ def refund_candidates(ledger, credit):
 
 @router.get("/refunds/{credit_id}/candidates")
 def refundable(credit_id: int, db: DB, group: Household):
-    ledger = Ledger(db, group)
+    ledger = Ledger(db, group, transaction_id=credit_id)
     if credit_id not in ledger.rows:
         raise HTTPException(404, "Transaction not found")
     return refund_candidates(ledger, ledger.rows[credit_id])
@@ -194,7 +194,7 @@ def refundable(credit_id: int, db: DB, group: Household):
 @router.put("/refunds/{credit_id}")
 def refund(credit_id: int, body: Association, db: DB, group: Household, actor: Actor):
     lock(db, group)
-    ledger = Ledger(db, group)
+    ledger = Ledger(db, group, transaction_id=credit_id)
     credit = ledger.rows.get(credit_id)
     if not credit:
         raise HTTPException(404, "Transaction not found")

@@ -77,7 +77,7 @@ def search(
     transactions = []
     info = {}
     if kind in ("all", "transactions"):
-        info = Ledger(db, group).metadata()
+        info = Ledger(db, group, month_id=month_id, all_rows=month_id is None).metadata()
         for tx in db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(month_ids)).all():
             month = months[tx.month_id]
             amount = abs(float(tx.amount or 0))

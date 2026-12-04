@@ -517,7 +517,7 @@ def get_month_transactions(
         .join(models.BankConnection).filter(models.BankConnection.user_id.in_(list(members)),
                                            models.BankConnection.display_name.isnot(None)).all())
     prefs = account_profiles.preferences(db, group)
-    expense_info = Ledger(db, group).metadata()
+    expense_info = Ledger(db, group, month_id=month_id).metadata()
     transfers = transfer_matching.candidates(db, group.id) if any(
         tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
     matches = paypal_matching.candidates(db, group.id) if any(

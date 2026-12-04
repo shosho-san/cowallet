@@ -2,6 +2,7 @@
 from datetime import date
 from types import SimpleNamespace
 
+from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 
 from . import account_profiles, models, transfer_matching
@@ -25,7 +26,7 @@ def dates_match(first, second):
 
 
 class Ledger:
-    def __init__(self, db, group):
+    def __init__(self, db, group, *, month_id=None, transaction_id=None, all_rows=False):
         self.group = group
         self.members = {u.id: u.get_display_name() for u in (group.user1, group.user2) if u}
         assigned = {o.provider_key: o.user_id for o in db.query(models.BankOwner).filter_by(group_id=group.id)
@@ -44,6 +45,14 @@ class Ledger:
         self.transfers = {}
         rows = (db.query(models.BankTransaction).join(models.Month).options(joinedload(models.BankTransaction.month))
                 .filter(models.Month.group_id == group.id))
+        if not all_rows:
+            tx = models.BankTransaction
+            conditions = [tx.expense_type == "shared", tx.refund_for.isnot(None), tx.transfer_id.isnot(None)]
+            if month_id is not None:
+                conditions.append(tx.month_id == month_id)
+            if transaction_id is not None:
+                conditions.append(tx.id == transaction_id)
+            rows = rows.filter(or_(*conditions))
         for tx in rows:
             self.rows[tx.id] = tx
             source = profile(tx)
