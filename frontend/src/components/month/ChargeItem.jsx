@@ -6,7 +6,7 @@ import { cleanAmountInput, parseAmount } from '../../utils/amount'
 export default function ChargeItem({ charge, onTap, onSwipeDelete, config, suiviMode, actualValue, onActualChange }) {
   const { t } = useTranslation()
   const fmt = useFmt()
-  const paidBy = charge.paid_by === 1 ? config?.user1_username : charge.paid_by === 2 ? config?.user2_username : null
+  const paidBy = charge.paid_by != null && charge.paid_by === config?.user1_id ? config?.user1_username : charge.paid_by != null && charge.paid_by === config?.user2_id ? config?.user2_username : null
 
   if (suiviMode) {
     const parsed = actualValue !== '' && !isNaN(parseAmount(actualValue)) ? parseAmount(actualValue) : null

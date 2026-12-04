@@ -4,6 +4,7 @@ import unicodedata
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from ..settlements import Ledger
 from ..database import get_db
 from .. import models
 from ..auth import get_current_group
@@ -11,6 +12,7 @@ from .months import effective_amount
 
 router = APIRouter(prefix="/search", tags=["search"])
 LIMIT = 50
+STATE_LABELS = {"settled": "remboursé settled", "partial": "partiellement remboursé partial", "due": "à rembourser due"}
 
 
 def _fold(value) -> str:
@@ -74,12 +76,16 @@ def search(
         charges.sort(key=lambda c: (months[c.month_id].year, months[c.month_id].month, c.id), reverse=True)
 
     transactions = []
+    info = {}
     if kind in ("all", "transactions"):
+        info = Ledger(db, group, month_id=month_id, all_rows=month_id is None).metadata()
         for tx in db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(month_ids)).all():
             month = months[tx.month_id]
             amount = abs(float(tx.amount or 0))
+            tag = info[tx.id]
             fields = (
-                tx.description, tx.detail, tx.note, tx.category, tx.account_name,
+                ("commun shared" if tag["effective_type"] == "shared" else "personnel personal") if tag["purchase"] else "",
+                tag["payer_name"], STATE_LABELS.get(tag.get("state")), tx.description, tx.detail, tx.note, tx.category, tx.account_name,
                 tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
                 tx.source_provider, tx.date, tx.purchase_date, month.label, amount,
             )
@@ -99,6 +105,8 @@ def search(
         "transactions": [{
             "id": tx.id, "description": tx.description, "amount": tx.amount, "date": tx.date,
             "category": tx.category, "note": tx.note, "month_id": tx.month_id,
+            "expense_type": info[tx.id]["effective_type"] if info[tx.id]["purchase"] else None,
+            "payer": info[tx.id]["payer_name"], "state": info[tx.id].get("state"),
             "month_label": months[tx.month_id].label,
         } for tx in transactions[:LIMIT]],
         "total": len(charges) + len(transactions),

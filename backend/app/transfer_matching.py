@@ -63,7 +63,8 @@ def merge(db, debit, credit):
     debit.transfer_id = credit.saltedge_id
     debit.transfer = dict(amount=debit.amount, account=account(credit), date=credit.date,
                           description=credit.description, detail=credit.detail, bank_details=credit.bank_details,
-                          credit_provider=credit.source_provider, credit_user_id=credit.source_user_id)
+                          credit_account_key=credit.source_account_key, credit_account_name=credit.account_name,
+                          credit_currency=currency(credit), credit_provider=credit.source_provider, credit_user_id=credit.source_user_id)
     debit.budget_detail = debit.budget_detail or credit.budget_detail
     debit.is_refund = False
     debit.amount = 0

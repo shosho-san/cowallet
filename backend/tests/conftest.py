@@ -17,7 +17,7 @@ from app.models import RegistrationSlot
 from app.registration import initialize_slots
 from app.limiter import limiter
 from fastapi import APIRouter
-from app.routers import auth, users, groups, months, charges, budget, categories, payment_methods
+from app.routers import bank, search, reimbursements, auth, users, groups, months, charges, budget, categories, payment_methods
 
 TEST_DATABASE_URL = "sqlite:///:memory:"
 
@@ -27,6 +27,9 @@ def _make_app(session):
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     api = APIRouter(prefix="/api")
+    api.include_router(bank.router)
+    api.include_router(search.router)
+    api.include_router(reimbursements.router)
     api.include_router(auth.router)
     api.include_router(users.router)
     api.include_router(groups.router)

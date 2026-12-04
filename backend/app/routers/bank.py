@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
+from . import reimbursements
+from ..settlements import Ledger
 from ..database import get_db
 from .. import account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
@@ -89,7 +91,7 @@ class ImportTransactionsRequest(BaseModel):
     month_id:     int
     transactions: List[TransactionImportItem]
 
-class CategorizeRequest(BaseModel):
+class CategorizeRequest(reimbursements.ExpenseEdit):
     is_refund: bool = False
     budget_detail: Optional[Annotated[str, Field(max_length=60)]] = None
     counterpart_account: Optional[Annotated[str, Field(max_length=100)]] = None
@@ -515,6 +517,7 @@ def get_month_transactions(
         .join(models.BankConnection).filter(models.BankConnection.user_id.in_(list(members)),
                                            models.BankConnection.display_name.isnot(None)).all())
     prefs = account_profiles.preferences(db, group)
+    expense_info = Ledger(db, group, month_id=month_id).metadata()
     transfers = transfer_matching.candidates(db, group.id) if any(
         tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
     matches = paypal_matching.candidates(db, group.id) if any(
@@ -522,6 +525,7 @@ def get_month_transactions(
     ) else {}
     return [
         {
+            **expense_info[tx.id],
             "id":           tx.id,
             "saltedge_id":  tx.saltedge_id,
             "date":         tx.date,
@@ -657,7 +661,11 @@ def categorize_transaction(
     body:  CategorizeRequest,
     db:    Session       = Depends(get_db),
     group: models.Group  = Depends(get_current_group),
+    actor: models.User = Depends(get_current_user),
 ):
+    fields = body.model_dump(include={"expense_type", "expense_share"}, exclude_unset=True)
+    if fields:
+        reimbursements.lock(db, group)
     group_month_ids = db.query(models.Month.id).filter_by(group_id=group.id).subquery()
     tx = db.query(models.BankTransaction).filter(
         models.BankTransaction.id == tx_id,
@@ -665,6 +673,8 @@ def categorize_transaction(
     ).first()
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found")
+    if fields:
+        reimbursements.edit(db, group, actor, tx, fields)
     sent = body.model_fields_set
     category = body.category if "category" in sent else tx.category
     role = category_group(category)

@@ -51,7 +51,7 @@ def preferences(db, group):
     return {p.account_key: p for p in db.query(models.BankAccountProfile).filter_by(group_id=group.id)}
 
 
-def display(tx, identified, prefs, assigned, members, bank_names):
+def display(tx, identified, prefs, assigned, members, bank_names, use_import_owner=True):
     sig = signature(tx.source_user_id, tx.source_provider, tx.account_name)
     keys = identified.get(sig, set())
     key = tx.source_account_key or (next(iter(keys)) if len(keys) == 1 else legacy_key(sig))
@@ -59,6 +59,6 @@ def display(tx, identified, prefs, assigned, members, bank_names):
     profile = pref.profile if pref else "auto"
     joint = profile == "joint" or (profile == "auto" and " ".join(sig[2].split()) in
                                     {"compte joint", "compte commun", "lcl compte commun", "lcl compte joint"})
-    owner = members.get(int(profile)) if profile.isdigit() else assigned.get(" ".join(sig[1].split())) or members.get(sig[0])
+    owner = members.get(int(profile)) if profile.isdigit() else assigned.get(" ".join(sig[1].split())) or (members.get(sig[0]) if use_import_owner else None)
     return {"is_joint_account": joint, "user_tag": None if joint else owner,
             "bank_display_name": pref.nickname if pref and pref.nickname else bank_names.get(key) or tx.source_provider}

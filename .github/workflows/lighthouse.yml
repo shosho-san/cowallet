@@ -30,10 +30,18 @@ jobs:
           curl -fsS http://127.0.0.1:8000/bank/callback | grep 'id="root"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/missing.js)" = 404
       - run: npx --yes --package=@lhci/cli@0.15.1 lhci autorun
+      - name: Exercise personal repayments on a narrow Android viewport
+        id: mobile
+        run: |
+          echo "stage=install-browser-driver" >> "$GITHUB_OUTPUT"
+          npm install --prefix "$RUNNER_TEMP/mobile-tests" --no-audit --no-fund playwright-core@1.58.2
+          echo "stage=seed-database" >> "$GITHUB_OUTPUT"
+          docker exec -i cowallet-lighthouse python - < .github/scripts/seed-repayment-smoke.py > "$RUNNER_TEMP/mobile-session.json"
+          NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node frontend/tests/mobile-repayments.cjs "$RUNNER_TEMP/mobile-session.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lighthouse-report
+          name: lighthouse-report${{ steps.mobile.outcome == 'failure' && format('-{0}', steps.mobile.outputs.stage) || '' }}
           path: .lighthouseci/
           include-hidden-files: true
       - if: always()

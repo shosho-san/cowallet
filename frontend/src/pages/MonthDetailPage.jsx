@@ -12,6 +12,7 @@ import TransferButton from '../components/month/TransferButton'
 import MonthHeader from '../components/month/MonthHeader'
 import MonthTabs from '../components/month/MonthTabs'
 import ChargesTab from '../components/month/ChargesTab'
+const ReimbursementsTab = lazy(() => import('../components/month/ReimbursementsTab'))
 const TransactionsTab = lazy(() => import('../components/month/TransactionsTab'))
 import ChargeOptionsSheet from '../components/month/ChargeOptionsSheet'
 import DeleteMonthSheet from '../components/month/DeleteMonthSheet'
@@ -27,7 +28,10 @@ export default function MonthDetailPage() {
   const { config }     = useAuth()
   const { categoriesMap, categories } = useCategoriesMap()
 
-  const [activeTab, setActiveTab]   = useState(searchParams.get('tab') === 'transactions' ? 'transactions' : 'charges')
+  const activeTab = searchParams.get('tab') || 'charges'
+  function setActiveTab(tab) {
+    setSearchParams({ tab }, { replace: true })
+  }
   const [month, setMonth]           = useState(null)
   const [months, setMonths]         = useState([])
   const [bva,   setBva]             = useState(null)
@@ -210,9 +214,12 @@ export default function MonthDetailPage() {
           {/* Onglets */}
           <MonthTabs activeTab={activeTab} setActiveTab={setActiveTab} uncategorized={uncategorized} />
 
+          {activeTab === 'reimbursements' && <Suspense fallback={<p role="status">…</p>}>
+            <ReimbursementsTab key={month.id} month={month} />
+          </Suspense>}
           {activeTab === 'transactions' && (
             <Suspense fallback={<div role="status" aria-busy="true" className="min-h-24 flex justify-center items-center"><span className="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin" /></div>}><TransactionsTab
-              monthId={id}
+              key={id} monthId={id}
               month={month}
               bva={bva}
               onBvaChange={setBva}

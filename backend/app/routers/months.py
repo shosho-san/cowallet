@@ -46,8 +46,8 @@ def compute_totals(month: models.Month) -> dict:
     user1_due = round(total * month.user1_share / 100, 2)
     user2_due = round(total - user1_due, 2)
 
-    user1_advanced = sum(effective_amount(c) for c in month.charges if c.paid_by == 1)
-    user2_advanced = sum(effective_amount(c) for c in month.charges if c.paid_by == 2)
+    user1_advanced = sum(effective_amount(c) for c in month.charges if c.paid_by is not None and c.paid_by == month.group.user1_id)
+    user2_advanced = sum(effective_amount(c) for c in month.charges if c.paid_by is not None and c.paid_by == month.group.user2_id)
 
     return {
         "total": total,
