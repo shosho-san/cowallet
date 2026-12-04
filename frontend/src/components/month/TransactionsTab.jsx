@@ -19,6 +19,8 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   const [loadError,    setLoadError] = useState(false)
   const [applying, setApplying] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [expenseFilters, setExpenseFilters] = useState({})
+  const [selection, setSelection] = useState(null)
   const [openTx,       setOpenTx] = useState(null)
   const [filter,       setFilter] = useState('all')   // 'all' | 'todo'
   const [showBva,      setShowBva] = useState(false)
@@ -138,8 +140,19 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   )
 
   const todo = transactions.filter(tx => !tx.category).length
-  const shown = cat ? transactions.filter(tx => tx.category === cat)
+  const baseRows = cat ? transactions.filter(tx => tx.category === cat)
     : filter === 'todo' ? transactions.filter(tx => !tx.category) : transactions
+  const shown = baseRows.filter(tx => Object.entries(expenseFilters).every(([key, value]) => !value || String(tx[key]) === value))
+  const payers = [...new Map(transactions.filter(tx => tx.payer_id).map(tx => [tx.payer_id, tx.payer_name])).entries()]
+  async function classify(type) {
+    const ids = shown.filter(tx => selection.includes(tx.id)).map(tx => tx.id)
+    if (!ids.length) return
+    setApplying(true)
+    try { await api.classifyExpenses(ids, type); setSelection(null); setFeedback(''); await load() }
+    catch { setFeedback(t('month_detail.update_failed')) }
+    finally { setApplying(false) }
+  }
+  const visibleSelected = selection && shown.filter(tx => selection.includes(tx.id))
   const catRow   = cat ? bva?.rows.find(r => r.category === cat) : null
   const catTotal = Math.round(shown.reduce((s, tx) => s + tx.amount, 0) * 100) / 100
   const catColor = cat ? (categoriesMap.get(cat)?.color ?? '#94a3b8') : null
@@ -223,6 +236,28 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </button>
       </div>
 
+      {transactions.length > 0 && <details className="bg-white border rounded-xl px-3 py-2">
+        <summary className="min-h-8 cursor-pointer font-medium text-sm">{t('repay.filters')}</summary>
+        <div className="grid gap-2 pt-2 sm:grid-cols-3">
+          {[
+            ['effective_type', 'type', ['personal', 'shared'].map(k => [k, t('repay.' + k)])],
+            ['payer_id', 'payer', payers],
+            ['state', 'state', ['due', 'partial', 'settled'].map(k => [k, t('repay.' + k)])],
+          ].map(([field, label, options]) => <label key={field} className="min-w-0 text-sm">{t('repay.' + label)}
+            <select className="block w-full min-h-11 rounded-xl border px-2" value={expenseFilters[field] || ''}
+              onChange={e => setExpenseFilters(old => ({ ...old, [field]: e.target.value }))}>
+              <option value="">{t('repay.all')}</option>
+              {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select></label>)}
+        </div>
+        <button className="min-h-11 text-sm font-semibold text-violet-800" onClick={() => setSelection(selection ? null : [])}>
+          {t(selection ? 'month_detail.cancel' : 'repay.select')}</button>
+      </details>}
+      {selection && <fieldset disabled={applying} className="flex flex-wrap gap-2 text-sm">
+        <button className="min-h-11 px-2 border rounded-xl" onClick={() => setSelection(shown.filter(tx => tx.purchase).map(tx => tx.id))}>{t('repay.selectAll')}</button>
+        {['shared', 'personal'].map(k => <button key={k} className="min-h-11 rounded-xl bg-violet-50 px-3 disabled:opacity-50"
+          disabled={!visibleSelected.length} onClick={() => classify(k)}>{t('repay.mark_' + k)} ({visibleSelected.length})</button>)}
+      </fieldset>}
       {/* Catégorie filtrée : combien, et où on en est par rapport au prévu */}
       {cat && transactions.length > 0 && (
         <p className="px-1 text-sm text-slate-600 tabular-nums">
@@ -257,8 +292,11 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                 const owner = tx.is_joint_account ? t('month_detail.joint_account_tag') : tx.user_tag || tx.card_owner
                 const kind = txKind(tx)
                 return (
-                  <button key={tx.id} onClick={() => setOpenTx(tx)}
+                  <button key={tx.id} aria-pressed={selection ? selection.includes(tx.id) : undefined}
+                    disabled={Boolean(selection && !tx.purchase)}
+                    onClick={() => selection ? setSelection(old => old.includes(tx.id) ? old.filter(id => id !== tx.id) : [...old, tx.id]) : setOpenTx(tx)}
                     className={`w-full px-4 py-3 flex items-start gap-3 text-left transition active:bg-violet-50 ${tx.category ? '' : 'bg-amber-50/40'}`}>
+                    {selection && tx.purchase && <span aria-hidden="true">{selection.includes(tx.id) ? '☑' : '☐'}</span>}
                     <span className="flex-1 min-w-0 space-y-1.5">
                       <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{title || t('month_detail.missing_merchant')}</span>
                       {tx.transfer && <span className="block text-xs text-slate-600">{tx.account_name || tx.source_provider} → {tx.transfer.account}</span>}
@@ -281,6 +319,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.6} stroke="currentColor" className="w-3 h-3" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" /></svg>
                         </span>
                         {(tx.bank_display_name || tx.source_provider) && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800">{tx.bank_display_name || tx.source_provider}</span>}
+                        {tx.purchase && tx.effective_type === 'shared' && !tx.is_joint_account && <span className="rounded-full bg-emerald-50 px-2 text-xs text-emerald-800">{t('repay.shared')}</span>}
                         {owner && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-800">{owner}</span>}
                         {kind === 'debit' && <span className="text-xs text-slate-500">{t('month_detail.tx_debit')}</span>}
                       </span>
@@ -305,7 +344,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </div>
       )}
 
-      <TransactionSheet onManualLink={(id, mode) => matchTransaction(id, (source, target) => api.linkManually(source, target, mode))} onCompletePaypal={completePaypal} onMatchPaypal={id => matchTransaction(id, api.matchPaypal)} onMatchTransfer={id => matchTransaction(id, api.matchTransfer)} tx={openTx} categories={categories} t={t}
+      <TransactionSheet onRefundLinked={async () => { setOpenTx(null); await load() }} onManualLink={(id, mode) => matchTransaction(id, (source, target) => api.linkManually(source, target, mode))} onCompletePaypal={completePaypal} onMatchPaypal={id => matchTransaction(id, api.matchPaypal)} onMatchTransfer={id => matchTransaction(id, api.matchTransfer)} tx={openTx} categories={categories} t={t}
         onClose={() => setOpenTx(null)}
         onSave={fields => handleSave(openTx, fields)}
         onDelete={() => handleDelete(openTx)} />

@@ -60,6 +60,7 @@ def associate(db, group_id, tx_id, other_id, mode):
     else:
         original = {col.name: getattr(other, col.name) for col in other.__table__.columns}
         row.manual_sources.append(models.ManualSource(import_id=other.saltedge_id, original=original))
+        row.absorb_expense(other, db)
         row.absorb_manual_sources(other)
         if not row.category:
             row.category = other.category

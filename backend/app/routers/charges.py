@@ -182,6 +182,8 @@ def add_charge(
     if not month:
         raise HTTPException(status_code=404, detail="Month not found")
 
+    if body.paid_by is not None and body.paid_by not in (group.user1_id, group.user2_id):
+        raise HTTPException(422, "Unknown payer")
     data = body.model_dump(exclude={"total_amount"})
     per_installment = data["amount"]
     if body.total_amount and body.installments_total > 1:
@@ -241,6 +243,8 @@ def update_charge(
     if not charge:
         raise HTTPException(status_code=404, detail="Charge not found")
 
+    if body.paid_by is not None and body.paid_by not in (group.user1_id, group.user2_id):
+        raise HTTPException(422, "Unknown payer")
     old_amount = _effective(charge)
     was_recurring = bool(charge.is_recurring)
     old_values = {f: getattr(charge, f) for f in SERIES_FIELDS}

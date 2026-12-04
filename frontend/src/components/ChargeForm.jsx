@@ -57,7 +57,7 @@ export default function ChargeForm({ open, onClose, onSaved, monthId, charge, co
         paid_by:      charge.paid_by != null ? String(charge.paid_by) : '',
         installments: 1,
         note:         charge.note ?? '',
-      } : { ...EMPTY, paid_by: localStorage.getItem('cowallet_last_paid_by') ?? '' })
+      } : { ...EMPTY, paid_by: [config?.user1_id, config?.user2_id].filter(Boolean).map(String).find(id => id === localStorage.getItem('cowallet_last_paid_by')) ?? '' })
       if (charge && (charge.installments_total ?? 1) > 1) {
         const total = charge.installments_total
         const left  = charge.installments_left
@@ -322,15 +322,15 @@ export default function ChargeForm({ open, onClose, onSaved, monthId, charge, co
           <label className="block text-sm font-medium text-slate-600 mb-2">{t('chargeform.field_paid_by')} <span className="text-slate-400 font-normal">{t('chargeform.field_optional')}</span></label>
           <div className="flex gap-2">
             {[
-              { value: '1', label: config?.user1_username ?? 'User 1' },
-              { value: '2', label: config?.user2_username ?? 'User 2' },
-            ].map(({ value, label }) => (
+              { value: config?.user1_id, label: config?.user1_username ?? 'User 1' },
+              { value: config?.user2_id, label: config?.user2_username ?? 'User 2' },
+            ].filter(member => member.value != null).map(({ value: id, label }) => (
               <button
                 type="button"
-                key={value}
-                onClick={() => set('paid_by', form.paid_by === value ? '' : value)}
+                key={id}
+                onClick={() => set('paid_by', form.paid_by === String(id) ? '' : String(id))}
                 className={`flex-1 py-3 rounded-2xl text-sm font-semibold border-2 transition active:scale-95 capitalize ${
-                  form.paid_by === value
+                  form.paid_by === String(id)
                     ? 'bg-amber-50 text-amber-700 border-amber-300'
                     : 'bg-slate-50 text-slate-500 border-transparent'
                 }`}

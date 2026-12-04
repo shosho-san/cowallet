@@ -1,3 +1,4 @@
+import RefundPurchase from './RefundPurchase'
 import ManualAssociation from './ManualAssociation'
 import BankDetails from '../BankDetails'
 import CategoryIcon from '../CategoryIcon'
@@ -39,27 +40,33 @@ function PaypalRepair({ tx, onComplete, t }) {
 // Une transaction touchée : une note libre (à quoi correspond un prélèvement PayPal), sa catégorie en gros boutons,
 // et sa suppression rangée ici plutôt que sur chaque ligne. La note s'enregistre en fermant la fenêtre ou en
 // choisissant une catégorie, sans bouton à part.
-export default function TransactionSheet({ tx, categories, onCompletePaypal, onManualLink, onMatchPaypal, onMatchTransfer, onSave, onDelete, onClose, t }) {
+export default function TransactionSheet({ tx, categories, onRefundLinked, onCompletePaypal, onManualLink, onMatchPaypal, onMatchTransfer, onSave, onDelete, onClose, t }) {
   const fmt = useFmt()
   const { i18n } = useTranslation()
   const [armed, confirm] = useArm()
+  const [expenseType, setExpenseType] = useState('')
+  const [share, setShare] = useState('')
   const [note, setNote] = useState('')
   const [professional, setProfessional] = useState(false)
   const [refund, setRefund] = useState(false)
   const [detail, setDetail] = useState('')
   const [counterpart, setCounterpart] = useState('')
   useEffect(() => {
+    setExpenseType(tx?.expense_type || '')
+    setShare(tx?.expense_share == null ? '' : String(tx.expense_share))
     setRefund(Boolean(tx?.is_refund))
     setDetail(tx?.budget_detail ?? '')
     setCounterpart(tx?.counterpart_account ?? '')
     setNote(tx?.note ?? '')
     setProfessional(Boolean(tx?.is_professional))
-  }, [tx?.id, tx?.note, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
+  }, [tx?.id, tx?.expense_type, tx?.expense_share, tx?.note, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
   const transferOptions = tx.transfer_candidates?.length > 0
   const options = transferOptions ? tx.transfer_candidates : tx.paypal_candidates
   const noteChanged = note.trim() !== (tx.note ?? '')
   const edits = {}
+  if (expenseType !== (tx.expense_type || '')) edits.expense_type = expenseType || null
+  if (share !== String(tx.expense_share ?? '')) edits.expense_share = share === '' ? null : Number(share)
   if (noteChanged) edits.note = note.trim() || null
   if (professional !== Boolean(tx.is_professional)) edits.is_professional = professional
   const selected = categories.find(c => c.name === tx.category)
@@ -92,6 +99,25 @@ export default function TransactionSheet({ tx, categories, onCompletePaypal, onM
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.transfer?.amount ?? tx.amount)}
           </p>
         </div>
+        {tx.purchase && <div className="space-y-2 bg-slate-50 p-3 rounded-xl">
+          <p className="text-xs text-slate-600 break-words">{[tx.bank_display_name, tx.is_joint_account ? t('month_detail.joint_account_tag') : tx.payer_name].filter(Boolean).join(' · ')}</p>
+          <label className="flex flex-wrap gap-2 items-center text-sm font-medium">{t('repay.type')}
+            <select className="max-w-full min-h-11 rounded-xl border px-2" value={expenseType} onChange={e => setExpenseType(e.target.value)}>
+              <option value="">{t('repay.inherit')} · {t('repay.' + (tx.is_joint_account ? 'shared' : 'personal'))}</option>
+              {['personal', 'shared'].map(k => <option key={k} value={k}>{t('repay.' + k)}</option>)}
+            </select></label>
+          {(expenseType === 'shared' || (!expenseType && tx.is_joint_account)) && (tx.eligible ? <>
+            <label className="block text-sm">{t('repay.percent', { name: tx.user1_name })}
+              <input className="ml-2 w-20 min-h-11 rounded-xl border px-2" inputMode="numeric" placeholder={String(tx.month_share)}
+                value={share} onChange={e => { if (/^\d{0,3}$/.test(e.target.value) && Number(e.target.value) <= 100) setShare(e.target.value) }} />
+            </label>
+            {tx.state && <p className="text-sm">{t('repay.' + tx.state)} · {fmt(tx.remaining / 100)} / {fmt(tx.claim / 100)}</p>}
+          </> : <p className="text-xs text-slate-600">{t(tx.is_joint_account ? 'repay.jointExcluded' : 'repay.ineligible')}</p>)}
+          {(edits.expense_type !== undefined || edits.expense_share !== undefined) &&
+            <button type="button" className="min-h-11 px-3 rounded-xl bg-violet-700 text-white" onClick={close}>{t('repay.save')}</button>}
+        </div>}
+        {tx.is_refund && onRefundLinked && <RefundPurchase key={tx.id} tx={tx} t={t}
+          disabled={Object.keys(edits).length > 0} onLinked={onRefundLinked} />}
         <BankDetails details={tx.bank_details} paypal={/^paypal\b/i.test(tx.source_provider || '')} />
         {tx.transfer && <section className="space-y-1">
           <p className="font-semibold">{tx.account_name || tx.source_provider} → {tx.transfer.account}</p>

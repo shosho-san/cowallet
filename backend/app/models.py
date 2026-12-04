@@ -82,6 +82,8 @@ class Group(Base):
     user1           = relationship("User", foreign_keys=[user1_id])
     user2           = relationship("User", foreign_keys=[user2_id])
     months           = relationship("Month", back_populates="group", cascade="all, delete-orphan")
+    repayments = relationship("PersonalRepayment", cascade="all, delete-orphan")
+    settlement_events = relationship("SettlementEvent", cascade="all, delete-orphan")
     categories       = relationship("Category", back_populates="group", cascade="all, delete-orphan")
     payment_methods  = relationship("PaymentMethod", back_populates="group", cascade="all, delete-orphan")
 
@@ -224,6 +226,10 @@ class BankTransaction(Base):
     card_last4    = Column(String, nullable=True)
     purchase_date = Column(String, nullable=True)
 
+    expense_type = Column(String, nullable=True)
+    expense_share = Column(Integer, nullable=True)
+    refund_for = Column(String, nullable=True)  # stable purchase import identifier
+
     source_account_key = Column(String(64))
     source_provider = Column(String)
     source_currency = Column(String)
@@ -236,6 +242,15 @@ class BankTransaction(Base):
 
     month = relationship("Month", back_populates="bank_transactions")
 
+
+    def absorb_expense(self, other, db):
+        if self.expense_type is None:
+            self.expense_type = other.expense_type
+        if self.expense_share is None:
+            self.expense_share = other.expense_share
+        self.refund_for = self.refund_for or other.refund_for
+        db.query(BankTransaction).filter_by(refund_for=other.saltedge_id).update(
+            {BankTransaction.refund_for: self.saltedge_id}, synchronize_session=False)
 
     def absorb_manual_sources(self, other):
         sources = self.manual_sources
@@ -303,3 +318,29 @@ class BankAccountProfile(Base):
     account_key = Column(String(64), primary_key=True)
     nickname = Column(String(80), nullable=False, default="")
     profile = Column(String(24), nullable=False, default="auto")
+
+
+class PersonalRepayment(Base):
+    __tablename__ = "personal_repayments"
+    __table_args__ = (UniqueConstraint("group_id", "request_key"),
+                      UniqueConstraint("group_id", "transfer_key"))
+    id = Column(Integer, primary_key=True)
+    group_id = Column(Integer, ForeignKey("groups.id"), nullable=False, index=True)
+    request_key = Column(String(36), nullable=False)
+    debtor = Column(Integer, ForeignKey("users.id"), nullable=False)
+    recipient = Column(Integer, ForeignKey("users.id"), nullable=False)
+    cents = Column(Integer, nullable=False)
+    date = Column(String(10), nullable=False)
+    currency = Column(String(3), nullable=False)
+    transfer_key = Column(String)
+    voided = Column(Boolean, nullable=False, default=False)
+
+
+class SettlementEvent(Base):
+    __tablename__ = "settlement_events"
+    id = Column(Integer, primary_key=True)
+    group_id = Column(Integer, ForeignKey("groups.id"), nullable=False, index=True)
+    actor = Column(Integer, ForeignKey("users.id"), nullable=False)
+    recorded_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    action = Column(String, nullable=False)
+    details = Column(JSON, nullable=False)

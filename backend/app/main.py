@@ -16,6 +16,8 @@ from .database import engine, get_db
 from . import models
 from .auth import get_current_user_optional
 from .routers import auth, passkeys, months, charges, setup, export, stats, settings, categories, payment_methods, users, groups, budget, push, bank, search
+from .routers import reimbursements
+from .settlement_migration import migrate as migrate_settlements
 from .scheduler import create_scheduler
 from .registration import initialize_slots
 
@@ -381,6 +383,7 @@ with engine.begin() as conn:
         from .category_migration import restore_french_categories
         restore_french_categories(conn, groups.APP_LANG)
 
+    migrate_settlements(conn)
     tx_columns = {row[1] for row in conn.execute(text("PRAGMA table_info(bank_transactions)"))}
     for column, definition in (("is_refund", "BOOLEAN NOT NULL DEFAULT 0"),
                                ("budget_detail", "VARCHAR"), ("counterpart_account", "VARCHAR")):
@@ -440,6 +443,7 @@ api_router.include_router(budget.router)
 api_router.include_router(push.router)
 api_router.include_router(bank.router)
 api_router.include_router(search.router)
+api_router.include_router(reimbursements.router)
 
 app.include_router(api_router)
 
@@ -465,6 +469,8 @@ def get_config(db: Session = Depends(get_db), current_user: models.User = Depend
                 "group_name":          group.name if group.name not in {"My budget", "Notre budget"} else None,
                 "currency":            group.currency,
                 "invite_code":         group.invite_code if group.user2_id is None else None,
+                "user1_id":            group.user1_id,
+                "user2_id":            group.user2_id,
                 "user1_username":      group.user1.get_display_name(),
                 "user1_login":        group.user1.username,
                 "user2_username":      group.user2.get_display_name() if group.user2 else None,

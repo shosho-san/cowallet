@@ -4,6 +4,7 @@ import unicodedata
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from ..settlements import Ledger
 from ..database import get_db
 from .. import models
 from ..auth import get_current_group
@@ -75,11 +76,16 @@ def search(
 
     transactions = []
     if kind in ("all", "transactions"):
+        info = Ledger(db, group).metadata()
         for tx in db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(month_ids)).all():
             month = months[tx.month_id]
             amount = abs(float(tx.amount or 0))
+            tag = info[tx.id]
+            state_labels = {"settled": "remboursé settled", "partial": "partiellement remboursé partial",
+                            "due": "à rembourser due"}
             fields = (
-                tx.description, tx.detail, tx.note, tx.category, tx.account_name,
+                ("commun shared" if tag["effective_type"] == "shared" else "personnel personal"),
+                tag["payer_name"], state_labels.get(tag.get("state")), tx.description, tx.detail, tx.note, tx.category, tx.account_name,
                 tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
                 tx.source_provider, tx.date, tx.purchase_date, month.label, amount,
             )

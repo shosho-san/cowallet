@@ -70,6 +70,7 @@ def merge(db, bank, wallet):
     bank.category = bank.category or wallet.category
     bank.is_professional = bank.is_professional or wallet.is_professional
     bank.note = " · ".join(dict.fromkeys(n for n in (bank.note, wallet.note) if n)) or None
+    bank.absorb_expense(wallet, db)
     bank.absorb_manual_sources(wallet)
     db.delete(wallet)
 

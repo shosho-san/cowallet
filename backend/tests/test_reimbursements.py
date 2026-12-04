@@ -1,0 +1,151 @@
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import create_engine, text
+
+from app import bank_sync, models, paypal_matching, transfer_matching
+from app.auth import create_access_token
+from app.routers import months
+from app.settlement_migration import migrate
+from app.settlements import Ledger
+from .conftest import headers
+
+
+@pytest.fixture
+def household(db):
+    users = [models.User(id=i, username=f"user{i}", password_hash="unused") for i in (19, 34, 57)]
+    db.add_all(users)
+    group = models.Group(user1_id=19, user2_id=34, invite_code="ABCD")
+    other = models.Group(user1_id=57, invite_code="EFGH")
+    november = models.Month(group=group, label="Nov", year=2026, month=11)
+    december = models.Month(group=group, label="Dec", year=2026, month=12)
+    foreign = models.Month(group=other, label="Nov", year=2026, month=11)
+    db.add_all([november, december, foreign])
+    db.flush()
+    for key, profile in [('left', '19'), ('right', '34'), ('joint', 'joint')]:
+        db.add(models.BankAccountProfile(group_id=group.id, account_key=key, profile=profile))
+    db.commit()
+    return group, november, december, foreign, headers(create_access_token(users[0])), headers(create_access_token(users[2]))
+
+
+def booking(db, month, key, amount, account='left', **fields):
+    tx = models.BankTransaction(month=month, saltedge_id=key, amount=amount, account_name=account,
+                                source_account_key=account, source_provider=account, source_currency="EUR",
+                                date=f"2026-{month.month:02}-03", description=fields.pop('description', key), **fields)
+    db.add(tx)
+    db.commit()
+    return tx
+
+
+def payment(amount=10000, **fields):
+    return dict(request_key=str(uuid4()), cents=amount, date="2026-11-03", currency="EUR", debtor=34, **fields)
+
+
+def test_integrated_month_and_carry(client, db, household):
+    g, nov, dec, foreign, auth, outsider = household
+    a = booking(db, nov, "A", 400, note="keep")
+    b = booking(db, nov, "B", 100, "right")
+    booking(db, nov, "shared account", 20, "joint", expense_type="shared")
+    booking(db, nov, "unknown", 800, "unknown", expense_type="shared", source_user_id=19)
+    booking(db, nov, "VIR SEPA", 90, expense_type="shared")
+    booking(db, nov, "personal", 90)
+    db.add(models.Charge(month=nov, label="rent", category="house", amount=40, paid_by=19))
+    db.commit()
+    native = months.compute_totals(nov)
+    assert native["user1_to_receive"] == 20
+    spent = sum(t.amount for t in nov.bank_transactions if t.counts_as_spending)
+    prefix = "/api/reimbursements"
+    url = f"{prefix}/months/{nov.id}"
+    batch = {"expense_type": "shared", "ids": [a.id, b.id]}
+    assert client.patch(prefix+"/expenses", json=batch, headers=outsider).status_code == 404
+    assert client.patch(prefix+"/expenses", json=batch).status_code in (401, 403)
+    assert client.patch(prefix+"/expenses", json=batch, headers=auth).status_code == 200
+    assert client.get(url, headers=outsider).status_code == 404
+    result = client.get(url, headers=auth).json()
+    assert result["advances"] == [40000, 10000] and result["shares"] == [25000, 25000]
+    assert result["balance"] == 15000
+    assert client.patch(prefix+"/expenses", json=dict(batch, expense_share=101), headers=auth).status_code == 422
+    assert client.patch(f"/api/bank/transactions/{a.id}", json={"expense_share": 60}, headers=auth).status_code == 200
+    assert client.get(url, headers=auth).json()["balance"] == 11000
+    client.patch(f"/api/bank/transactions/{a.id}", json={"expense_share": None}, headers=auth)
+    assert a.id in [t['id'] for t in client.get('/api/search?q=commun+user19', headers=auth).json()['transactions']]
+    item = dict(saltedge_id="A", date=a.date, amount=400, description="A", account_name="left")
+    assert bank_sync.add_transactions(db, g, nov, [item])["skipped"] == 1
+    assert (a.note, a.expense_type) == ("keep", "shared")
+    p = payment()
+    assert client.post(prefix+"/payments", json=dict(p, cents=-2), headers=auth).status_code == 422
+    first = client.post(prefix+"/payments", json=p, headers=auth)
+    assert first.status_code == 201
+    assert client.post(prefix+"/payments", json=p, headers=auth).json() == first.json()
+    next_month = client.get(f"{prefix}/months/{dec.id}", headers=auth).json()
+    assert (next_month["opening"], next_month["balance"], next_month["purchases"]) == (5000, 5000, [])
+    assert months.compute_totals(nov) == native
+    assert sum(t.amount for t in nov.bank_transactions if t.counts_as_spending) == spent
+    assert client.get(prefix+"/history", headers=outsider).json() == []
+    db.delete(a)
+    db.commit()
+    assert client.get(url, headers=auth).json()["balance"] == -15000
+
+
+def test_transfers_remain_explicit_and_unique(client, db, household):
+    g, nov, _, _, auth, outsider = household
+    booking(db, nov, "purchase", 400, expense_type="shared")
+    def transfer(key, target):
+        d = booking(db, nov, key, 100, "right", description="VIR")
+        c = booking(db, nov, key+"-in", -100, target, description="VIR")
+        transfer_matching.merge(db, d, c)
+        db.commit()
+        return d.id
+    a, b, joint = transfer("t1", "left"), transfer("t2", "left"), transfer("t3", "joint")
+    base = "/api/reimbursements"
+    assert client.get(base+"/balance", headers=auth).json()["cents"] == 20000
+    p = client.post(base+"/payments", json=payment(), headers=auth).json()["id"]
+    url = base+f"/payments/{p}"
+    assert {t["id"] for t in client.get(url+"/candidates", headers=auth).json()} == {a, b}
+    assert client.put(url+"/association", json={"transaction_id": a}, headers=outsider).status_code == 404
+    assert client.put(url+"/association", json={"transaction_id": joint}, headers=auth).status_code == 409
+    assert client.put(url+"/association", json={"transaction_id": a}, headers=auth).status_code == 200
+    assert client.post(base+"/payments", json=payment(transaction_id=a), headers=auth).status_code == 409
+    assert client.get(base+"/balance", headers=auth).json()["cents"] == 10000
+    assert client.put(url+"/association", json={"transaction_id": None}, headers=auth).status_code == 200
+    assert client.delete(url, headers=auth).status_code == 200
+    assert client.get(base+"/balance", headers=auth).json()["cents"] == 20000
+
+
+def test_refund_profiles_and_paypal(db, client, household):
+    g, nov, dec, _, auth, _ = household
+    wallet = booking(db, nov, "wallet-id", 400, expense_type="shared")
+    bank = booking(db, nov, "bank-id", 400)
+    paypal_matching.merge(db, bank, wallet)
+    db.commit()
+    assert Ledger(db, g).as_of()["balance"] == 20000
+    credit = booking(db, dec, "incoming", -100)
+    url = f"/api/reimbursements/refunds/{credit.id}"
+    assert client.put(url, json={"transaction_id": bank.id}, headers=auth).status_code == 409
+    credit.is_refund = True
+    db.commit()
+    assert client.put(url, json={"transaction_id": bank.id}, headers=auth).status_code == 200
+    report = Ledger(db, g).report(dec)
+    assert (report["opening"], report["advances"], report["balance"]) == (20000, [-10000, 0], 15000)
+    profile = db.query(models.BankAccountProfile).filter_by(group_id=g.id, account_key="left").one()
+    profile.profile = "joint"
+    db.commit()
+    assert Ledger(db, g).as_of()["balance"] == 0
+    assert bank.expense_type == "shared"
+
+
+def test_existing_sqlite_migrates_twice(tmp_path):
+    engine = create_engine("sqlite:///" + str(tmp_path / "existing.db"))
+    with engine.begin() as conn:
+        for stmt in [
+            "CREATE TABLE bank_transactions(id INTEGER PRIMARY KEY, category TEXT, note TEXT, transfer_id TEXT)",
+            "INSERT INTO bank_transactions VALUES(9, 'Food', 'unchanged', 'wire')",
+            "CREATE TABLE groups(id PRIMARY KEY, user1_id, user2_id)", "INSERT INTO groups VALUES(1,19,34)",
+            "CREATE TABLE months(id PRIMARY KEY, group_id)", "INSERT INTO months VALUES(2,1)",
+            "CREATE TABLE charges(id PRIMARY KEY, month_id, paid_by)", "INSERT INTO charges VALUES(3,2,2)",
+        ]:
+            conn.execute(text(stmt))
+        migrate(conn)
+        migrate(conn)
+        assert tuple(conn.execute(text("SELECT * FROM bank_transactions")).one()) == (9,"Food","unchanged","wire",None,None,None)
+        assert conn.execute(text("SELECT paid_by FROM charges")).scalar_one() == 34

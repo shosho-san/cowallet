@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 export default function MonthTabs({ activeTab, setActiveTab, uncategorized }) {
   const { t } = useTranslation()
   return (
-    <div className="flex gap-1 bg-slate-100 p-1 rounded-2xl mb-4">
+    <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-2xl mb-4">
       <button
         aria-pressed={activeTab === 'charges'}
         onClick={() => setActiveTab('charges')}
@@ -32,6 +32,10 @@ export default function MonthTabs({ activeTab, setActiveTab, uncategorized }) {
             {uncategorized}
           </span>
         )}
+      </button>
+      <button aria-pressed={activeTab === 'reimbursements'} onClick={() => setActiveTab('reimbursements')}
+        className="min-h-11 flex-1 px-2 rounded-xl text-sm font-semibold aria-pressed:bg-white aria-pressed:shadow-sm">
+        {t('repay.title')}
       </button>
     </div>
   )

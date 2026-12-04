@@ -174,6 +174,17 @@ export const api = {
   importTransactions:   (data)        => request('/bank/transactions/import', { method: 'POST', body: JSON.stringify(data) })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
   categorizeMonth: mid => request(`/bank/months/${mid}/categorize`, { method: 'POST' }),
+  reimbursements: id => request('/reimbursements/months/' + id),
+  repaymentHistory: month => request('/reimbursements/history?month=' + encodeURIComponent(month)),
+  repaymentCandidates: id => request('/reimbursements/payments/' + id + '/candidates'),
+  recordRepayment: body => request('/reimbursements/payments', { method: 'POST', body: JSON.stringify(body) }),
+  associateRepayment: (id, transaction_id) => request('/reimbursements/payments/' + id + '/association', {
+    method: 'PUT', body: JSON.stringify({ transaction_id }),
+  }),
+  voidRepayment: id => request('/reimbursements/payments/' + id, { method: 'DELETE' }),
+  refundCandidates: id => request('/reimbursements/refunds/' + id + '/candidates'),
+  linkRefund: (id, transaction_id) => request('/reimbursements/refunds/' + id, { method: 'PUT', body: JSON.stringify({ transaction_id }) }),
+  classifyExpenses: (ids, expense_type) => request('/reimbursements/expenses', { method: 'PATCH', body: JSON.stringify({ ids, expense_type }) }),
   getMonthTransactions: (mid)         => request(`/bank/months/${mid}/transactions`),
   categorizeTransaction:(id, cat)     => api.updateTransaction(id, { category: cat }),
   // Seuls les champs envoyés changent : { category }, { note } ou les deux
