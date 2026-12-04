@@ -75,6 +75,7 @@ def search(
         charges.sort(key=lambda c: (months[c.month_id].year, months[c.month_id].month, c.id), reverse=True)
 
     transactions = []
+    info = {}
     if kind in ("all", "transactions"):
         info = Ledger(db, group).metadata()
         for tx in db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(month_ids)).all():
@@ -105,6 +106,8 @@ def search(
         "transactions": [{
             "id": tx.id, "description": tx.description, "amount": tx.amount, "date": tx.date,
             "category": tx.category, "note": tx.note, "month_id": tx.month_id,
+            "expense_type": info[tx.id]["effective_type"] if info[tx.id]["purchase"] else None,
+            "payer": info[tx.id]["payer_name"], "state": info[tx.id].get("state"),
             "month_label": months[tx.month_id].label,
         } for tx in transactions[:LIMIT]],
         "total": len(charges) + len(transactions),

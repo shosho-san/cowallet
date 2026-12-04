@@ -1,4 +1,5 @@
 """Read the household's canonical bank rows and project a separate personal ledger."""
+from datetime import date
 from types import SimpleNamespace
 
 from sqlalchemy.orm import joinedload
@@ -14,6 +15,13 @@ def month_key(month):
 def is_purchase(tx):
     return (tx.amount > 0 and tx.counts_as_spending and not tx.is_refund
             and not transfer_matching.eligible(tx))
+
+
+def dates_match(first, second):
+    try:
+        return abs((date.fromisoformat(first) - date.fromisoformat(second)).days) <= 5
+    except (ValueError, TypeError):
+        return False
 
 
 class Ledger:
@@ -66,7 +74,8 @@ class Ledger:
                                      account_name=name, source_account_key=side.get("credit_account_key"))
             recipient = profile(credit)["user_tag"]
             credit_currency = side.get("credit_currency") or (side.get("bank_details") or {}).get("transaction_amount.currency")
-            if recipient and recipient != payer and (not credit_currency or credit_currency == unit):
+            if (recipient and recipient != payer and dates_match(tx.date, side.get("date"))
+                    and transfer_matching.currency(tx) == unit and (not credit_currency or credit_currency == unit)):
                 self.transfers[tx.id] = dict(id=tx.id, key=tx.saltedge_id, cents=cents(side["amount"]),
                                              debtor=payer, recipient=recipient, currency=unit, date=tx.date,
                                              label=tx.description, account=side.get("account"),
@@ -92,9 +101,18 @@ class Ledger:
         previous = f"{month.year:04}-{month.month-1:02}"
         opening = self.as_of(previous)
         closing = self.as_of(period)
-        payments = [dict(p, allocations=closing["allocations"].get(p["id"], []))
+        labels = {p["key"]: p["label"] for p in closing["purchases"]}
+        payments = [dict(p, allocations=[dict(a, label=labels.get(a["purchase"])) for a in closing["allocations"].get(p["id"], [])])
                     for p in self.payments if p["period"] == period]
         used = {p["transfer_key"] for p in self.payments if not p["voided"]}
+        transfers = []
+        for t in self.transfers.values():
+            if t["key"] in used or t["date"][:7] != period:
+                continue
+            existing = [p["id"] for p in self.payments if not p["voided"] and not p["transfer_key"]
+                        and all(p[k] == t[k] for k in ("debtor", "recipient", "currency", "cents"))
+                        and dates_match(p["date"], t["date"])]
+            transfers.append(dict(t, possible_payments=existing))
         return dict(currency=self.group.currency, members=self.members, first=self.group.user1_id,
                     second=self.group.user2_id, opening=opening["balance"], balance=closing["balance"],
                     global_balance=self.as_of()["balance"],
@@ -102,5 +120,4 @@ class Ledger:
                     shares=[a-b for a,b in zip(closing["shares"], opening["shares"])],
                     purchases=[p for p in closing["purchases"] if p["period"] == period],
                     refunds=[r for r in self.refunds if r["period"] == period],
-                    payments=payments, transfers=[t for t in self.transfers.values() if t["key"] not in used
-                                                  and t["date"][:7] == period])
+                    payments=payments, transfers=transfers)

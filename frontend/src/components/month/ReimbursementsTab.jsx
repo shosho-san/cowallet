@@ -49,15 +49,20 @@ export default function ReimbursementsTab({ month }) {
   })
   function start(mode) {
     requestId.current = crypto.randomUUID()
-    setForm({ mode, debtor: balance < 0 ? first : second, date: period + '-01', amount: '', transfer: '' })
+    setForm({ mode, matched: '', debtor: balance < 0 ? first : second, date: period + '-01', amount: '', transfer: '' })
   }
   function change(key, value) {
     requestId.current = crypto.randomUUID()
-    setForm(old => ({ ...old, [key]: value }))
+    setForm(old => ({ ...old, ...(key === 'transfer' ? { matched: '' } : {}), [key]: value }))
   }
+  const selectedTransfer = data.transfers.find(tx => String(tx.id) === form?.transfer)
   async function submit(e) {
     e.preventDefault()
-    const transfer = data.transfers.find(tx => String(tx.id) === form.transfer)
+    const transfer = selectedTransfer
+    if (transfer && form.matched && form.matched !== 'new') {
+      await run(() => saved(() => api.associateRepayment(Number(form.matched), transfer.id)))
+      return
+    }
     const body = transfer ? { debtor: transfer.debtor, cents: transfer.cents, date: transfer.date, transaction_id: transfer.id } :
       { debtor: Number(form.debtor), cents: Math.round(Number(form.amount.replace(',', '.')) * 100), date: form.date }
     await run(() => saved(() => api.recordRepayment({ ...body, request_key: requestId.current, currency: data.currency })))
@@ -101,6 +106,12 @@ export default function ReimbursementsTab({ month }) {
           <label className="block text-sm">{msg('date')}<input className={control} type="date" required min={period + '-01'}
             max={period + '-' + new Date(month.year, month.month, 0).getDate()} value={form.date} onChange={e => change('date', e.target.value)} /></label>
         </>}
+        {selectedTransfer?.possible_payments?.length > 0 && <label className="block text-sm">{msg('possiblePayment')}
+          <select className={control} required value={form.matched} onChange={e => change('matched', e.target.value)}>
+            <option value="">{msg('choosePayment')}</option>
+            {selectedTransfer.possible_payments.map(id => <option key={id} value={id}>{msg('existingPayment', { id })}</option>)}
+            <option value="new">{msg('separatePayment')}</option>
+          </select></label>}
         <div className="flex flex-wrap gap-2">
           <button className={button} disabled={form.mode === 'bank' ? !form.transfer : !(Number(form.amount.replace(',', '.')) > 0)}>{msg('save')}</button>
           <button className={button} type="button" onClick={() => setForm(null)}>{t('month_detail.cancel')}</button>
@@ -123,6 +134,10 @@ export default function ReimbursementsTab({ month }) {
       <h3 className="font-bold">{msg('payments')}</h3>
       {data.payments.map(p => <div key={p.id} className="py-2 border-b last:border-0 text-sm break-words space-y-1">
         <p>{p.date} · {members[p.debtor]} → {members[p.recipient]} · <strong>{money(p.cents)}</strong> {p.voided && msg('voided')}</p>
+        {p.allocations?.length > 0 && <details>
+          <summary className="py-2 cursor-pointer">{msg('allocated')} · {money(p.allocations.reduce((sum, a) => sum + a.cents, 0))}</summary>
+          {p.allocations.map(a => <p key={a.purchase}>{a.label || a.purchase} · {money(a.cents)}</p>)}
+        </details>}
         {!p.voided && <div className="flex flex-wrap gap-2">
           {p.transfer_key ? <button className={button} onClick={() => run(() => saved(() => api.associateRepayment(p.id, null)))}>{msg('unlink')}</button> :
             <button className={button} onClick={() => run(async () => setChoices({ id: p.id, rows: await api.repaymentCandidates(p.id) }))}>{msg('link')}</button>}
@@ -135,7 +150,10 @@ export default function ReimbursementsTab({ month }) {
       <button className={button} aria-expanded={Boolean(history)} onClick={() => history ? setHistory(null) :
         run(async () => setHistory(await api.repaymentHistory(period)))}>{msg('history')}</button>
       {history?.map(e => <p key={e.id} className="text-sm break-words">{e.at.slice(0, 10)} · {members[e.actor]} · {msg(e.action)}
-        {e.details.cents != null && ' · ' + money(e.details.cents)}</p>)}
+        {e.details.cents != null && ' · ' + money(e.details.cents)}
+        {e.details.label && ' · ' + e.details.label}
+        {Object.hasOwn(e.details.after || {}, 'expense_type') && ' · ' + msg(e.details.after.expense_type || 'inherit')}
+        {Object.hasOwn(e.details.after || {}, 'expense_share') && ' · ' + (e.details.after.expense_share == null ? msg('inherit') : e.details.after.expense_share + '%')}</p>)}
     </fieldset>
   </section>
 }

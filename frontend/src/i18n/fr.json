@@ -1,5 +1,10 @@
 {
   "repay": {
+    "possiblePayment": "Un versement enregistré correspond à ce virement",
+    "choosePayment": "Choisir le versement",
+    "existingPayment": "Associer au versement nº {{id}}",
+    "separatePayment": "Enregistrer un versement distinct",
+    "allocated": "Affecté aux achats",
     "title": "Remboursements",
     "opening": "Solde antérieur",
     "closing": "Reste à rembourser en fin de mois",

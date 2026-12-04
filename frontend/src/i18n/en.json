@@ -1,5 +1,10 @@
 {
   "repay": {
+    "possiblePayment": "An existing payment matches this transfer",
+    "choosePayment": "Choose a payment",
+    "existingPayment": "Link to payment #{{id}}",
+    "separatePayment": "Record a separate payment",
+    "allocated": "Allocated to purchases",
     "title": "Repayments",
     "opening": "Opening balance",
     "closing": "Balance at month end",

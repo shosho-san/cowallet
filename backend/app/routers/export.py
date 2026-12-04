@@ -18,11 +18,7 @@ def export_csv(db: Session = Depends(get_db), group: models.Group = Depends(get_
         models.Month.year, models.Month.month
     ).all()
 
-    # paid_by vaut 1 ou 2 : le rôle dans le groupe, pas un identifiant d'utilisateur
-    def _name(user_id):
-        u = db.query(models.User).filter_by(id=user_id).first() if user_id else None
-        return u.get_display_name() if u else ""
-    payers = {1: _name(group.user1_id), 2: _name(group.user2_id)}
+    payers = {u.id: u.get_display_name() for u in (group.user1, group.user2) if u}
 
     buf = io.StringIO()
     buf.write("\ufeff")  # BOM UTF-8 pour Excel

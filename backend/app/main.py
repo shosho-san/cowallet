@@ -383,7 +383,7 @@ with engine.begin() as conn:
         from .category_migration import restore_french_categories
         restore_french_categories(conn, groups.APP_LANG)
 
-    migrate_settlements(conn)
+    migrate_settlements(conn.exec_driver_sql)
     tx_columns = {row[1] for row in conn.execute(text("PRAGMA table_info(bank_transactions)"))}
     for column, definition in (("is_refund", "BOOLEAN NOT NULL DEFAULT 0"),
                                ("budget_detail", "VARCHAR"), ("counterpart_account", "VARCHAR")):

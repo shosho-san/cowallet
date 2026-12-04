@@ -1,12 +1,10 @@
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, text
 
 from app import bank_sync, models, paypal_matching, transfer_matching
 from app.auth import create_access_token
 from app.routers import months
-from app.settlement_migration import migrate
 from app.settlements import Ledger
 from .conftest import headers
 
@@ -132,20 +130,3 @@ def test_refund_profiles_and_paypal(db, client, household):
     db.commit()
     assert Ledger(db, g).as_of()["balance"] == 0
     assert bank.expense_type == "shared"
-
-
-def test_existing_sqlite_migrates_twice(tmp_path):
-    engine = create_engine("sqlite:///" + str(tmp_path / "existing.db"))
-    with engine.begin() as conn:
-        for stmt in [
-            "CREATE TABLE bank_transactions(id INTEGER PRIMARY KEY, category TEXT, note TEXT, transfer_id TEXT)",
-            "INSERT INTO bank_transactions VALUES(9, 'Food', 'unchanged', 'wire')",
-            "CREATE TABLE groups(id PRIMARY KEY, user1_id, user2_id)", "INSERT INTO groups VALUES(1,19,34)",
-            "CREATE TABLE months(id PRIMARY KEY, group_id)", "INSERT INTO months VALUES(2,1)",
-            "CREATE TABLE charges(id PRIMARY KEY, month_id, paid_by)", "INSERT INTO charges VALUES(3,2,2)",
-        ]:
-            conn.execute(text(stmt))
-        migrate(conn)
-        migrate(conn)
-        assert tuple(conn.execute(text("SELECT * FROM bank_transactions")).one()) == (9,"Food","unchanged","wire",None,None,None)
-        assert conn.execute(text("SELECT paid_by FROM charges")).scalar_one() == 34

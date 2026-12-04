@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import models
+from .. import models, transfer_matching
 from ..auth import get_current_group, get_current_user
 from ..database import get_db
-from ..settlements import Ledger, month_key
+from ..settlements import Ledger, dates_match, month_key
 from ..settlement_math import cents
 
 router = APIRouter(prefix="/reimbursements", tags=["reimbursements"])
@@ -56,7 +56,7 @@ def edit(db, group, actor, row, fields):
     if before != fields:
         for key, value in fields.items():
             setattr(row, key, value)
-        event(db, group, actor, "expense", transaction=row.saltedge_id, before=before, after=fields)
+        event(db, group, actor, "expense", transaction=row.saltedge_id, label=row.description, date=row.date, before=before, after=fields)
 
 
 @router.patch("/expenses")
@@ -90,7 +90,7 @@ def balance(db: DB, group: Household):
 def compatible(payment, transfer):
     return (transfer["debtor"] == payment.debtor and transfer["recipient"] == payment.recipient
             and transfer["currency"] == payment.currency and transfer["cents"] == payment.cents
-            and abs((date.fromisoformat(transfer["date"]) - date.fromisoformat(payment.date)).days) <= 5)
+            and dates_match(transfer["date"], payment.date))
 
 
 def link(db, group, ledger, payment, tx_id):
@@ -180,7 +180,7 @@ def refund_candidates(ledger, credit):
     return [p for p in ledger.purchases if p["payer"] == ledger.info[credit.id]["payer_id"]
             and p["date"] <= credit.date and p["period"] <= month_key(credit.month)
             and p["gross"] - used.get(p["key"], 0) >= -cents(credit.amount)
-            and (credit.source_currency or ledger.group.currency) == ledger.group.currency]
+            and (transfer_matching.currency(credit) or ledger.group.currency) == ledger.group.currency]
 
 
 @router.get("/refunds/{credit_id}/candidates")
