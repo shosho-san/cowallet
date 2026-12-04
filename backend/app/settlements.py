@@ -26,7 +26,7 @@ def dates_match(first, second):
 
 
 class Ledger:
-    def __init__(self, db, group, *, month_id=None, transaction_id=None, all_rows=False):
+    def __init__(self, db, group, *, month_id=None, transaction_id=None, all_rows=False, bank_names=None):
         self.group = group
         self.members = {u.id: u.get_display_name() for u in (group.user1, group.user2) if u}
         assigned = {o.provider_key: o.user_id for o in db.query(models.BankOwner).filter_by(group_id=group.id)
@@ -35,8 +35,11 @@ class Ledger:
         prefs = account_profiles.preferences(db, group)
         member_ids = {uid: uid for uid in self.members}
 
+        if bank_names is None:
+            bank_names = account_profiles.bank_display_names(db, self.members)
+
         def profile(row):
-            return account_profiles.display(row, identified, prefs, assigned, member_ids, {},
+            return account_profiles.display(row, identified, prefs, assigned, member_ids, bank_names,
                                             use_import_owner=False)
         self.rows = {}
         self.info = {}
@@ -70,7 +73,8 @@ class Ledger:
             if eligible and kind == "shared":
                 self.purchases.append(dict(id=tx.id, key=tx.saltedge_id, date=tx.date, month_id=tx.month_id,
                                            period=month_key(tx.month), label=tx.description, payer=payer,
-                                           gross=cents(tx.amount), percent=percent))
+                                           gross=cents(tx.amount), percent=percent, category=tx.category,
+                                           bank_display_name=source["bank_display_name"]))
             if tx.refund_for and tx.is_refund and tx.amount < 0 and not tx.transfer_id and unit == group.currency:
                 self.refunds.append(dict(purchase=tx.refund_for, cents=-cents(tx.amount),
                                          period=month_key(tx.month), payer=payer, id=tx.id))

@@ -513,11 +513,9 @@ def get_month_transactions(
                 owners[digits.strip()] = u.get_display_name()
 
     _, identified = account_profiles.catalog(db, group)
-    bank_names = dict(db.query(models.BankAccount.profile_key, models.BankConnection.display_name)
-        .join(models.BankConnection).filter(models.BankConnection.user_id.in_(list(members)),
-                                           models.BankConnection.display_name.isnot(None)).all())
+    bank_names = account_profiles.bank_display_names(db, members)
     prefs = account_profiles.preferences(db, group)
-    expense_info = Ledger(db, group, month_id=month_id).metadata()
+    expense_info = Ledger(db, group, month_id=month_id, bank_names=bank_names).metadata()
     transfers = transfer_matching.candidates(db, group.id) if any(
         tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
     matches = paypal_matching.candidates(db, group.id) if any(

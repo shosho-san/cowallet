@@ -41,7 +41,8 @@ def payment(amount=10000, **fields):
 
 def test_integrated_month_and_carry(client, db, household):
     g, nov, dec, foreign, auth, outsider = household
-    a = booking(db, nov, "A", 400, note="keep")
+    db.query(models.BankAccountProfile).filter_by(group_id=g.id, account_key="left").one().nickname = "Compte courses"
+    a = booking(db, nov, "A", 400, note="keep", category="Shopping")
     b = booking(db, nov, "B", 100, "right")
     booking(db, nov, "shared account", 20, "joint", expense_type="shared")
     booking(db, nov, "unknown", 800, "unknown", expense_type="shared", source_user_id=19)
@@ -61,6 +62,8 @@ def test_integrated_month_and_carry(client, db, household):
     assert client.patch(prefix+"/expenses", json=batch, headers=auth).status_code == 200
     assert client.get(url, headers=outsider).status_code == 404
     result = client.get(url, headers=auth).json()
+    first_purchase = next(p for p in result["purchases"] if p["id"] == a.id)
+    assert (first_purchase["bank_display_name"], first_purchase["category"], first_purchase["payer"]) == ("Compte courses", "Shopping", 19)
     assert result["advances"] == [40000, 10000] and result["shares"] == [25000, 25000]
     assert result["balance"] == 15000
     assert client.patch(prefix+"/expenses", json=dict(batch, expense_share=101), headers=auth).status_code == 422

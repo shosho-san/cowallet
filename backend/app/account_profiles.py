@@ -51,6 +51,12 @@ def preferences(db, group):
     return {p.account_key: p for p in db.query(models.BankAccountProfile).filter_by(group_id=group.id)}
 
 
+def bank_display_names(db, members):
+    return dict(db.query(models.BankAccount.profile_key, models.BankConnection.display_name)
+                .join(models.BankConnection).filter(models.BankConnection.user_id.in_(list(members)),
+                                                    models.BankConnection.display_name.isnot(None)).all())
+
+
 def display(tx, identified, prefs, assigned, members, bank_names, use_import_owner=True):
     sig = signature(tx.source_user_id, tx.source_provider, tx.account_name)
     keys = identified.get(sig, set())
