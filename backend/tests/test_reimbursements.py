@@ -4,7 +4,7 @@ import pytest
 
 from app import bank_sync, models, paypal_matching, transfer_matching
 from app.auth import create_access_token
-from app.routers import months
+from app.routers import months, stats
 from app.settlements import Ledger
 from .conftest import headers
 
@@ -49,6 +49,7 @@ def test_integrated_month_and_carry(client, db, household):
     booking(db, nov, "personal", 90)
     db.add(models.Charge(month=nov, label="rent", category="house", amount=40, paid_by=19))
     db.commit()
+    stats_before = stats.get_stats(2026, db, g)
     native = months.compute_totals(nov)
     assert native["user1_to_receive"] == 20
     spent = sum(t.amount for t in nov.bank_transactions if t.counts_as_spending)
@@ -77,6 +78,7 @@ def test_integrated_month_and_carry(client, db, household):
     assert client.post(prefix+"/payments", json=p, headers=auth).json() == first.json()
     next_month = client.get(f"{prefix}/months/{dec.id}", headers=auth).json()
     assert (next_month["opening"], next_month["balance"], next_month["purchases"]) == (5000, 5000, [])
+    assert stats.get_stats(2026, db, g) == stats_before
     assert months.compute_totals(nov) == native
     assert sum(t.amount for t in nov.bank_transactions if t.counts_as_spending) == spent
     assert client.get(prefix+"/history", headers=outsider).json() == []

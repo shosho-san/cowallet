@@ -49,7 +49,11 @@ export default function ReimbursementsTab({ month }) {
   })
   function start(mode) {
     requestId.current = crypto.randomUUID()
-    setForm({ mode, matched: '', debtor: balance < 0 ? first : second, date: period + '-01', amount: '', transfer: '' })
+    const now = new Date()
+    const day = now.getFullYear() === month.year && now.getMonth() + 1 === month.month
+      ? now.getDate() : new Date(month.year, month.month, 0).getDate()
+    setForm({ mode, matched: '', debtor: balance < 0 ? first : second,
+      date: period + '-' + String(day).padStart(2, '0'), amount: '', transfer: '' })
   }
   function change(key, value) {
     requestId.current = crypto.randomUUID()

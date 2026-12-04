@@ -66,3 +66,10 @@ class SettlementMathTests(unittest.TestCase):
         self.assertEqual(book(purchases, payments)["balance"], -6000)
         self.assertEqual(book([], payments)["balance"], -10000)
         self.assertEqual(book([], payments)["allocations"], {})
+
+    def test_new_opposite_purchase_does_not_displace_a_completed_payment(self):
+        buys = [buy(1, 19, 400), buy(2, 34, 400, month="2026-12")]
+        result = book(buys, [pay(9, 34, 200)])
+        self.assertEqual(result["balance"], -20000)
+        self.assertEqual(result["allocations"][9], [{"purchase": "1", "cents": 20000}])
+        self.assertEqual([p["state"] for p in result["purchases"]], ["settled", "due"])

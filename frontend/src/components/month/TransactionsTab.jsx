@@ -142,7 +142,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   const todo = transactions.filter(tx => !tx.category).length
   const baseRows = cat ? transactions.filter(tx => tx.category === cat)
     : filter === 'todo' ? transactions.filter(tx => !tx.category) : transactions
-  const shown = baseRows.filter(tx => Object.entries(expenseFilters).every(([key, value]) => !value || String(tx[key]) === value))
+  const shown = baseRows.filter(tx => Object.entries(expenseFilters).every(([key, value]) => !value || ((key !== 'effective_type' || tx.purchase) && String(tx[key]) === value)))
   const payers = [...new Map(transactions.filter(tx => tx.payer_id).map(tx => [tx.payer_id, tx.payer_name])).entries()]
   async function classify(type) {
     const ids = shown.filter(tx => selection.includes(tx.id)).map(tx => tx.id)
