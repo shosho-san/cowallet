@@ -244,7 +244,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
             ['payer_id', 'payer', payers],
             ['state', 'state', ['due', 'partial', 'settled'].map(k => [k, t('repay.' + k)])],
           ].map(([field, label, options]) => <label key={field} className="min-w-0 text-sm">{t('repay.' + label)}
-            <select className="block w-full min-h-11 rounded-xl border px-2" value={expenseFilters[field] || ''}
+            <select aria-label={t('repay.' + label)} className="block w-full min-h-11 rounded-xl border px-2" value={expenseFilters[field] || ''}
               onChange={e => setExpenseFilters(old => ({ ...old, [field]: e.target.value }))}>
               <option value="">{t('repay.all')}</option>
               {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}

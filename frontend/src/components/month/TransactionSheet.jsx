@@ -111,6 +111,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
               <input className="ml-2 w-20 min-h-11 rounded-xl border px-2" inputMode="numeric" placeholder={String(tx.month_share)}
                 value={share} onChange={e => { if (/^\d{0,3}$/.test(e.target.value) && Number(e.target.value) <= 100) setShare(e.target.value) }} />
             </label>
+            {tx.offset > 0 && <p className="text-xs text-slate-600">{t('repay.offset')} · {fmt(tx.offset / 100)}</p>}
             {tx.state && <p className="text-sm">{t('repay.' + tx.state)} · {fmt(tx.remaining / 100)} / {fmt(tx.claim / 100)}</p>}
           </> : <p className="text-xs text-slate-600">{t(tx.is_joint_account ? 'repay.jointExcluded' : 'repay.ineligible')}</p>)}
           {(edits.expense_type !== undefined || edits.expense_share !== undefined) &&

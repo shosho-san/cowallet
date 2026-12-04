@@ -1,5 +1,6 @@
 {
   "repay": {
+    "offset": "Compensé par les autres achats",
     "possiblePayment": "Un versement enregistré correspond à ce virement",
     "choosePayment": "Choisir le versement",
     "existingPayment": "Associer au versement nº {{id}}",

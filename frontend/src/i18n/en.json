@@ -1,5 +1,6 @@
 {
   "repay": {
+    "offset": "Offset by other purchases",
     "possiblePayment": "An existing payment matches this transfer",
     "choosePayment": "Choose a payment",
     "existingPayment": "Link to payment #{{id}}",

@@ -130,6 +130,7 @@ export default function ReimbursementsTab({ month }) {
         className="block py-2 border-b last:border-0 text-sm break-words">
         <strong>{p.label}</strong> · {money(p.net)} · {members[p.payer]}<br />
         {p.date} · {p.percent}/{100-p.percent} · {msg(p.state)} · {msg('left')} {money(p.remaining)}
+        {p.offset > 0 && <span className="block text-xs text-slate-600">{msg('offset')} · {money(p.offset)}</span>}
       </Link>)}
       {data.refunds.map(r => <p key={r.id} className="text-sm">{msg('merchantRefund')} · −{money(r.cents)}</p>)}
     </div>

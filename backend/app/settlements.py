@@ -102,7 +102,7 @@ class Ledger:
 
     def metadata(self):
         for p in self.as_of()["purchases"]:
-            self.info[p["id"]].update(state=p["state"], claim=p["claim"], remaining=p["remaining"])
+            self.info[p["id"]].update({k: p[k] for k in ("state", "claim", "remaining", "offset", "paid")})
         return self.info
 
     def report(self, month):
