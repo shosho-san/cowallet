@@ -85,7 +85,7 @@ def search(
             tag = info[tx.id]
             fields = (
                 ("commun shared" if tag["effective_type"] == "shared" else "personnel personal") if tag["purchase"] else "",
-                tag["payer_name"], STATE_LABELS.get(tag.get("state")), tx.description, tx.detail, tx.note, tx.category, tx.account_name,
+                tag["payer_name"], tag["beneficiary_name"], STATE_LABELS.get(tag.get("state")), tx.description, tx.detail, tx.note, tx.category, tx.account_name,
                 tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
                 tx.source_provider, tx.date, tx.purchase_date, month.label, amount,
             )
@@ -106,6 +106,7 @@ def search(
             "id": tx.id, "description": tx.description, "amount": tx.amount, "date": tx.date,
             "category": tx.category, "note": tx.note, "month_id": tx.month_id,
             "expense_type": info[tx.id]["effective_type"] if info[tx.id]["purchase"] else None,
+            "beneficiary": info[tx.id]["beneficiary_name"] if info[tx.id]["expense_beneficiary_id"] != info[tx.id]["payer_id"] else None,
             "payer": info[tx.id]["payer_name"], "state": info[tx.id].get("state"),
             "month_label": months[tx.month_id].label,
         } for tx in transactions[:LIMIT]],

@@ -1,5 +1,7 @@
 {
   "repay": {
+    "forMember": "For {{name}}",
+    "fullShare": "The full cost of this purchase is owed to {{name}}.",
     "offset": "Offset by other purchases",
     "possiblePayment": "An existing payment matches this transfer",
     "choosePayment": "Choose a payment",

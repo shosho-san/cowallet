@@ -661,7 +661,7 @@ def categorize_transaction(
     group: models.Group  = Depends(get_current_group),
     actor: models.User = Depends(get_current_user),
 ):
-    fields = body.model_dump(include={"expense_type", "expense_share"}, exclude_unset=True)
+    fields = body.model_dump(include={"expense_type", "expense_share", "expense_beneficiary_id"}, exclude_unset=True)
     if fields:
         reimbursements.lock(db, group)
     group_month_ids = db.query(models.Month.id).filter_by(group_id=group.id).subquery()

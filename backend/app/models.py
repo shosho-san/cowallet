@@ -227,6 +227,7 @@ class BankTransaction(Base):
     purchase_date = Column(String, nullable=True)
 
     expense_type = Column(String, nullable=True)
+    expense_beneficiary_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     expense_share = Column(Integer, nullable=True)
     refund_for = Column(String, nullable=True)  # stable purchase import identifier
 
@@ -246,6 +247,7 @@ class BankTransaction(Base):
     def absorb_expense(self, other, db):
         if self.expense_type is None:
             self.expense_type = other.expense_type
+            self.expense_beneficiary_id = other.expense_beneficiary_id
         if self.expense_share is None:
             self.expense_share = other.expense_share
         self.refund_for = self.refund_for or other.refund_for

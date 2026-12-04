@@ -4,6 +4,7 @@ import BankDetails from '../BankDetails'
 import CategoryIcon from '../CategoryIcon'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../context/AuthContext'
 import { useFmt } from '../../hooks/useFmt'
 import { useArm } from '../../hooks/useArm'
 import PaypalDetail from './PaypalDetail'
@@ -42,9 +43,11 @@ function PaypalRepair({ tx, onComplete, t }) {
 // choisissant une catégorie, sans bouton à part.
 export default function TransactionSheet({ tx, categories, onRefundLinked, onCompletePaypal, onManualLink, onMatchPaypal, onMatchTransfer, onSave, onDelete, onClose, t }) {
   const fmt = useFmt()
+  const { config } = useAuth()
   const { i18n } = useTranslation()
   const [armed, confirm] = useArm()
-  const [expenseType, setExpenseType] = useState('')
+  const savedChoice = tx?.expense_beneficiary_id != null ? String(tx.expense_beneficiary_id) : tx?.expense_type || ''
+  const [choice, setChoice] = useState(savedChoice)
   const [share, setShare] = useState('')
   const [note, setNote] = useState('')
   const [professional, setProfessional] = useState(false)
@@ -52,20 +55,26 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   const [detail, setDetail] = useState('')
   const [counterpart, setCounterpart] = useState('')
   useEffect(() => {
-    setExpenseType(tx?.expense_type || '')
+    setChoice(savedChoice)
     setShare(tx?.expense_share == null ? '' : String(tx.expense_share))
     setRefund(Boolean(tx?.is_refund))
     setDetail(tx?.budget_detail ?? '')
     setCounterpart(tx?.counterpart_account ?? '')
     setNote(tx?.note ?? '')
     setProfessional(Boolean(tx?.is_professional))
-  }, [tx?.id, tx?.expense_type, tx?.expense_share, tx?.note, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
+  }, [tx?.id, savedChoice, tx?.expense_share, tx?.note, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
   const transferOptions = tx.transfer_candidates?.length > 0
   const options = transferOptions ? tx.transfer_candidates : tx.paypal_candidates
   const noteChanged = note.trim() !== (tx.note ?? '')
   const edits = {}
-  if (expenseType !== (tx.expense_type || '')) edits.expense_type = expenseType || null
+  const beneficiary = Number(choice) || null
+  const shared = choice === 'shared' || (!choice && tx.is_joint_account)
+  const active = shared ? 'shared' : beneficiary || tx.payer_id
+  if (choice !== savedChoice) {
+    edits.expense_type = beneficiary ? 'personal' : choice || null
+    if (beneficiary) edits.expense_beneficiary_id = beneficiary
+  }
   if (share !== String(tx.expense_share ?? '')) edits.expense_share = share === '' ? null : Number(share)
   if (noteChanged) edits.note = note.trim() || null
   if (professional !== Boolean(tx.is_professional)) edits.is_professional = professional
@@ -101,19 +110,32 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
         </div>
         {tx.purchase && <div className="space-y-2 bg-slate-50 p-3 rounded-xl">
           <p className="text-xs text-slate-600 break-words">{[tx.bank_display_name, tx.is_joint_account ? t('month_detail.joint_account_tag') : tx.payer_name].filter(Boolean).join(' · ')}</p>
-          <label className="flex flex-wrap gap-2 items-center text-sm font-medium">{t('repay.type')}
-            <select className="max-w-full min-h-11 rounded-xl border px-2" value={expenseType} onChange={e => setExpenseType(e.target.value)}>
-              <option value="">{t('repay.inherit')} · {t('repay.' + (tx.is_joint_account ? 'shared' : 'personal'))}</option>
-              {['personal', 'shared'].map(k => <option key={k} value={k}>{t('repay.' + k)}</option>)}
-            </select></label>
-          {(expenseType === 'shared' || (!expenseType && tx.is_joint_account)) && (tx.eligible ? <>
+          <fieldset>
+            <legend className="mb-1 text-sm font-medium">{t('repay.type')}</legend>
+            <div className="flex gap-1">
+              {[[config?.user1_id, config?.user1_username], ['shared', t('repay.shared')], [config?.user2_id, config?.user2_username]]
+                .filter(([id]) => id != null).map(([id, name]) =>
+                  <button type="button" key={id} aria-pressed={active === id}
+                    className="min-w-0 flex-1 min-h-11 break-words rounded-xl border px-1 text-sm font-semibold aria-pressed:bg-violet-700 aria-pressed:text-white"
+                    onClick={() => { setChoice(String(id)); if (id !== 'shared') setShare('') }}>{name}</button>)}
+            </div>
+          </fieldset>
+          {choice && <button type="button" className="min-h-9 text-xs text-slate-600 underline"
+            onClick={() => { setChoice(''); setShare('') }}>{t('repay.inherit')}</button>}
+          {shared && tx.eligible && <>
             <label className="block text-sm">{t('repay.percent', { name: tx.user1_name })}
               <input className="ml-2 w-20 min-h-11 rounded-xl border px-2" inputMode="numeric" placeholder={String(tx.month_share)}
                 value={share} onChange={e => { if (/^\d{0,3}$/.test(e.target.value) && Number(e.target.value) <= 100) setShare(e.target.value) }} />
             </label>
+          </>}
+          {choice === savedChoice && tx.state && <>
             {tx.offset > 0 && <p className="text-xs text-slate-600">{t('repay.offset')} · {fmt(tx.offset / 100)}</p>}
-            {tx.state && <p className="text-sm">{t('repay.' + tx.state)} · {fmt(tx.remaining / 100)} / {fmt(tx.claim / 100)}</p>}
-          </> : <p className="text-xs text-slate-600">{t(tx.is_joint_account ? 'repay.jointExcluded' : 'repay.ineligible')}</p>)}
+            <p className="text-sm">{t('repay.' + tx.state)} · {fmt(tx.remaining / 100)} / {fmt(tx.claim / 100)}</p>
+          </>}
+          {beneficiary && choice !== savedChoice && tx.eligible && beneficiary !== tx.payer_id &&
+            <p className="text-sm">{t('repay.fullShare', { name: tx.payer_name })}</p>}
+          {(shared || beneficiary) && !tx.eligible && <p className="text-xs text-slate-600">
+            {t(tx.is_joint_account ? 'repay.jointExcluded' : 'repay.ineligible')}</p>}
           {(edits.expense_type !== undefined || edits.expense_share !== undefined) &&
             <button type="button" className="min-h-11 px-3 rounded-xl bg-violet-700 text-white" onClick={close}>{t('repay.save')}</button>}
         </div>}

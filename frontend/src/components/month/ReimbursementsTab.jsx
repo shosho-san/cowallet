@@ -140,7 +140,7 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
             {p.category && <CategoryIcon compact name={p.category} category={categoriesMap?.get(p.category)} />}
             {p.category || t('month_detail.to_categorize_chip')}
           </span>
-          <AccountTags bank={p.bank_display_name} owner={members[p.payer]} shared t={t} />
+          <AccountTags bank={p.bank_display_name} owner={members[p.payer]} shared={!p.beneficiary} beneficiary={members[p.beneficiary]} t={t} />
           <span className="rounded-full border px-2 py-0.5 text-xs">{msg(p.state)}</span>
         </span>
         <span className="text-slate-600">{p.date} · {p.percent}/{100-p.percent} · {msg('left')} {money(p.remaining)}</span>
@@ -171,7 +171,8 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
       {history?.map(e => <p key={e.id} className="text-sm break-words">{e.at.slice(0, 10)} · {members[e.actor]} · {msg(e.action)}
         {e.details.cents != null && ' · ' + money(e.details.cents)}
         {e.details.label && ' · ' + e.details.label}
-        {Object.hasOwn(e.details.after || {}, 'expense_type') && ' · ' + msg(e.details.after.expense_type || 'inherit')}
+        {e.details.after?.expense_beneficiary_id && ' · ' + msg('forMember', { name: members[e.details.after.expense_beneficiary_id] })}
+        {!e.details.after?.expense_beneficiary_id && Object.hasOwn(e.details.after || {}, 'expense_type') && ' · ' + msg(e.details.after.expense_type || 'inherit')}
         {Object.hasOwn(e.details.after || {}, 'expense_share') && ' · ' + (e.details.after.expense_share == null ? msg('inherit') : e.details.after.expense_share + '%')}</p>)}
     </fieldset>
   </section>

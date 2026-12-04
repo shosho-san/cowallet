@@ -56,6 +56,13 @@ async function testPhone() {
     checkpoint('reopen-sheet')
     await page.getByRole('link', { name: /Courses mobile/ }).click()
     await page.getByLabel('Note', { exact: true }).waitFor()
+    checkpoint('assign-personal-purchase')
+    await page.getByRole('group', { name: 'Type de dépense' }).getByRole('button', { name: 'mobile-b' }).click()
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+    await page.getByLabel('Note', { exact: true }).waitFor({ state: 'hidden' })
+    await page.goto('http://127.0.0.1:8000/months/' + monthId + '?tab=reimbursements')
+    await page.getByText(/Reste à rembourser en fin de mois.*250,00/).waitFor()
+    await page.getByText('Pour mobile-b', { exact: true }).waitFor()
   } catch (error) {
     const page = browser.contexts()[0]?.pages()[0]
     if (page) {

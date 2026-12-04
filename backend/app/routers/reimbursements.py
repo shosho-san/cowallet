@@ -22,6 +22,7 @@ Percent = Annotated[int, Field(strict=True, ge=0, le=100)]
 class ExpenseEdit(BaseModel):
     expense_type: Literal["personal", "shared"] | None = None
     expense_share: Percent | None = None
+    expense_beneficiary_id: Annotated[int, Field(strict=True, gt=0)] | None = None
 
 
 class Batch(ExpenseEdit):
@@ -52,6 +53,13 @@ def event(db, group, actor, action, **details):
 
 
 def edit(db, group, actor, row, fields):
+    beneficiary = fields.get("expense_beneficiary_id")
+    if beneficiary is not None:
+        if beneficiary not in (group.user1_id, group.user2_id) or fields.get("expense_type", "personal") != "personal":
+            raise HTTPException(422, "Invalid expense beneficiary")
+        fields = {**fields, "expense_type": "personal", "expense_share": None}
+    elif "expense_type" in fields:
+        fields = {**fields, "expense_beneficiary_id": None}
     before = {key: getattr(row, key) for key in fields}
     if before != fields:
         for key, value in fields.items():

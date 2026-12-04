@@ -6,14 +6,14 @@ import TransactionSheet from '../src/components/month/TransactionSheet'
 import { api } from '../src/api'
 import i18n from '../src/i18n/i18n'
 
-vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ config: { currency: 'EUR' } }) }))
+vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ config: { currency: 'EUR', user1_id: 19, user1_username: 'Alex', user2_id: 34, user2_username: 'Sam' } }) }))
 
 it('saves the purchase split and classification together', () => {
   const save = vi.fn()
   render(<TransactionSheet tx={{ id: 8, date: '2026-11-03', description: 'Courses', amount: 40,
     purchase: true, eligible: true, expense_type: null, payer_name: 'Alex', user1_name: 'Alex', month_share: 50 }}
     categories={[]} onSave={save} onClose={vi.fn()} t={i18n.t.bind(i18n)} />)
-  fireEvent.change(screen.getByLabelText('Type de dépense'), { target: { value: 'shared' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Commun', exact: true }))
   fireEvent.change(screen.getByLabelText('Part de Alex (%)'), { target: { value: '0' } })
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
   expect(save).toHaveBeenCalledWith({ expense_type: 'shared', expense_share: 0 })
@@ -48,4 +48,17 @@ it('shows the merchant, account tags and repayment status on the purchase link',
   }
   expect(link).not.toHaveTextContent('CBLM')
   vi.restoreAllMocks()
+})
+
+it('assigns a personal purchase to the selected member while preserving its payer', () => {
+  const save = vi.fn()
+  render(<TransactionSheet tx={{ id: 8, date: '2026-12-01', description: 'Courses', amount: 15.20,
+    purchase: true, eligible: true, payer_name: 'Alex', payer_id: 19, month_share: 50 }}
+    categories={[]} onSave={save} onClose={vi.fn()} t={i18n.t.bind(i18n)} />)
+  const buttons = within(screen.getByRole('group', { name: 'Type de dépense' })).getAllByRole('button')
+  expect(buttons.map(b => b.textContent)).toEqual(['Alex', 'Commun', 'Sam'])
+  expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(buttons[2])
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(save).toHaveBeenCalledWith({ expense_type: 'personal', expense_beneficiary_id: 34 })
 })
