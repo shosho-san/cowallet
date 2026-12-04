@@ -50,7 +50,7 @@ class Ledger:
                 .filter(models.Month.group_id == group.id))
         if not all_rows:
             tx = models.BankTransaction
-            conditions = [tx.expense_type == "shared", tx.refund_for.isnot(None), tx.transfer_id.isnot(None)]
+            conditions = [tx.expense_type == "shared", tx.expense_beneficiary_id.isnot(None), tx.refund_for.isnot(None), tx.transfer_id.isnot(None)]
             if month_id is not None:
                 conditions.append(tx.month_id == month_id)
             if transaction_id is not None:
@@ -62,18 +62,22 @@ class Ledger:
             joint = source["is_joint_account"]
             payer = source["user_tag"]
             kind = tx.expense_type or ("shared" if joint else "personal")
+            beneficiary = tx.expense_beneficiary_id if tx.expense_beneficiary_id in self.members else None
             unit = transfer_matching.currency(tx) or group.currency
             purchase = is_purchase(tx)
             eligible = bool(purchase and payer and group.user2_id and unit == group.currency)
             percent = tx.expense_share if tx.expense_share is not None else tx.month.user1_share
-            self.info[tx.id] = dict(expense_type=tx.expense_type, effective_type=kind, payer_id=payer,
+            if beneficiary is not None:
+                percent = 100 if beneficiary == group.user1_id else 0
+            self.info[tx.id] = dict(expense_beneficiary_id=beneficiary, beneficiary_name=self.members.get(beneficiary),
+                                    expense_type=tx.expense_type, effective_type=kind, payer_id=payer,
                                     payer_name=self.members.get(payer), expense_share=tx.expense_share,
                                     user1_name=self.members.get(group.user1_id), month_share=tx.month.user1_share,
                                     purchase=bool(purchase), eligible=eligible, refund_for=tx.refund_for)
-            if eligible and kind == "shared":
+            if eligible and (kind == "shared" or (beneficiary is not None and beneficiary != payer)):
                 self.purchases.append(dict(id=tx.id, key=tx.saltedge_id, date=tx.date, month_id=tx.month_id,
                                            period=month_key(tx.month), label=tx.description, payer=payer,
-                                           gross=cents(tx.amount), percent=percent, category=tx.category,
+                                           gross=cents(tx.amount), percent=percent, category=tx.category, beneficiary=beneficiary,
                                            bank_display_name=source["bank_display_name"]))
             if tx.refund_for and tx.is_refund and tx.amount < 0 and not tx.transfer_id and unit == group.currency:
                 self.refunds.append(dict(purchase=tx.refund_for, cents=-cents(tx.amount),

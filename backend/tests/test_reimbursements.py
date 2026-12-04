@@ -135,3 +135,30 @@ def test_refund_profiles_and_paypal(db, client, household):
     db.commit()
     assert Ledger(db, g).as_of()["balance"] == 0
     assert bank.expense_type == "shared"
+
+
+def test_personal_beneficiaries_and_shared_split(db, client, household):
+    group, nov, dec, _, auth, _ = household
+    a = booking(db, nov, "card", 15.20)
+    url = f"/api/bank/transactions/{a.id}"
+    report = f"/api/reimbursements/months/{nov.id}"
+
+    def assign(row_url, **fields):
+        assert client.patch(row_url, json=fields, headers=auth).status_code == 200
+        return client.get(report, headers=auth).json()
+
+    assert assign(url, expense_beneficiary_id=19)["balance"] == 0
+    data = assign(url, expense_beneficiary_id=34)
+    assert data["balance"] == 1520
+    purchase = data["purchases"][0]
+    assert (purchase["payer"], purchase["beneficiary"], purchase["claim"]) == (19, 34, 1520)
+    assert client.get(f"/api/reimbursements/months/{dec.id}", headers=auth).json()["opening"] == 1520
+    assert client.patch(url, json={"expense_beneficiary_id": 57}, headers=auth).status_code == 422
+    assert assign(url, expense_type="shared")["balance"] == 760
+    assert a.expense_beneficiary_id is None
+    assert assign(url, expense_type=None)["balance"] == 0
+    b = booking(db, nov, "other card", 15.20, "right")
+    assert assign(f"/api/bank/transactions/{b.id}", expense_beneficiary_id=19)["balance"] == -1520
+
+    joint = booking(db, nov, "joint card", 60, "joint")
+    assert assign(f"/api/bank/transactions/{joint.id}", expense_beneficiary_id=34)["balance"] == -1520

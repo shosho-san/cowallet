@@ -3,7 +3,8 @@
 
 def migrate(execute):
     columns = {row[1] for row in execute("PRAGMA table_info(bank_transactions)")}
-    for name, kind in (("expense_type", "TEXT"), ("expense_share", "INTEGER"), ("refund_for", "TEXT")):
+    for name, kind in (("expense_type", "TEXT"), ("expense_share", "INTEGER"), ("refund_for", "TEXT"),
+                       ("expense_beneficiary_id", "INTEGER REFERENCES users(id) ON DELETE SET NULL")):
         if name not in columns:
             execute(f"ALTER TABLE bank_transactions ADD COLUMN {name} {kind}")
 

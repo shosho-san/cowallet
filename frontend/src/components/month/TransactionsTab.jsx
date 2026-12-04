@@ -320,6 +320,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.6} stroke="currentColor" className="w-3 h-3" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" /></svg>
                         </span>
                         <AccountTags bank={tx.bank_display_name || tx.source_provider} owner={owner}
+                          beneficiary={tx.purchase && tx.expense_beneficiary_id !== tx.payer_id && tx.beneficiary_name}
                           shared={tx.purchase && tx.effective_type === 'shared' && !tx.is_joint_account} t={t} />
                         {kind === 'debit' && <span className="text-xs text-slate-500">{t('month_detail.tx_debit')}</span>}
                       </span>
