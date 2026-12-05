@@ -1,3 +1,4 @@
+import { sepaDebit } from '../components/month/sepa'
 import BankDetails from '../components/BankDetails'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -273,7 +274,7 @@ export default function BankImportPage() {
 
                     <span className="flex-1 min-w-0">
                       <span className="flex items-center gap-1.5">
-                        <span className="text-sm font-medium text-slate-800 truncate">{tx.description || t('month_detail.missing_merchant')}</span>
+                        <span className="text-sm font-medium text-slate-800 truncate">{sepaDebit(tx)?.name || tx.description || t('month_detail.missing_merchant')}</span>
                         {tx.is_card && (
                           <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">CB</span>
                         )}
@@ -291,7 +292,7 @@ export default function BankImportPage() {
                       {tx.is_debit ? '' : '+'}{fmt(tx.amount)}
                     </span>
                   </label>
-                  <BankDetails details={tx.bank_details} />
+                  <BankDetails details={tx.bank_details} sepa={sepaDebit(tx)} original={tx.description} />
                 </div>
               ))}
             </div>

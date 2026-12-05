@@ -1,8 +1,10 @@
+import { sepaDebit } from './sepa.js'
+
 // Transactions importées : libellé, nature (carte, prélèvement) et jour, partagés par la liste et la feuille
 
 // Libellé de la banque tel quel (on le retrouve sur le relevé), sans le « PRLV SEPA » déjà dit par « Prélèvement »
 export const txLabel = d => d.replace(/^PRLV SEPA\s+/i, '').replace(/\s{2,}/g, ' ')
-export const txKind  = tx => tx.is_card ? 'card' : /^PRLV SEPA/i.test(tx.description) ? 'debit' : null
+export const txKind  = tx => tx.is_card ? 'card' : sepaDebit(tx) ? 'debit' : null
 // « Carte de Sam » quand la carte est reconnue (Réglages › Compte), sinon « Carte » / « Prélèvement »
 export const txKindLabel = (tx, t) => {
   const kind = txKind(tx)
@@ -20,6 +22,8 @@ export function dayLabel(iso, language, unknown) {
 }
 
 export function transactionListLabel(tx) {
+  const debit = sepaDebit(tx)
+  if (debit?.name) return debit.name
   const raw = (tx.description || '').trim()
   const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
   const flat = lines.join(' ').replace(/\s+/g, ' ')

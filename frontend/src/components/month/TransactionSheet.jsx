@@ -10,6 +10,7 @@ import { useArm } from '../../hooks/useArm'
 import PaypalDetail from './PaypalDetail'
 import BottomSheet from '../BottomSheet'
 import { repaymentLabel } from '../../utils/repaymentLabel'
+import { sepaDebit } from './sepa'
 import { transactionListLabel, txKindLabel, txDay, dayLabel } from './transactions'
 
 function PaypalRepair({ tx, onComplete, t }) {
@@ -94,6 +95,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   }
   const close = () => Object.keys(edits).length ? onSave(edits) : onClose()
   const date = dayLabel(tx.date, i18n.language, t('month_detail.missing_date'))
+  const sepa = sepaDebit(tx)
   const kind = txKindLabel(tx, t)
   const first = config?.user1_id
   const second = config?.user2_id
@@ -190,11 +192,11 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
         </details>
         {tx.is_refund && onRefundLinked && <RefundPurchase key={tx.id} tx={tx} t={t}
           disabled={Object.keys(edits).length > 0} onLinked={onRefundLinked} />}
-        {(tx.description || tx.detail) && <details className="cw-disclosure compact"><summary>{t('design.originalLabel')}</summary>
+        {!sepa && (tx.description || tx.detail) && <details className="cw-disclosure compact"><summary>{t('design.originalLabel')}</summary>
           {tx.purchase_date && tx.purchase_date !== tx.date && <p>{t('month_detail.payment_date')} · {dayLabel(txDay(tx), i18n.language, t('month_detail.missing_date'))}</p>}
           <p className="whitespace-pre-line break-words">{tx.description}</p>{tx.detail && <p>{tx.detail}</p>}
         </details>}
-        <BankDetails details={tx.bank_details} paypal={/^paypal\b/i.test(tx.source_provider || '')} />
+        <BankDetails sepa={sepa} original={[tx.description, tx.detail].filter(Boolean).join('\n')} details={tx.bank_details} paypal={/^paypal\b/i.test(tx.source_provider || '')} />
         {tx.transfer && <section className="space-y-1">
           <p className="font-semibold">{tx.account_name || tx.source_provider} → {tx.transfer.account}</p>
           <p>{tx.transfer.date} · {tx.transfer.description}</p>

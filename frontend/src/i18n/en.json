@@ -93,6 +93,13 @@
     "other": "Other identifier",
     "name": "Name"
   },
+  "sepa": {
+    "mandateShort": "Mandate {{ref}}",
+    "ics": "SEPA creditor identifier (ICS)",
+    "rum": "Unique mandate reference (RUM)",
+    "sdr": "SDR reference",
+    "original": "Original bank description"
+  },
   "bank_details": {
     "paypal_title": "PayPal details",
     "complete": "Already imported · add bank details",

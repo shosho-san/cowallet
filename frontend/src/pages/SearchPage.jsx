@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { useCategoriesMap } from '../hooks/useCategoriesMap'
+import { mandateHints } from '../components/month/sepa'
 import { transactionListLabel } from '../components/month/transactions'
 import { useFmt } from '../hooks/useFmt'
 
@@ -51,6 +52,7 @@ export default function SearchPage() {
     ? <span className="text-sm font-bold tabular-nums text-emerald-600 shrink-0">+{fmt(-a)}</span>
     : <span className="text-sm font-bold tabular-nums text-slate-800 shrink-0">{fmt(a)}</span>
 
+  const mandates = mandateHints(res?.transactions || [])
   const empty = res && !res.charges.length && !res.transactions.length
   const hasFilters = kind !== 'all' || category || minAmount || maxAmount
 
@@ -138,6 +140,7 @@ export default function SearchPage() {
                     {dot(tx.category)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-900 truncate">{transactionListLabel(tx) || t('month_detail.missing_merchant')}</span>
+                      {mandates.has(tx.id) && <span className="block text-xs text-slate-600">{t('sepa.mandateShort', { ref: mandates.get(tx.id) })}</span>}
                       {tx.note && <span className="block text-xs font-medium text-violet-700 truncate">{tx.note}</span>}
                       <span className="block text-xs text-slate-500 truncate">
                         {[tx.expense_type === 'shared' && t('repay.shared'), tx.payer, tx.beneficiary && t('repay.forMember', { name: tx.beneficiary }), tx.state && t('repay.' + tx.state)].filter(Boolean).map(tag => tag + ' · ')}{fmtDate(tx.date)} · {tx.category ?? t('search.uncategorized')}

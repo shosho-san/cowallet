@@ -93,6 +93,13 @@
     "other": "Autre identifiant",
     "name": "Nom"
   },
+  "sepa": {
+    "mandateShort": "Mandat {{ref}}",
+    "ics": "Identifiant créancier SEPA (ICS)",
+    "rum": "Référence unique du mandat (RUM)",
+    "sdr": "Référence SDR",
+    "original": "Libellé bancaire original"
+  },
   "bank_details": {
     "paypal_title": "Détails PayPal",
     "complete": "Déjà importée · compléter les détails",

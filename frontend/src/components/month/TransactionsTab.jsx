@@ -1,6 +1,7 @@
+import { mandateHints } from './sepa'
 import AccountTags from './AccountTags'
 import CategoryIcon from '../CategoryIcon'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
@@ -16,6 +17,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   const fmt = useFmt()
   const { i18n } = useTranslation()
   const [transactions, setTx]   = useState([])
+  const mandates = useMemo(() => mandateHints(transactions), [transactions])
   const [loading,      setLoad] = useState(true)
   const [loadError,    setLoadError] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -147,7 +149,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   const normalize = value => String(value ?? '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean)
   const matchingRows = !terms.length ? baseRows : baseRows.filter(tx => {
-    const text = normalize([tx.description, tx.note, tx.category, tx.bank_display_name, tx.account_name,
+    const text = normalize([transactionListLabel(tx), tx.description, tx.detail, tx.bank_details?.remittance_information, tx.note, tx.category, tx.bank_display_name, tx.account_name,
       tx.payer_name, tx.beneficiary_name, tx.date, tx.purchase_date, tx.budget_detail, fmt(Math.abs(tx.amount)), tx.amount].join(' '))
     return terms.every(term => text.includes(term))
   })
@@ -313,6 +315,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                     {selection && tx.purchase && <span aria-hidden="true">{selection.includes(tx.id) ? '☑' : '☐'}</span>}
                     <span className="flex-1 min-w-0 space-y-1.5">
                       <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{title || t('month_detail.missing_merchant')}</span>
+                      {mandates.has(tx.id) && <span className="block text-xs text-slate-600">{t('sepa.mandateShort', { ref: mandates.get(tx.id) })}</span>}
                       {tx.transfer && <span className="block text-xs text-slate-600">{tx.account_name || tx.source_provider} → {tx.transfer.account}</span>}
                       {tx.transfer_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_transfer')}</span>}
                       <PaypalDetail tx={tx} />

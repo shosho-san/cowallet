@@ -105,6 +105,9 @@ def search(
         "transactions": [{
             "id": tx.id, "description": tx.description, "amount": tx.amount, "date": tx.date,
             "category": tx.category, "note": tx.note, "month_id": tx.month_id,
+            "detail": tx.detail, "is_card": tx.is_card,
+            "bank_details": {key: tx.bank_details[key] for key in ("creditor.name", "remittance_information", "credit_debit_indicator")
+                             if key in (tx.bank_details or {})},
             "expense_type": info[tx.id]["effective_type"] if info[tx.id]["purchase"] else None,
             "beneficiary": info[tx.id]["beneficiary_name"] if info[tx.id]["expense_beneficiary_id"] != info[tx.id]["payer_id"] else None,
             "payer": info[tx.id]["payer_name"], "state": info[tx.id].get("state"),
