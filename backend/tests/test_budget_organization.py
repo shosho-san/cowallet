@@ -1,6 +1,6 @@
 from app import models
 from app.bank_categories import FRENCH_CATALOG, category_group, default_budget_detail
-from .test_lot3 import _setup, _tx, client
+from .test_lot3 import _setup, _tx
 from .conftest import headers
 
 
