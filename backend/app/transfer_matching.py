@@ -1,6 +1,7 @@
 """Match the two booked sides of an internal transfer within a budget."""
 from collections import Counter, defaultdict
 from datetime import date
+from types import SimpleNamespace
 import re
 
 from . import models
@@ -24,6 +25,13 @@ def currency(row):
 
 def account(row):
     return " · ".join(filter(None, (row.source_provider, row.account_name)))
+
+
+def credit_account(side):
+    provider = side.get("credit_provider")
+    name = side.get("credit_account_name") or (side.get("account") or "").removeprefix(f"{provider} · ")
+    return SimpleNamespace(source_user_id=side.get("credit_user_id"), source_provider=provider,
+                           account_name=name, source_account_key=side.get("credit_account_key"))
 
 
 def candidates(db, group_id):

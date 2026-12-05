@@ -1,6 +1,5 @@
 """Read the household's canonical bank rows and project a separate personal ledger."""
 from datetime import date
-from types import SimpleNamespace
 
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
@@ -92,11 +91,7 @@ class Ledger:
             side = tx.transfer or {}
             if not (tx.transfer_id and payer and side.get("amount") and unit == group.currency):
                 continue
-            provider = side.get("credit_provider")
-            name = side.get("credit_account_name") or (side.get("account") or "").removeprefix(f"{provider} · ")
-            credit = SimpleNamespace(source_user_id=side.get("credit_user_id"), source_provider=provider,
-                                     account_name=name, source_account_key=side.get("credit_account_key"))
-            recipient = profile(credit)["user_tag"]
+            recipient = profile(transfer_matching.credit_account(side))["user_tag"]
             credit_currency = side.get("credit_currency") or (side.get("bank_details") or {}).get("transaction_amount.currency")
             if (recipient and recipient != payer and dates_match(tx.date, side.get("date"))
                     and transfer_matching.currency(tx) == unit and (not credit_currency or credit_currency == unit)):

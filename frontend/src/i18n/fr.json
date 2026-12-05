@@ -1,4 +1,22 @@
 {
+  "joint": {
+    "title": "Prévisionnel du compte commun",
+    "received": "Contributions reçues et identifiées",
+    "spent": "Dépenses du compte commun",
+    "remaining": "Reste sur le prévisionnel",
+    "expected": "{{amount}} prévus",
+    "paid": "{{amount}} reçus",
+    "waiting": "Virement attendu",
+    "zero": "Aucun versement prévu",
+    "sent": "débit importé, réception à confirmer",
+    "stillDue": "Encore {{amount}} attendus",
+    "unidentified": "{{amount}} de virements reçus à identifier ou à rapprocher.",
+    "adjust": "Ajuster",
+    "changeFor": "Ajuster le montant de {{name}}",
+    "monthAmount": "Montant pour ce mois",
+    "charges": "Charges détaillées et virements associés",
+    "categoryBudget": "Toutes opérations · réel {{actual}} · affecté aux catégories {{planned}}"
+  },
   "repay": {
     "forMember": "Pour {{name}}",
     "fullShare": "La totalité de cet achat est à rembourser à {{name}}.",

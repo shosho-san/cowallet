@@ -270,6 +270,7 @@ def bulk_delete_months(
     if not valid_ids:
         return
     # Explicitly delete charges and imported bank transactions first (synchronize_session=False bypasses ORM cascade)
+    db.query(models.ContributionTarget).filter(models.ContributionTarget.month_id.in_(valid_ids)).delete(synchronize_session=False)
     db.query(models.Charge).filter(models.Charge.month_id.in_(valid_ids)).delete(synchronize_session=False)
     db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(valid_ids)).delete(synchronize_session=False)
     db.query(models.Month).filter(models.Month.id.in_(valid_ids)).delete(synchronize_session=False)

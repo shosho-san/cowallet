@@ -40,7 +40,7 @@ export default function MonthOverview({ month, bva }) {
         <p className="text-xl font-semibold mt-3">{report ? balanceLabel(t, user?.userId, report, fmt) : report === null ? t('design.noData') : '…'}</p>
       </Link>
     </div>
-    <details className="cw-disclosure"><summary>{t('month_detail.tab_forecast')} · {fmt(month.total)}</summary>
+    <details className="cw-disclosure"><summary>{t('joint.title')} · {bva?.joint_forecast ? fmt(bva.joint_forecast.planned / 100) : '…'}</summary>
       <Link className="hit underline" to={link('charges')}>{t('design.openForecast')} →</Link>
     </details>
     <div className="flex items-center justify-between gap-3"><h2 className="cw-title">{t('design.recent')}</h2>

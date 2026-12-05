@@ -1,4 +1,5 @@
 import { mandateHints } from './sepa'
+import JointForecast from './JointForecast'
 import AccountTags from './AccountTags'
 import CategoryIcon from '../CategoryIcon'
 import { useState, useEffect, useCallback, useMemo } from 'react'
@@ -184,6 +185,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
           aria-label={t('month_detail.filter')} placeholder={t('month_detail.filter')} className="cw-search w-full" />
         <Link className="hit text-sm underline" to={'/search' + (query ? '?q=' + encodeURIComponent(query) : '')}>{t('design.searchAll')} →</Link>
       </div>
+      <JointForecast monthId={monthId} value={bva?.joint_forecast} />
       {/* Prévu vs réel par catégorie : replié sur une ligne, déplié à la demande */}
       {bva && (bva.rows.length > 0 || bva.uncategorized > 0) && (
         showBva ? (
@@ -200,7 +202,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
           <button onClick={() => setShowBva(true)} className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 flex items-center gap-3 text-left active:bg-slate-50 transition">
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-semibold text-slate-800">{t('month_detail.by_category')}</span>
-              <span className="block text-xs text-slate-500 tabular-nums">{t('month_detail.actual_vs_planned', { actual: fmt(bva.total_actual), planned: fmt(bva.total_budget) })}</span>
+              <span className="block text-xs text-slate-500 tabular-nums">{t('joint.categoryBudget', { actual: fmt(bva.total_actual), planned: fmt(bva.total_budget) })}</span>
             </span>
             {bva.total_budget > 0 && gap !== 0 && <span className={`text-sm font-bold tabular-nums ${gap > 0 ? 'text-red-600' : 'text-emerald-700'}`}>{gap > 0 ? '+' : '−'}{fmt(Math.abs(gap))}</span>}
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" /></svg>

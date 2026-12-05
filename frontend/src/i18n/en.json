@@ -1,4 +1,22 @@
 {
+  "joint": {
+    "title": "Joint account forecast",
+    "received": "Identified contributions received",
+    "spent": "Joint account spending",
+    "remaining": "Remaining forecast budget",
+    "expected": "{{amount}} planned",
+    "paid": "{{amount}} received",
+    "waiting": "Awaiting transfer",
+    "zero": "No contribution planned",
+    "sent": "debit imported, receipt unconfirmed",
+    "stillDue": "{{amount}} still expected",
+    "unidentified": "{{amount}} in received transfers to identify or match.",
+    "adjust": "Adjust",
+    "changeFor": "Adjust the amount for {{name}}",
+    "monthAmount": "Amount for this month",
+    "charges": "Itemized expenses and related transfers",
+    "categoryBudget": "All transactions · actual {{actual}} · allocated to categories {{planned}}"
+  },
   "repay": {
     "forMember": "For {{name}}",
     "fullShare": "The full cost of this purchase is owed to {{name}}.",

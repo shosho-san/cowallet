@@ -203,6 +203,9 @@ export const api = {
     .then(r => { invalidate('months', 'stats'); return r }),
   deleteTransaction:    (id)          => request(`/bank/transactions/${id}`, { method: 'DELETE' })
                                           .then(r => { invalidate('months', 'stats') ; return r }),
+  setMonthlyContribution: (month, member, cents) => request(`/bank/months/${month}/contributions/${member}`, {
+    method: 'PUT', body: JSON.stringify({ cents }),
+  }),
   getBudgetVsActual:    (mid)         => request(`/bank/months/${mid}/budget-vs-actual?_=${Date.now()}`),
   getBudgetSuggestions: (mid)         => request(`/bank/months/${mid}/budget-suggestions?_=${Date.now()}`),
 

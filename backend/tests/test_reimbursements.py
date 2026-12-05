@@ -184,3 +184,52 @@ def test_housing_paid_by_wire_can_be_assigned(client, db, household):
         assert client.patch(edit, json=fields, headers=auth).status_code == 200
         assert client.get(report, headers=auth).json()["balance"] == expected
     assert not client.get(listing, headers=auth).json()[0]["purchase"]
+
+
+def test_joint_forecast_existing_month_targets_and_bank_evidence(client, db, household):
+    group, nov, dec, foreign, auth, outsider = household
+    def read(month):
+        response = client.get(f"/api/bank/months/{month.id}/budget-vs-actual", headers=auth)
+        assert response.status_code == 200, response.text
+        return response.json()["joint_forecast"]
+
+    initial = read(dec)
+    assert (initial["planned"], initial["received"], initial["remaining"]) == (400000, 0, 400000)
+    assert [m["id"] for m in initial["members"]] == [34, 19]
+    url = f"/api/bank/months/{nov.id}/contributions"
+    assert client.put(url + "/19", json={"cents": 180055}, headers=outsider).status_code == 404
+    assert client.put(url + "/57", json={"cents": 100}, headers=auth).status_code == 404
+    for invalid in (-1, 2000.25, True):
+        assert client.put(url + "/19", json={"cents": invalid}, headers=auth).status_code == 422
+    for _ in range(2):
+        result = client.put(url + "/19", json={"cents": 180055}, headers=auth)
+        assert result.status_code == 200, result.text
+        assert result.json()["planned"] == 380055
+    assert read(dec)["planned"] == 400000
+    debit = booking(db, nov, "sent", 2000, account="left", description="VIR SEPA Compte commun",
+                    category="Virements internes")
+    assert read(nov)["members"][1]["debit_seen"]
+    assert read(nov)["received"] == 0
+    credit = booking(db, dec, "received", -2000, account="joint", description="VIR SEPA",
+                     bank_details={"debtor.name": "user19"})
+    budget = client.get(f"/api/bank/months/{dec.id}/budget-vs-actual", headers=auth).json()
+    assert budget["joint_forecast"]["received"] == 200000
+    assert budget["total_actual"] == 0
+    transfer_matching.merge(db, debit, credit)
+    db.commit()
+    assert read(nov)["received"] == 0
+    assert read(dec)["received"] == 200000
+    assert read(dec)["members"][0]["received"] == 0
+    booking(db, dec, "part", -500.55, account="joint", category="Virements internes",
+            bank_details={"debtor.name": "user34"})
+    booking(db, dec, "unidentified", -2000, account="joint", category="Virements internes")
+    booking(db, dec, "groceries", 115.70, account="joint")
+    booking(db, dec, "refund", -20, account="joint", is_refund=True)
+    booking(db, dec, "own", 85, account="left")
+    booking(db, dec, "savings", 2000, account="joint", category="Virements internes")
+    booking(db, dec, "salary", -2700, account="joint", category="Salaire")
+    final = read(dec)
+    assert final["received"] == 250055
+    assert final["unidentified"] == 200000
+    assert final["spent"] == 9570 and final["remaining"] == 390430
+    assert Ledger(db, group).as_of()["balance"] == 0

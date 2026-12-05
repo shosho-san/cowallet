@@ -8,6 +8,7 @@ import { useCategoriesMap } from '../hooks/useCategoriesMap'
 import ChargeForm from '../components/ChargeForm'
 import { parseAmount } from '../utils/amount'
 import MonthOverview from '../components/month/MonthOverview'
+import JointForecast from '../components/month/JointForecast'
 import HeroCard from '../components/month/HeroCard'
 import TransferButton from '../components/month/TransferButton'
 import MonthHeader from '../components/month/MonthHeader'
@@ -175,8 +176,13 @@ function MonthDetail({ id }) {
 
         {/* Colonne droite sur desktop (hero + virements) : affichée en premier sur mobile */}
         {activeTab === 'charges' && <div className="lg:col-span-1 lg:sticky lg:top-36 space-y-4">
-          {/* Hero */}
-          <div className="mt-4 mx-4 lg:mx-0 lg:mt-0 lg:-mt-10">
+          <div className="mx-4 mt-4 lg:mx-0">
+            <JointForecast monthId={month.id} value={bva?.joint_forecast}
+              onChange={forecast => setBva(previous => ({ ...previous, joint_forecast: forecast }))} />
+          </div>
+          <details className="cw-disclosure mx-4 lg:mx-0">
+          <summary>{t('joint.charges')}</summary>
+          <div className="mt-4 lg:mx-0">
             <HeroCard month={month} bva={bva} />
           </div>
 
@@ -202,6 +208,8 @@ function MonthDetail({ id }) {
               />
             </div>
           </div>
+
+          </details>
 
           {/* Sur ordinateur : ce qu'il reste à faire, sous les virements */}
           {uncategorized > 0 && (

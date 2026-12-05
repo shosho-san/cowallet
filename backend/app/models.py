@@ -140,8 +140,16 @@ class Month(Base):
     validated_by      = Column(Integer, ForeignKey("users.id"), nullable=True)
 
     group             = relationship("Group", back_populates="months")
+    contribution_targets = relationship("ContributionTarget", cascade="all, delete-orphan")
     charges           = relationship("Charge", back_populates="month", cascade="all, delete-orphan")
     bank_transactions = relationship("BankTransaction", back_populates="month", cascade="all, delete-orphan")
+
+
+class ContributionTarget(Base):
+    __tablename__ = "contribution_targets"
+    month_id = Column(Integer, ForeignKey("months.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    cents = Column(Integer, nullable=False)
 
 
 class Charge(Base):

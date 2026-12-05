@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from . import reimbursements
 from ..settlements import Ledger
 from ..database import get_db
-from .. import recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
+from .. import joint_forecast, recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
@@ -751,6 +751,22 @@ def delete_transaction(
     db.commit()
 
 
+class ContributionAmount(BaseModel):
+    cents: Annotated[int, Field(strict=True, ge=0, le=99999999999)]
+
+
+@router.put("/months/{month_id}/contributions/{user_id}")
+def update_contribution(month_id: int, user_id: int, body: ContributionAmount, db: Session = Depends(get_db),
+                        group: models.Group = Depends(get_current_group)):
+    month = db.query(models.Month).filter_by(id=month_id, group_id=group.id).first()
+    if not month or user_id not in (group.user1_id, group.user2_id):
+        raise HTTPException(404, "Month or member not found")
+    joint_forecast.set_target(db, month, user_id, body.cents)
+    result, _ = joint_forecast.forecast(db, group, month, month.bank_transactions)
+    db.commit()
+    return result
+
+
 @router.get("/months/{month_id}/budget-vs-actual")
 def budget_vs_actual(
     month_id: int,
@@ -772,6 +788,7 @@ def budget_vs_actual(
 
     actual: dict[str, float] = {}
     txs = db.query(models.BankTransaction).filter_by(month_id=month_id).all()
+    forecast, funding_ids = joint_forecast.forecast(db, group, month, txs)
     for tx in txs:
         if tx.counts_as_spending and tx.category:
             actual[tx.category] = actual.get(tx.category, 0.0) + tx.amount
@@ -797,8 +814,9 @@ def budget_vs_actual(
             "delta":    round(a - b, 2),
         })
 
-    uncategorized = round(sum(tx.amount for tx in txs if not tx.category), 2)
+    uncategorized = round(sum(tx.amount for tx in txs if not tx.category and tx.id not in funding_ids), 2)
     return {
+        "joint_forecast": forecast,
         "rows":          result,
         "income": round(-sum(tx.amount for tx in txs if category_group(tx.category) == "income"), 2),
         "total_budget":  round(sum(r["budget"] for r in result), 2),
