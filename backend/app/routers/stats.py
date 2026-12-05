@@ -3,7 +3,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from .. import models
+from .. import merchant_aliases, models
 from ..auth import get_current_group
 from ..bank_sync import merchant_group
 
@@ -61,12 +61,16 @@ def get_stats(
     )
 
     # by_merchant : réel de chaque commerçant, par mois et par catégorie (détail d'une catégorie dans l'Historique)
+    aliases = merchant_aliases.catalog(db, group)
     merchants: dict[tuple, dict] = {}
     for m in months_q:
         for tx in m.bank_transactions:
             if not tx.counts_as_spending:
                 continue
             key, name, kind = merchant_group(tx.description, tx.is_card, tx.detail)
+            alias_key = merchant_aliases.identity(tx)
+            if alias_key in aliases:
+                key, name = "alias:" + alias_key, aliases[alias_key]
             # PayPal ne dit pas chez qui : un achat différent à chaque fois, donc une ligne par prélèvement, datée
             date = tx.purchase_date or tx.date if key == "PAYPAL" else None
             if date:

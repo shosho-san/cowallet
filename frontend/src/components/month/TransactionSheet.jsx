@@ -52,6 +52,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   const [choice, setChoice] = useState(savedChoice)
   const [share, setShare] = useState('')
   const [note, setNote] = useState('')
+  const [alias, setAlias] = useState('')
   const [mandateNote, setMandateNote] = useState('')
   const [professional, setProfessional] = useState(false)
   const [refund, setRefund] = useState(false)
@@ -64,9 +65,10 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
     setDetail(tx?.budget_detail ?? '')
     setCounterpart(tx?.counterpart_account ?? '')
     setNote(tx?.note ?? '')
+    setAlias(tx?.merchant_alias ?? '')
     setMandateNote(tx?.mandate_note ?? '')
     setProfessional(Boolean(tx?.is_professional))
-  }, [tx?.id, savedChoice, tx?.expense_share, tx?.note, tx?.mandate_note, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
+  }, [tx?.id, savedChoice, tx?.expense_share, tx?.note, tx?.mandate_note, tx?.merchant_alias, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
   const transferOptions = tx.transfer_candidates?.length > 0
   const options = transferOptions ? tx.transfer_candidates : tx.paypal_candidates
@@ -81,7 +83,8 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   }
   if (share !== String(tx.expense_share ?? '')) edits.expense_share = share === '' ? null : Number(share)
   if (noteChanged) edits.note = note.trim() || null
-  if (tx.has_mandate && mandateNote.trim() !== (tx.mandate_note ?? '')) edits.mandate_note = mandateNote.trim() || null
+  if (tx.can_rename_merchant && alias.trim() !== (tx.merchant_alias ?? '')) edits.merchant_alias = alias.trim() || null
+  if ((tx.has_mandate || tx.recurring_reference) && mandateNote.trim() !== (tx.mandate_note ?? '')) edits.mandate_note = mandateNote.trim() || null
   if (professional !== Boolean(tx.is_professional)) edits.is_professional = professional
   const selected = categories.find(c => c.name === tx.category)
   const role = selected?.budget_group ?? 'expense'
@@ -135,9 +138,17 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.transfer?.amount ?? tx.amount)}
           </p>
         </div>
-        {tx.has_mandate && <details className="cw-disclosure compact" key={'mandate-' + tx.id}>
-          <summary>{t('sepa.note')}{tx.mandate_note && ' · ' + tx.mandate_note}</summary>
-          <label htmlFor="mandate-note" className="block text-sm">{t('sepa.noteScope')}</label>
+        {tx.can_rename_merchant && <details className="cw-disclosure compact" key={'alias-' + tx.id}>
+          <summary>{t('sepa.rename')}</summary>
+          <label className="block text-sm">{t('sepa.aliasScope')}
+            <input maxLength={100} value={alias} onChange={event => setAlias(event.target.value)}
+              placeholder={transactionListLabel({ ...tx, merchant_alias: null })}
+              className="mt-1 block w-full rounded-xl border p-2" />
+          </label>
+        </details>}
+        {(tx.has_mandate || tx.recurring_reference) && <details className="cw-disclosure compact" key={'mandate-' + tx.id}>
+          <summary>{t(tx.recurring_reference ? 'sepa.referenceNote' : 'sepa.note')}{tx.mandate_note && ' · ' + tx.mandate_note}</summary>
+          <label htmlFor="mandate-note" className="block text-sm">{t(tx.recurring_reference ? 'sepa.referenceScope' : 'sepa.noteScope', { ref: tx.recurring_reference })}</label>
           <textarea id="mandate-note" rows={3} maxLength={300} value={mandateNote}
             onChange={event => setMandateNote(event.target.value)} className="w-full rounded-xl border p-2" />
         </details>}

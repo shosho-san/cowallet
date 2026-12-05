@@ -88,7 +88,7 @@ def search(
             fields = (
                 ("commun shared" if tag["effective_type"] == "shared" else "personnel personal") if tag["purchase"] else "",
                 tag["payer_name"], tag["beneficiary_name"], STATE_LABELS.get(tag.get("state")), tx.description, tx.detail, tx.note, tx.category, tx.account_name,
-                tag["mandate_note"], tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
+                tag["merchant_alias"], tag["mandate_note"], tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
                 tx.source_provider, tx.date, tx.purchase_date, month.label, amount,
             )
             if (
@@ -107,6 +107,7 @@ def search(
         "transactions": [{
             "id": tx.id, "description": tx.description, "amount": tx.amount, "date": tx.date,
             "category": tx.category, "note": tx.note, "month_id": tx.month_id,
+            "merchant_alias": info[tx.id]["merchant_alias"],
             "mandate_note": info[tx.id]["mandate_note"],
             "detail": tx.detail, "is_card": tx.is_card,
             "bank_details": {key: tx.bank_details[key] for key in ("creditor.name", "remittance_information", "credit_debit_indicator")

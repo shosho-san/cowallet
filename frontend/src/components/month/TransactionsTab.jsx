@@ -8,6 +8,7 @@ import { api } from '../../api'
 import { useFmt } from '../../hooks/useFmt'
 import { useArm } from '../../hooks/useArm'
 import BudgetVsActualCard from './BudgetVsActualCard'
+import RecurringImport from './RecurringImport'
 import PaypalDetail from './PaypalDetail'
 import TransactionSheet from './TransactionSheet'
 import { transactionListLabel, txKind, txDay, dayLabel } from './transactions'
@@ -214,6 +215,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </div>
       )}
 
+      <RecurringImport onApplied={load} t={t} />
       {feedback && <p role="status" className="text-sm text-slate-700">{feedback}</p>}
       {todo > 0 && <button type="button" disabled={applying} onClick={applyRules}
         className="min-h-11 px-3 rounded-xl text-sm font-semibold text-violet-700 bg-violet-50 disabled:opacity-50">

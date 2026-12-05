@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 
-from . import account_profiles, models, transfer_matching
+from . import account_profiles, merchant_aliases, models, transfer_matching
 from .settlement_math import cents, snapshot
 
 
@@ -44,6 +44,7 @@ class Ledger:
         def profile(row):
             return account_profiles.display(row, identified, prefs, assigned, member_ids, bank_names,
                                             use_import_owner=False)
+        aliases = merchant_aliases.catalog(db, group)
         self.rows = {}
         self.info = {}
         self.purchases = []
@@ -72,14 +73,17 @@ class Ledger:
             percent = tx.expense_share if tx.expense_share is not None else tx.month.user1_share
             if beneficiary is not None:
                 percent = 100 if beneficiary == group.user1_id else 0
-            self.info[tx.id] = dict(expense_beneficiary_id=beneficiary, beneficiary_name=self.members.get(beneficiary),
+            merchant_key = merchant_aliases.identity(tx)
+            alias = aliases.get(merchant_key)
+            self.info[tx.id] = dict(merchant_alias=alias, can_rename_merchant=bool(merchant_key),
+                                    expense_beneficiary_id=beneficiary, beneficiary_name=self.members.get(beneficiary),
                                     expense_type=tx.expense_type, effective_type=kind, payer_id=payer,
                                     payer_name=self.members.get(payer), expense_share=tx.expense_share,
                                     user1_name=self.members.get(group.user1_id), month_share=tx.month.user1_share,
                                     purchase=bool(purchase), eligible=eligible, refund_for=tx.refund_for)
             if eligible and (kind == "shared" or (beneficiary is not None and beneficiary != payer)):
                 self.purchases.append(dict(id=tx.id, key=tx.saltedge_id, date=tx.date, month_id=tx.month_id,
-                                           period=month_key(tx.month), label=tx.description, payer=payer,
+                                           period=month_key(tx.month), label=alias or tx.description, payer=payer,
                                            gross=cents(tx.amount), percent=percent, category=tx.category, beneficiary=beneficiary,
                                            bank_display_name=source["bank_display_name"]))
             if tx.refund_for and tx.is_refund and tx.amount < 0 and not tx.transfer_id and unit == group.currency:

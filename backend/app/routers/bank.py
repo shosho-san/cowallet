@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from . import reimbursements
 from ..settlements import Ledger
 from ..database import get_db
-from .. import mandate_notes, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
+from .. import recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
@@ -92,6 +92,7 @@ class ImportTransactionsRequest(BaseModel):
     transactions: List[TransactionImportItem]
 
 class CategorizeRequest(reimbursements.ExpenseEdit):
+    merchant_alias: Optional[Annotated[str, Field(max_length=100)]] = None
     mandate_note: Optional[Annotated[str, Field(max_length=300)]] = None
     is_refund: bool = False
     budget_detail: Optional[Annotated[str, Field(max_length=60)]] = None
@@ -490,6 +491,12 @@ def save_account_profile(key: str, body: AccountChoice, db: Session = Depends(ge
     return fields
 
 
+@router.post("/recurring-rules/import")
+def import_recurring_rules(body: recurring_import.RuleFile, db: Session = Depends(get_db),
+                           group: models.Group = Depends(get_current_group)):
+    return recurring_import.apply(db, group, body)
+
+
 @router.get("/months/{month_id}/transactions")
 def get_month_transactions(
     month_id: int,
@@ -677,11 +684,13 @@ def categorize_transaction(
     if fields:
         reimbursements.edit(db, group, actor, tx, fields)
     sent = body.model_fields_set
+    if "merchant_alias" in sent:
+        merchant_aliases.save(db, group, tx, body.merchant_alias)
     if "mandate_note" in sent:
         mandate_notes.save(db, group, tx, body.mandate_note)
-        if sent == {"mandate_note"}:
-            db.commit()
-            return {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": 0}
+    if sent and sent <= {"merchant_alias", "mandate_note"}:
+        db.commit()
+        return {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": 0}
     category = body.category if "category" in sent else tx.category
     role = category_group(category)
     if tx.transfer_id and role != "transfer":

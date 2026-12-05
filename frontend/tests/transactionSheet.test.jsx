@@ -32,3 +32,15 @@ it('saves the recurring note independently of the payer and the individual note'
   fireEvent.click(screen.getByRole('button', { name: t('repay.save') }))
   expect(save).toHaveBeenCalledWith({ mandate_note: 'New policy' })
 })
+
+it('renames a merchant without editing the bank label or the note', () => {
+  const save = vi.fn()
+  const t = i18n.t.bind(i18n)
+  render(<TransactionSheet tx={{ id: 12, date: '2026-11-23', amount: 25,
+    description: 'CB SAMPLE STORE 23/11', can_rename_merchant: true, is_card: true }}
+    categories={[]} onSave={save} onClose={vi.fn()} t={t} />)
+  fireEvent.click(screen.getByText(t('sepa.rename')))
+  fireEvent.change(screen.getByLabelText(t('sepa.aliasScope')), { target: { value: 'My grocery' } })
+  fireEvent.click(screen.getByRole('button', { name: t('repay.save') }))
+  expect(save).toHaveBeenCalledWith({ merchant_alias: 'My grocery' })
+})

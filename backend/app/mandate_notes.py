@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy.dialects.sqlite import insert
 
 from . import models
+from .merchant_aliases import normalized
 
 _PREFIX = re.compile(r"^(?:PRELVT|PR[ÉE]L[ÈE]VEMENT|PRLV)\s+SEPA\b", re.I)
 _MARKER = re.compile(r"(?:^|[\s./;])(?:(ICS|RUM)\s*[.:=]\s*|SDR(?=\d))", re.I)
@@ -40,18 +41,52 @@ def identity(tx):
 
 
 def catalog(db, group):
-    return {(row.creditor_id, row.mandate_ref): row.note
-            for row in db.query(models.MandateNote).filter_by(group_id=group.id)}
+    mandates = {(row.creditor_id, row.mandate_ref): row.note
+                for row in db.query(models.MandateNote).filter_by(group_id=group.id)}
+    references = {row.reference: row.note for row in db.query(models.RecurringReference).filter_by(group_id=group.id)}
+    return mandates, references
+
+
+def reference_matches(tx, reference):
+    if (tx.amount <= 0 or tx.is_card or tx.transfer_id or not tx.counts_as_spending
+            or (tx.bank_details or {}).get("credit_debit_indicator") == "CRDT"):
+        return False
+    lines = [tx.description, tx.detail, (tx.bank_details or {}).get("remittance_information")]
+    for field in lines:
+        for line in str(field or "").splitlines():
+            text = normalized(line)
+            text = re.sub(r"^(?:(?:VIR(?:EMENT)?[. ]+)(?:(?:SEPA|PERMANENT|INST(?:ANTANÉ)?) )*)+", "", text)
+            if text == reference or text.startswith(reference + " "):
+                return True
+    return False
 
 
 def metadata(tx, notes):
+    mandates, references = notes
     key = identity(tx)
-    return {"has_mandate": key is not None, "mandate_note": notes.get(key)}
+    if key:
+        return {"has_mandate": True, "recurring_reference": None, "mandate_note": mandates.get(key)}
+    matches = [ref for ref in references if reference_matches(tx, ref)]
+    ref = matches[0] if len(matches) == 1 else None
+    return {"has_mandate": False, "recurring_reference": ref, "mandate_note": references.get(ref)}
+
+
+def save_reference(db, group, ref, note):
+    model = models.RecurringReference
+    ids = dict(group_id=group.id, reference=ref)
+    if not note:
+        db.query(model).filter_by(**ids).delete(synchronize_session=False)
+        return
+    stmt = insert(model).values(**ids, note=note)
+    db.execute(stmt.on_conflict_do_update(index_elements=[model.group_id, model.reference], set_={"note": note}))
 
 
 def save(db, group, tx, note):
     key = identity(tx)
     if not key:
+        ref = metadata(tx, catalog(db, group))["recurring_reference"]
+        if ref:
+            return save_reference(db, group, ref, (note or "").strip())
         raise HTTPException(422, "A complete and unambiguous SEPA mandate is required")
     model = models.MandateNote
     ids = dict(group_id=group.id, creditor_id=key[0], mandate_ref=key[1])
