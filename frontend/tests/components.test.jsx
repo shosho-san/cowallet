@@ -79,15 +79,15 @@ describe('SpentStrip', () => {
     expect(screen.queryByText(/au-dessus|sous le prévu/)).not.toBeInTheDocument()
   })
 
-  it('rien de prévu : barre pleine', () => {
-    const { container } = render(<SpentStrip bva={{ ...bva, total_budget: 0, total_actual: 20 }} isCurrent />)
-    expect(screen.getByText('+20,00 € au-dessus')).toBeInTheDocument()
-    expect(container.querySelector('.bg-red-300')).toHaveStyle({ width: '100%' })
-  })
-
-  it('rien de prévu ni de dépensé : barre vide', () => {
-    const { container } = render(<SpentStrip bva={{ ...bva, total_budget: 0, total_actual: 0 }} isCurrent />)
-    expect(container.querySelector('.bg-emerald-300')).toHaveStyle({ width: '0%' })
+  it.each([
+    [20, '20,00 €'],
+    [0, '0,00 €'],
+  ])('sans budget prévu, affiche %s € de dépenses sans alerte ni jauge', (actual, formatted) => {
+    const { container } = render(<SpentStrip bva={{ ...bva, total_budget: 0, total_actual: actual, uncategorized: 0 }} isCurrent />)
+    const amounts = screen.getByText('/ 0,00 € prévus').parentElement
+    expect(amounts).toHaveTextContent(formatted + ' / 0,00 € prévus')
+    expect(screen.queryByText(/au-dessus|sous le prévu/)).not.toBeInTheDocument()
+    expect(container.querySelector('.h-2')).not.toBeInTheDocument()
   })
 })
 
