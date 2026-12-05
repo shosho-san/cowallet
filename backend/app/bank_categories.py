@@ -45,7 +45,7 @@ FRENCH_CATALOG = [
 ]
 INCOMES = {"Salaire", "Revenus locatifs", "Dons et aides"}
 TRANSFERS = ("Virements internes", "Internal transfer")
-SUBCATEGORIES = {"Logement": ("Crédit immobilier", "Assurance habitation"),
+SUBCATEGORIES = {"Logement": ("Crédit immobilier", "Assurance habitation", "Charge"),
                  "Virements internes": ("Mise en épargne",)}
 
 
