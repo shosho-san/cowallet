@@ -12,6 +12,7 @@ import { useSpendingSettings } from '../components/settings/useSpendingSettings'
 import { useBankSettings } from '../components/settings/useBankSettings'
 import SettingsNav from '../components/settings/SettingsNav'
 import BankSettings from '../components/settings/BankSettings'
+import RecurringImport from '../components/settings/RecurringImport'
 import SpendingSettings from '../components/settings/SpendingSettings'
 import CoupleSettings from '../components/settings/CoupleSettings'
 import NotifSettings from '../components/settings/NotifSettings'
@@ -78,6 +79,7 @@ export default function SettingsPage() {
           {active === 'spending' && (
             <SpendingSettings {...spending} armed={armed} />
           )}
+          {active === 'imports' && <RecurringImport />}
           {active === 'couple' && (
             <CoupleSettings {...form} setSuccess={setSuccess} setError={setError} />
           )}

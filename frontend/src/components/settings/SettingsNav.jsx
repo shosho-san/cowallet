@@ -24,6 +24,7 @@ export default function SettingsNav({ active, bankStatus, categories, paymentMet
       const date = new Date(`${bankStatus.valid_until}T00:00:00`).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' })
       return { text: t('settings.sum_bank_until', { bank, date }), tone: bankStatus.expires_soon ? 'text-amber-700' : '' }
     }
+    if (id === 'imports') return { text: t('settings.sum_imports') }
     if (id === 'spending') {
       return { text: `${t('settings.sum_categories', { count: categories.length })} · ${t('settings.sum_payment_methods', { count: paymentMethods.length })}` }
     }
