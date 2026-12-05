@@ -48,7 +48,7 @@ describe('SettingsNav', () => {
   it('une rubrique Notifications à part, avant le Profil', () => {
     renderNav()
     expect(screen.getAllByRole('link').map(l => l.getAttribute('href')))
-      .toEqual(['/settings/bank', '/settings/spending', '/settings/couple', '/settings/notifications', '/settings/me'])
+      .toEqual(['/settings/bank', '/settings/spending', '/settings/imports', '/settings/couple', '/settings/notifications', '/settings/me'])
     expect(summaryOf('Notifications')).toBe('Activées sur cet appareil')
     expect(summaryOf('Profil')).toBe('alex')
   })
