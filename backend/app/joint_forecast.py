@@ -18,6 +18,23 @@ def set_target(db, month, user_id, value):
     db.execute(stmt.on_conflict_do_update(index_elements=[model.month_id, model.user_id], set_={"cents": value}))
 
 
+def receipt_amount(row, currency, profile):
+    """Amount of a booked incoming transfer to a joint account (in account units)."""
+    if (transfer_matching.currency(row) or currency) != currency:
+        return 0
+    joint = profile(row)["is_joint_account"]
+    if row.transfer_id:
+        side = row.transfer or {}
+        unit = side.get("credit_currency") or (side.get("bank_details") or {}).get("transaction_amount.currency")
+        target = transfer_matching.credit_account(side)
+        if not joint and (not unit or unit == currency) and profile(target)["is_joint_account"]:
+            return max(0, side.get("amount") or 0)
+    elif joint and row.amount < 0 and (not row.category or row.category in transfer_matching.CATEGORIES):
+        if transfer_matching.eligible(row):
+            return -row.amount
+    return 0
+
+
 def forecast(db, group, month, rows):
     funding_ids = set()
     members = [u for u in (group.user2, group.user1) if u]
@@ -58,31 +75,30 @@ def forecast(db, group, month, rows):
             continue
         source = profile(row)
         payer = source["user_tag"]
-        if row.transfer_id:
-            side = row.transfer or {}
-            target = transfer_matching.credit_account(side)
-            unit = side.get("credit_currency") or (side.get("bank_details") or {}).get("transaction_amount.currency")
-            if (not source["is_joint_account"] and profile(target)["is_joint_account"]
-                    and (not unit or unit == group.currency) and (side.get("amount") or 0) > 0
-                    and (side.get("date") or row.date).startswith(period + "-")):
-                if payer:
-                    actual[payer] += cents(side["amount"])
-                else:
-                    unmatched += cents(side["amount"])
-            continue
-
         internal = row.category in transfer_matching.CATEGORIES
         eligible = (internal or not row.category) and transfer_matching.eligible(row)
+        received = receipt_amount(row, group.currency, profile)
+        if received:
+            if row.transfer_id and not ((row.transfer or {}).get("date") or row.date).startswith(period + "-"):
+                continue
+            owner = row.contribution_user_id
+            if owner not in ids:
+                if row.transfer_id:
+                    owner = payer
+                else:
+                    debtor = normalized_label((row.bank_details or {}).get("debtor.name"))
+                    owners = names.get(debtor, set())
+                    owner = next(iter(owners)) if len(owners) == 1 else None
+            if owner:
+                actual[owner] += cents(received)
+                funding_ids.add(row.id)
+            elif internal or row.transfer_id:
+                unmatched += cents(received)
+            continue
+        if row.transfer_id:
+            continue
         if source["is_joint_account"]:
-            if eligible and row.amount < 0:
-                debtor = normalized_label((row.bank_details or {}).get("debtor.name"))
-                owners = names.get(debtor, set())
-                if len(owners) == 1:
-                    actual[next(iter(owners))] += cents(-row.amount)
-                    funding_ids.add(row.id)
-                elif internal:
-                    unmatched += cents(-row.amount)
-            elif is_purchase(row) or (row.is_refund and row.amount < 0 and row.counts_as_spending):
+            if is_purchase(row) or (row.is_refund and row.amount < 0 and row.counts_as_spending):
                 spent += cents(row.amount)
         elif payer and eligible and row.amount > 0:
             # A debit with a named destination is evidence of sending, not of receipt.

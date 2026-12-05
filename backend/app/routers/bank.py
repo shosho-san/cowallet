@@ -92,6 +92,7 @@ class ImportTransactionsRequest(BaseModel):
     transactions: List[TransactionImportItem]
 
 class CategorizeRequest(reimbursements.ExpenseEdit):
+    contribution_user_id: Optional[Annotated[int, Field(strict=True, gt=0)]] = None
     merchant_alias: Optional[Annotated[str, Field(max_length=100)]] = None
     mandate_note: Optional[Annotated[str, Field(max_length=300)]] = None
     is_refund: bool = False
@@ -523,6 +524,9 @@ def get_month_transactions(
     _, identified = account_profiles.catalog(db, group)
     bank_names = account_profiles.bank_display_names(db, members)
     prefs = account_profiles.preferences(db, group)
+    def profile(row):
+        return account_profiles.display(row, identified, prefs, assigned, members, bank_names)
+
     notes = mandate_notes.catalog(db, group)
     expense_info = Ledger(db, group, month_id=month_id, bank_names=bank_names).metadata()
     transfers = transfer_matching.candidates(db, group.id) if any(
@@ -553,7 +557,9 @@ def get_month_transactions(
             "card_owner":    owners.get(tx.card_last4 or ""),
             "purchase_date": tx.purchase_date,
             "source_provider": tx.source_provider,
-            **account_profiles.display(tx, identified, prefs, assigned, members, bank_names),
+            **profile(tx),
+            "can_assign_contribution": bool(joint_forecast.receipt_amount(tx, group.currency, profile)),
+            "contribution_user_id": tx.contribution_user_id,
             "transfer": tx.transfer,
             "transfer_candidates": [{"id": c.id, "merchant": c.description, "date": c.date,
                                      "account": transfer_matching.account(c)} for c in transfers.get(tx, [])],
@@ -672,7 +678,7 @@ def categorize_transaction(
     actor: models.User = Depends(get_current_user),
 ):
     fields = body.model_dump(include={"expense_type", "expense_share", "expense_beneficiary_id"}, exclude_unset=True)
-    if fields:
+    if fields or "contribution_user_id" in body.model_fields_set:
         reimbursements.lock(db, group)
     group_month_ids = db.query(models.Month.id).filter_by(group_id=group.id).subquery()
     tx = db.query(models.BankTransaction).filter(
@@ -688,7 +694,16 @@ def categorize_transaction(
         merchant_aliases.save(db, group, tx, body.merchant_alias)
     if "mandate_note" in sent:
         mandate_notes.save(db, group, tx, body.mandate_note)
-    if sent and sent <= {"merchant_alias", "mandate_note"}:
+    if "contribution_user_id" in sent:
+        uid = body.contribution_user_id
+        if uid is not None:
+            if uid not in (group.user1_id, group.user2_id):
+                raise HTTPException(422, "Unknown household member")
+            if ("category" in sent and body.category and body.category not in transfer_matching.CATEGORIES
+                    or body.is_refund or not joint_forecast.receipt_amount(tx, group.currency, account_profiles.member_profile(db, group))):
+                raise HTTPException(422, "Choose an incoming transfer on the joint account")
+        tx.contribution_user_id = uid
+    if sent and sent <= {"merchant_alias", "mandate_note", "contribution_user_id"}:
         db.commit()
         return {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": 0}
     category = body.category if "category" in sent else tx.category
@@ -716,6 +731,8 @@ def categorize_transaction(
     key = bank_sync.merchant_key(tx.description)
     if "category" in sent:
         tx.category = body.category
+        if body.category and body.category not in transfer_matching.CATEGORIES:
+            tx.contribution_user_id = None
     if "category" in sent and body.category and key:
         for other in db.query(models.BankTransaction).filter(
             models.BankTransaction.month_id.in_(group_month_ids),

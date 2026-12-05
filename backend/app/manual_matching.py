@@ -42,7 +42,8 @@ def options(db, group_id, row):
                        tx.amount.in_((row.amount, -row.amount)),
                        tx.date.between((booked - WINDOW).isoformat(), (booked + WINDOW).isoformat()))
                .order_by(tx.date, tx.id).all())
-    return [other for other in choices if
+    compatible = transfer_matching.attribution_filter(db, group_id)
+    return [other for other in choices if compatible(row, other) and
             (not currency or not transfer_matching.currency(other) or currency == transfer_matching.currency(other))
             and not other.paypal_id and not other.transfer_id
             and not (row.paypal_id and row.amount != other.amount)]
@@ -60,6 +61,7 @@ def associate(db, group_id, tx_id, other_id, mode):
     else:
         original = {col.name: getattr(other, col.name) for col in other.__table__.columns}
         row.manual_sources.append(models.ManualSource(import_id=other.saltedge_id, original=original))
+        row.contribution_user_id = row.contribution_user_id or other.contribution_user_id
         row.absorb_expense(other, db)
         row.absorb_manual_sources(other)
         if not row.category:

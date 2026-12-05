@@ -259,6 +259,7 @@ class BankTransaction(Base):
     card_last4    = Column(String, nullable=True)
     purchase_date = Column(String, nullable=True)
 
+    contribution_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     expense_type = Column(String, nullable=True)
     expense_beneficiary_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     expense_share = Column(Integer, nullable=True)

@@ -1,5 +1,8 @@
 {
   "joint": {
+    "checkDestination": "Le rattachement au prévisionnel est disponible sur les entrées du compte commun. Vérifier le compte destinataire :",
+    "assignReceipt": "Rattacher au prévisionnel",
+    "autoAssign": "Revenir à la détection automatique",
     "title": "Prévisionnel du compte commun",
     "received": "Contributions reçues et identifiées",
     "spent": "Dépenses du compte commun",

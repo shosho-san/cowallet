@@ -4,7 +4,7 @@ from datetime import date
 from types import SimpleNamespace
 import re
 
-from . import models
+from . import account_profiles, models
 from .bank_categories import normalized_label
 
 CATEGORIES = ("Virements internes", "Internal transfer")
@@ -34,6 +34,26 @@ def credit_account(side):
                            account_name=name, source_account_key=side.get("credit_account_key"))
 
 
+def attribution_filter(db, group_id):
+    profile = None
+
+    def compatible(first, second):
+        nonlocal profile
+        if not (first.contribution_user_id or second.contribution_user_id):
+            return True
+        if profile is None:
+            profile = account_profiles.member_profile(db, db.get(models.Group, group_id))
+        if (first.amount < 0) == (second.amount < 0):
+            # A duplicate keeps one row and its account. Preserve the recorded contributor.
+            return (profile(first)["is_joint_account"] and profile(second)["is_joint_account"]
+                    and (not first.contribution_user_id or not second.contribution_user_id
+                         or first.contribution_user_id == second.contribution_user_id))
+        debit, credit = (first, second) if first.amount > 0 else (second, first)
+        return profile(debit)["user_tag"] == credit.contribution_user_id and profile(credit)["is_joint_account"]
+
+    return compatible
+
+
 def candidates(db, group_id):
     tx = models.BankTransaction
     rows = db.query(tx).join(models.Month).filter(
@@ -52,10 +72,11 @@ def candidates(db, group_id):
             credits[-row.amount].append((day, row))
         else:
             debits.append((day, row))
+    compatible = attribution_filter(db, group_id)
     graph = {}
     for day, debit in debits:
         options = [credit for booked, credit in credits[debit.amount]
-                   if abs((booked - day).days) <= 5
+                   if abs((booked - day).days) <= 5 and compatible(debit, credit)
                    and ((debit.source_provider and credit.source_provider
                          and debit.source_provider.casefold() != credit.source_provider.casefold())
                         or (debit.account_name and credit.account_name
@@ -68,6 +89,7 @@ def candidates(db, group_id):
 
 
 def merge(db, debit, credit):
+    debit.contribution_user_id = credit.contribution_user_id
     debit.transfer_id = credit.saltedge_id
     debit.transfer = dict(amount=debit.amount, account=account(credit), date=credit.date,
                           description=credit.description, detail=credit.detail, bank_details=credit.bank_details,

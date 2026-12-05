@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import TransactionSheet from '../src/components/month/TransactionSheet'
 import i18n from '../src/i18n/i18n'
 
-vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ config: {} }) }))
+vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ config: { user1_id: 17, user1_username: "Alex", user2_id: 26, user2_username: "Sam" } }) }))
 
 it('keeps one association button while editing and saving a transaction note', () => {
   const save = vi.fn()
@@ -43,4 +43,15 @@ it('renames a merchant without editing the bank label or the note', () => {
   fireEvent.change(screen.getByLabelText(t('sepa.aliasScope')), { target: { value: 'My grocery' } })
   fireEvent.click(screen.getByRole('button', { name: t('repay.save') }))
   expect(save).toHaveBeenCalledWith({ merchant_alias: 'My grocery' })
+})
+
+it('assigns a received transfer to one member from the transaction sheet', () => {
+  const save = vi.fn()
+  const t = i18n.t.bind(i18n)
+  render(<TransactionSheet tx={{ id: 13, date: '2026-11-23', amount: -2000, description: 'Incoming',
+    category: 'Virements internes', can_assign_contribution: true }}
+    categories={[]} onSave={save} onClose={vi.fn()} t={t} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Sam' }))
+  fireEvent.click(screen.getByRole('button', { name: t('repay.save') }))
+  expect(save).toHaveBeenCalledWith({ contribution_user_id: 26 })
 })

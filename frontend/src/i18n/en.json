@@ -1,5 +1,8 @@
 {
   "joint": {
+    "checkDestination": "Forecast assignment is available for transfers received on the joint account. Check the receiving account in",
+    "assignReceipt": "Assign to the joint forecast",
+    "autoAssign": "Use automatic matching",
     "title": "Joint account forecast",
     "received": "Identified contributions received",
     "spent": "Joint account spending",

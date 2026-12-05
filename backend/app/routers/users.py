@@ -75,6 +75,7 @@ def delete_account(
     for conn in db.query(models.BankConnection).filter_by(user_id=uid).all():
         db.query(models.AppConfig).filter_by(key=f"bank_import_failing:{conn.id}").delete()
         db.delete(conn)
+    db.query(models.BankTransaction).filter_by(contribution_user_id=uid).update({"contribution_user_id": None})
     db.query(models.ContributionTarget).filter_by(user_id=uid).delete()
     db.query(models.BudgetEntry).filter_by(user_id=uid).delete()
     db.query(models.PushSubscription).filter_by(user_id=uid).delete()

@@ -24,7 +24,7 @@ class MigrationTests(unittest.TestCase):
                 """)
                 migrate(conn.execute)
                 self.assertEqual(conn.execute("SELECT * FROM bank_transactions").fetchone(),
-                                 (9, "Food", "unchanged", "wire", None, None, None, None))
+                                 (9, "Food", "unchanged", "wire", None, None, None, None, None))
                 conn.execute("UPDATE bank_transactions SET expense_type='shared'")
             with sqlite3.connect(filename) as conn:
                 migrate(conn.execute)

@@ -51,6 +51,16 @@ def preferences(db, group):
     return {p.account_key: p for p in db.query(models.BankAccountProfile).filter_by(group_id=group.id)}
 
 
+def member_profile(db, group):
+    """Resolve the configured household owner or joint status independently of the importer."""
+    ids = {uid: uid for uid in (group.user1_id, group.user2_id) if uid is not None}
+    assigned = {o.provider_key: o.user_id for o in db.query(models.BankOwner).filter_by(group_id=group.id)
+                if o.user_id in ids}
+    _, identified = catalog(db, group)
+    prefs = preferences(db, group)
+    return lambda row: display(row, identified, prefs, assigned, ids, {}, use_import_owner=False)
+
+
 def bank_display_names(db, members):
     return dict(db.query(models.BankAccount.profile_key, models.BankConnection.display_name)
                 .join(models.BankConnection).filter(models.BankConnection.user_id.in_(list(members)),

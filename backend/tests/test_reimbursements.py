@@ -233,3 +233,50 @@ def test_joint_forecast_existing_month_targets_and_bank_evidence(client, db, hou
     assert final["unidentified"] == 200000
     assert final["spent"] == 9570 and final["remaining"] == 390430
     assert Ledger(db, group).as_of()["balance"] == 0
+
+
+def test_assign_joint_credit_without_its_debit_then_reconcile(client, db, household):
+    group, _, month, _, auth, outsider = household
+    credit = booking(db, month, "incoming", -2000, account="joint", description="VIR SEPA incoming",
+                     category="Virements internes", note="Keep this note")
+    debit = booking(db, month, "other member", 2000, account="left", category="Virements internes")
+    forecast_url = f"/api/bank/months/{month.id}/budget-vs-actual"
+    listing = f"/api/bank/months/{month.id}/transactions"
+
+    def forecast():
+        response = client.get(forecast_url, headers=auth)
+        assert response.status_code == 200, response.text
+        return response.json()["joint_forecast"]
+
+    def assign(row, uid, token=auth):
+        return client.patch(f"/api/bank/transactions/{row.id}", headers=token, json={"contribution_user_id": uid})
+
+    assert next(t for t in client.get(listing, headers=auth).json() if t["id"] == credit.id)["can_assign_contribution"]
+    assert forecast()["unidentified"] == 200000
+    assert assign(credit, 34, outsider).status_code == 404
+    assert assign(credit, 57).status_code == 422
+    assert assign(debit, 34).status_code == 422
+    for _ in range(2):
+        response = assign(credit, 34)
+        assert response.status_code == 200, response.text
+    result = forecast()
+    assert [p["received"] for p in result["members"]] == [200000, 0]
+    assert (result["planned"], result["received"], result["unidentified"], result["spent"]) == (400000, 200000, 0, 0)
+    assert credit.note == "Keep this note"
+    assert assign(credit, 19).status_code == 200
+    assert [p["received"] for p in forecast()["members"]] == [0, 200000]
+    assert assign(credit, None).status_code == 200
+    assert forecast()["unidentified"] == 200000
+    assert assign(credit, 34).status_code == 200
+    transfer_matching.reconcile(db, group.id)
+    assert not debit.transfer_id
+    incompatible = client.post(f"/api/bank/transactions/{debit.id}/manual-link/{credit.id}?mode=transfer", headers=auth)
+    assert incompatible.status_code == 409
+    own = booking(db, month, "right sender", 2000, account="right", category="Virements internes")
+    transfer_matching.reconcile(db, group.id)
+    db.commit()
+    assert own.transfer_id == "incoming" and not debit.transfer_id
+    assert own.contribution_user_id == 34
+    assert [p["received"] for p in forecast()["members"]] == [200000, 0]
+    assert forecast()["unidentified"] == 0
+    assert next(t for t in client.get(listing, headers=auth).json() if t["id"] == own.id)["can_assign_contribution"]

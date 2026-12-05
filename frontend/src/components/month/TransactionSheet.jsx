@@ -57,8 +57,10 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   const [professional, setProfessional] = useState(false)
   const [refund, setRefund] = useState(false)
   const [detail, setDetail] = useState('')
+  const [contributor, setContributor] = useState(null)
   const [counterpart, setCounterpart] = useState('')
   useEffect(() => {
+    setContributor(tx?.contribution_user_id ?? null)
     setChoice(savedChoice)
     setShare(tx?.expense_share == null ? '' : String(tx.expense_share))
     setRefund(Boolean(tx?.is_refund))
@@ -68,12 +70,13 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
     setAlias(tx?.merchant_alias ?? '')
     setMandateNote(tx?.mandate_note ?? '')
     setProfessional(Boolean(tx?.is_professional))
-  }, [tx?.id, savedChoice, tx?.expense_share, tx?.note, tx?.mandate_note, tx?.merchant_alias, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
+  }, [tx?.id, tx?.contribution_user_id, savedChoice, tx?.expense_share, tx?.note, tx?.mandate_note, tx?.merchant_alias, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
   const transferOptions = tx.transfer_candidates?.length > 0
   const options = transferOptions ? tx.transfer_candidates : tx.paypal_candidates
   const noteChanged = note.trim() !== (tx.note ?? '')
   const edits = {}
+  if (tx.can_assign_contribution && contributor !== (tx.contribution_user_id ?? null)) edits.contribution_user_id = contributor
   const beneficiary = Number(choice) || null
   const shared = choice === 'shared' || (!choice && tx.is_joint_account)
   const active = shared ? 'shared' : beneficiary || tx.payer_id
@@ -94,6 +97,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   function selectCategory(c) {
     const category = c.name === tx.category ? null : c.name
     const fields = { ...edits, category }
+    if (c.budget_group !== 'transfer') delete fields.contribution_user_id
     delete fields.budget_detail
     if (c.budget_group !== 'transfer' || !category) delete fields.counterpart_account
     if (c.budget_group !== 'expense' && c.budget_group) delete fields.is_refund
@@ -138,6 +142,21 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.transfer?.amount ?? tx.amount)}
           </p>
         </div>
+        {tx.can_assign_contribution && <fieldset className="space-y-2 rounded-xl border p-3">
+          <legend className="px-1 font-semibold">{t('joint.assignReceipt')}</legend>
+          <div className="flex flex-wrap gap-2">
+            {[second, first].filter(id => id != null).map(id => <button key={id} type="button"
+              aria-pressed={contributor === id} onClick={() => setContributor(id)}
+              className="min-h-11 flex-1 rounded-xl border px-3 font-semibold aria-pressed:bg-emerald-900 aria-pressed:text-white">
+              {names[id]}
+            </button>)}
+          </div>
+          {contributor != null && <button type="button" className="min-h-9 text-sm underline"
+            onClick={() => setContributor(null)}>{t('joint.autoAssign')}</button>}
+        </fieldset>}
+        {tx.amount < 0 && !tx.is_joint_account && !tx.can_assign_contribution &&
+          categories.some(c => c.name === tx.category && c.budget_group === 'transfer') &&
+          <p className="text-sm">{t('joint.checkDestination')} <a className="underline" href="/settings/bank">{t('settings.account_profiles')}</a></p>}
         {tx.can_rename_merchant && <details className="cw-disclosure compact" key={'alias-' + tx.id}>
           <summary>{t('sepa.rename')}</summary>
           <label className="block text-sm">{t('sepa.aliasScope')}
