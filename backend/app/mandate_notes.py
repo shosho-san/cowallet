@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy.dialects.sqlite import insert
 
 from . import models
-from .merchant_aliases import normalized
+from .bank_categories import statement_text
 
 _PREFIX = re.compile(r"^(?:PRELVT|PR[ÉE]L[ÈE]VEMENT|PRLV)\s+SEPA\b", re.I)
 _MARKER = re.compile(r"(?:^|[\s./;])(?:(ICS|RUM)\s*[.:=]\s*|SDR(?=\d))", re.I)
@@ -54,7 +54,7 @@ def reference_matches(tx, reference):
     lines = [tx.description, tx.detail, (tx.bank_details or {}).get("remittance_information")]
     for field in lines:
         for line in str(field or "").splitlines():
-            text = normalized(line)
+            text = statement_text(line)
             text = re.sub(r"^(?:(?:VIR(?:EMENT)?[. ]+)(?:(?:SEPA|PERMANENT|INST(?:ANTANÉ)?) )*)+", "", text)
             if text == reference or text.startswith(reference + " "):
                 return True

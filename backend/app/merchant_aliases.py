@@ -1,27 +1,29 @@
 """Household display names for a specific merchant, independent of bank imports."""
 import re
-import unicodedata
 
 from fastapi import HTTPException
 from sqlalchemy.dialects.sqlite import insert
 
-from . import models
-from .bank_categories import INTERMEDIARY, TRANSFER
+from . import mandate_notes, models
+from .bank_categories import INTERMEDIARY, TRANSFER, statement_text
 
 _CARD = re.compile(r"^(?:CARTE\s+\d+\s+)?CB\s+")
 _DATE = re.compile(r"\s+\d{2}/\d{2}(?:/\d{2,4})?\s*$")
 
 
-def normalized(text):
-    return " ".join(unicodedata.normalize("NFKC", text or "").upper().split())
-
-
 def identity(tx):
-    raw = normalized(tx.description)
+    raw = statement_text(tx.description)
     if not raw or tx.transfer_id or TRANSFER.match(raw) or raw.startswith(("RETRAIT", "CB RETRAIT")):
         return None
     if not tx.is_card and not _CARD.match(raw):
-        return None
+        mandate = mandate_notes.identity(tx)
+        if mandate:
+            return "sepa:" + mandate[0]
+        # Some imports contain just the shop name and no card flag.
+        if (tx.amount <= 0 or not tx.counts_as_spending or len(raw) > 80
+                or not re.fullmatch(r"[A-ZÀ-ÖØ-Þ0-9][A-ZÀ-ÖØ-Þ0-9 &'’.\-]*", raw)
+                or re.match(r"^(?:PRLV|PRELVT|PR[ÉE]L[ÈE]VEMENT|SEPA|CARTE|PAYMENT|VIREMENT)\b", raw)):
+            return None
     name = _CARD.sub("", raw).removeprefix("CRV*").strip()
     name = _DATE.sub("", re.split(r"\s+CBLM\b", name, maxsplit=1)[0]).strip()
     if not name or INTERMEDIARY.match(name) or name.startswith("RETRAIT") or not any(c.isalpha() for c in name):
@@ -36,7 +38,7 @@ def catalog(db, group):
 def save(db, group, tx, value):
     key = identity(tx)
     if not key:
-        raise HTTPException(422, "A recognizable card merchant is required")
+        raise HTTPException(422, "A recognizable merchant is required")
     model = models.MerchantAlias
     ids = dict(group_id=group.id, merchant_key=key)
     alias = (value or "").strip()

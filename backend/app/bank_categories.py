@@ -74,6 +74,10 @@ TRANSFER = re.compile(r"^VIR(?:EMENT)?\b")
 INTERMEDIARY = re.compile(r"^(PAYPAL|SWILE|SUMUP)\b")
 
 
+def statement_text(text):
+    return " ".join(unicodedata.normalize("NFKC", str(text or "")).upper().split())
+
+
 def normalized_label(description):
     value = unicodedata.normalize("NFD", description or "")
     value = "".join(c for c in value if not unicodedata.combining(c)).upper().strip()

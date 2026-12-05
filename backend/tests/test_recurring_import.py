@@ -47,6 +47,7 @@ def test_private_import_and_merchant_rename(client, db):
     assert upload(rules) == ["ambiguous", "unchanged", "unchanged", "unchanged", "missing"]
     assert upload([{**rules[3], "text": "Other title"}]) == ["conflict"]
     next_card = book(month, "new-card", "CB SHOP WEST 12/01/26")
+    bare_card = book(month, "bare-card", "Shop West")
     dues = book(month, "new-dues", "RESIDENCE DEMO février")
     credit = book(month, "credit", dues.description, amount=-12)
     debit = book(month, "next-debit", first.description, amount=35)
@@ -57,6 +58,7 @@ def test_private_import_and_merchant_rename(client, db):
 
     result = rows()
     assert result[next_card.id]["merchant_alias"] == "West Market"
+    assert result[bare_card.id]["merchant_alias"] == "West Market"
     assert result[similar.id]["merchant_alias"] is None
     assert result[dues.id]["mandate_note"] == "Building dues"
     assert result[credit.id]["mandate_note"] is None
@@ -69,7 +71,12 @@ def test_private_import_and_merchant_rename(client, db):
 
     patch("My shop")
     search = client.get("/api/search", headers=auth, params={"q": "My shop"}).json()["transactions"]
-    assert {r["id"] for r in search} == {next_card.id, card.id}
+    assert {r["id"] for r in search} == {next_card.id, card.id, bare_card.id}
     assert rows()[card.id]["description"] == card.description
     patch(None)
     assert rows()[card.id]["merchant_alias"] is None
+    response = client.patch(f"/api/bank/transactions/{first.id}", headers=auth, json={"merchant_alias": "My insurer"})
+    assert response.status_code == 200
+    updated = rows()
+    assert updated[second.id]["merchant_alias"] == "My insurer"
+    assert updated[second.id]["mandate_note"] is None

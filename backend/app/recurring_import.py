@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from . import mandate_notes, merchant_aliases, models
+from .bank_categories import statement_text
 
 
 class Rule(BaseModel):
@@ -27,7 +28,7 @@ def apply(db: Session, group, data: RuleFile):
     aliases = merchant_aliases.catalog(db, group)
     results = []
     for rule in data.rules:
-        needle = merchant_aliases.normalized(rule.match)
+        needle = statement_text(rule.match)
         text = rule.text.strip()
         pattern = re.compile(r"(?<!\w)" + re.escape(needle) + r"(?!\w)")
         options = {}
@@ -43,7 +44,7 @@ def apply(db: Session, group, data: RuleFile):
                     continue
                 details = tx.bank_details or {}
                 fields = (tx.description, tx.detail, details.get("creditor.name"), details.get("remittance_information"), key[0])
-                if any(pattern.search(merchant_aliases.normalized(s)) for s in fields):
+                if any(pattern.search(statement_text(s)) for s in fields):
                     options[key] = tx
             elif rule.kind == "merchant":
                 key = merchant_aliases.identity(tx)
