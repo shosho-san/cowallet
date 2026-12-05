@@ -14,12 +14,13 @@ with SessionLocal() as db:
     month = models.Month(group=group, label="Novembre", year=2026, month=11)
     db.add(month)
     db.flush()
-    for profile, key, amount, description in (
-        (first, "left", 400, "Courses mobile"), (second, "right", 100, "Repas mobile")
+    for profile, key, amount, description, category in (
+        (first, "left", 400, "VIREMENT VIR SEPA Charges mobile", "Logement"),
+        (second, "right", 100, "Repas mobile", None),
     ):
         db.add(models.BankAccountProfile(group_id=group.id, account_key=key, profile=str(profile.id)))
         db.add(models.BankTransaction(month=month, saltedge_id=key, amount=amount,
                                       source_account_key=key, account_name=key, source_currency="EUR",
-                                      description=description, date="2026-11-01"))
+                                      description=description, category=category, date="2026-11-01"))
     db.commit()
     print(json.dumps({"token": create_access_token(first), "monthId": month.id}))

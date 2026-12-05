@@ -14,8 +14,11 @@ def month_key(month):
 
 
 def is_purchase(tx):
-    return (tx.amount > 0 and tx.counts_as_spending and not tx.is_refund
-            and not transfer_matching.eligible(tx))
+    if tx.amount <= 0 or tx.is_refund or not tx.counts_as_spending:
+        return False
+    # Rent and other expenses can be paid by SEPA transfer. Use bank hints only
+    # while the booking is uncategorized; counts_as_spending excludes internal transfers.
+    return bool(tx.category) or not transfer_matching.eligible(tx)
 
 
 def dates_match(first, second):

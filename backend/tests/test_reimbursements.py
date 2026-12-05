@@ -162,3 +162,25 @@ def test_personal_beneficiaries_and_shared_split(db, client, household):
 
     joint = booking(db, nov, "joint card", 60, "joint")
     assert assign(f"/api/bank/transactions/{joint.id}", expense_beneficiary_id=34)["balance"] == -1520
+
+
+def test_housing_paid_by_wire_can_be_assigned(client, db, household):
+    _, month, _, _, auth, _ = household
+    wire = booking(db, month, "wire", 177.60, description="VIREMENT VIR SEPA CHARGES")
+    listing = f"/api/bank/months/{month.id}/transactions"
+    edit = f"/api/bank/transactions/{wire.id}"
+    report = f"/api/reimbursements/months/{month.id}"
+
+    assert not client.get(listing, headers=auth).json()[0]["purchase"]
+    assert client.patch(edit, json={"category": "Logement"}, headers=auth).status_code == 200
+    row = client.get(listing, headers=auth).json()[0]
+    assert row["purchase"] and row["eligible"] and row["payer_id"] == 19
+    for fields, expected in [
+        ({"expense_type": "shared"}, 8880),
+        ({"expense_beneficiary_id": 19}, 0),
+        ({"expense_beneficiary_id": 34}, 17760),
+        ({"category": "Virements internes"}, 0),
+    ]:
+        assert client.patch(edit, json=fields, headers=auth).status_code == 200
+        assert client.get(report, headers=auth).json()["balance"] == expected
+    assert not client.get(listing, headers=auth).json()[0]["purchase"]
