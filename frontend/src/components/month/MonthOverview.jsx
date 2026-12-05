@@ -49,6 +49,7 @@ export default function MonthOverview({ month, bva }) {
       [...recent].sort((a,b) => (txDay(b) || '').localeCompare(txDay(a) || '') || b.id-a.id).slice(0,5).map(tx =>
         <Link key={tx.id} className="cw-ledger" to={link('transactions') + '&transaction=' + tx.id}>
           <div className="min-w-0"><strong className="block break-words">{transactionListLabel(tx) || t('month_detail.missing_merchant')}</strong>
+            {tx.mandate_note && <p className="text-sm break-words">{tx.mandate_note}</p>}
             <small>{[dayLabel(txDay(tx), i18n.language, t('month_detail.missing_date')),tx.bank_display_name,
               tx.is_joint_account ? t('month_detail.joint_account_tag') : tx.payer_name,
               mandates.has(tx.id) && t('sepa.mandateShort', { ref: mandates.get(tx.id) })].filter(Boolean).join(' · ')}</small></div>

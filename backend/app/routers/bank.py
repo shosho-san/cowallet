@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from . import reimbursements
 from ..settlements import Ledger
 from ..database import get_db
-from .. import account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
+from .. import mandate_notes, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
@@ -92,6 +92,7 @@ class ImportTransactionsRequest(BaseModel):
     transactions: List[TransactionImportItem]
 
 class CategorizeRequest(reimbursements.ExpenseEdit):
+    mandate_note: Optional[Annotated[str, Field(max_length=300)]] = None
     is_refund: bool = False
     budget_detail: Optional[Annotated[str, Field(max_length=60)]] = None
     counterpart_account: Optional[Annotated[str, Field(max_length=100)]] = None
@@ -515,6 +516,7 @@ def get_month_transactions(
     _, identified = account_profiles.catalog(db, group)
     bank_names = account_profiles.bank_display_names(db, members)
     prefs = account_profiles.preferences(db, group)
+    notes = mandate_notes.catalog(db, group)
     expense_info = Ledger(db, group, month_id=month_id, bank_names=bank_names).metadata()
     transfers = transfer_matching.candidates(db, group.id) if any(
         tx.amount > 0 and transfer_matching.eligible(tx) for tx in txs) else {}
@@ -524,6 +526,7 @@ def get_month_transactions(
     return [
         {
             **expense_info[tx.id],
+            **mandate_notes.metadata(tx, notes),
             "id":           tx.id,
             "saltedge_id":  tx.saltedge_id,
             "date":         tx.date,
@@ -674,6 +677,11 @@ def categorize_transaction(
     if fields:
         reimbursements.edit(db, group, actor, tx, fields)
     sent = body.model_fields_set
+    if "mandate_note" in sent:
+        mandate_notes.save(db, group, tx, body.mandate_note)
+        if sent == {"mandate_note"}:
+            db.commit()
+            return {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": 0}
     category = body.category if "category" in sent else tx.category
     role = category_group(category)
     if tx.transfer_id and role != "transfer":

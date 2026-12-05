@@ -19,3 +19,16 @@ it('keeps one association button while editing and saving a transaction note', (
   fireEvent.keyDown(note, { key: 'Enter' })
   expect(save).toHaveBeenCalledWith({ note: 'Monop Valmy' })
 })
+
+it('saves the recurring note independently of the payer and the individual note', () => {
+  const save = vi.fn()
+  const t = i18n.t.bind(i18n)
+  render(<TransactionSheet tx={{ id: 9, date: '2026-11-23', amount: 25,
+    description: 'PRLV SEPA SAMPLE', has_mandate: true, mandate_note: 'Previous',
+    note: 'One payment', expense_type: 'personal', payer_id: 1 }}
+    categories={[]} onSave={save} onClose={vi.fn()} t={t} />)
+  fireEvent.click(screen.getByText('Note du mandat · Previous'))
+  fireEvent.change(screen.getByLabelText(t('sepa.noteScope')), { target: { value: 'New policy' } })
+  fireEvent.click(screen.getByRole('button', { name: t('repay.save') }))
+  expect(save).toHaveBeenCalledWith({ mandate_note: 'New policy' })
+})

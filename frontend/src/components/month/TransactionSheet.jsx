@@ -52,6 +52,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   const [choice, setChoice] = useState(savedChoice)
   const [share, setShare] = useState('')
   const [note, setNote] = useState('')
+  const [mandateNote, setMandateNote] = useState('')
   const [professional, setProfessional] = useState(false)
   const [refund, setRefund] = useState(false)
   const [detail, setDetail] = useState('')
@@ -63,8 +64,9 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
     setDetail(tx?.budget_detail ?? '')
     setCounterpart(tx?.counterpart_account ?? '')
     setNote(tx?.note ?? '')
+    setMandateNote(tx?.mandate_note ?? '')
     setProfessional(Boolean(tx?.is_professional))
-  }, [tx?.id, savedChoice, tx?.expense_share, tx?.note, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
+  }, [tx?.id, savedChoice, tx?.expense_share, tx?.note, tx?.mandate_note, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
   const transferOptions = tx.transfer_candidates?.length > 0
   const options = transferOptions ? tx.transfer_candidates : tx.paypal_candidates
@@ -79,6 +81,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   }
   if (share !== String(tx.expense_share ?? '')) edits.expense_share = share === '' ? null : Number(share)
   if (noteChanged) edits.note = note.trim() || null
+  if (tx.has_mandate && mandateNote.trim() !== (tx.mandate_note ?? '')) edits.mandate_note = mandateNote.trim() || null
   if (professional !== Boolean(tx.is_professional)) edits.is_professional = professional
   const selected = categories.find(c => c.name === tx.category)
   const role = selected?.budget_group ?? 'expense'
@@ -132,6 +135,12 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.transfer?.amount ?? tx.amount)}
           </p>
         </div>
+        {tx.has_mandate && <details className="cw-disclosure compact" key={'mandate-' + tx.id}>
+          <summary>{t('sepa.note')}{tx.mandate_note && ' · ' + tx.mandate_note}</summary>
+          <label htmlFor="mandate-note" className="block text-sm">{t('sepa.noteScope')}</label>
+          <textarea id="mandate-note" rows={3} maxLength={300} value={mandateNote}
+            onChange={event => setMandateNote(event.target.value)} className="w-full rounded-xl border p-2" />
+        </details>}
         {tx.purchase && <div className="space-y-2 bg-slate-50 p-3 rounded-xl">
           <p className="text-xs text-slate-600 break-words">{[tx.bank_display_name, tx.is_joint_account ? t('month_detail.joint_account_tag') : user?.userId != null && user.userId === tx.payer_id ? t('design.yourAccount') : tx.payer_name].filter(Boolean).join(' · ')}</p>
           <fieldset>

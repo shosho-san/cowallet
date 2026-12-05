@@ -94,6 +94,8 @@
     "name": "Name"
   },
   "sepa": {
+    "note": "Mandate note",
+    "noteScope": "Both household members can see this note on every debit for this mandate.",
     "mandateShort": "Mandate {{ref}}",
     "ics": "SEPA creditor identifier (ICS)",
     "rum": "Unique mandate reference (RUM)",

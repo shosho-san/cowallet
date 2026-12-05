@@ -94,6 +94,8 @@
     "name": "Nom"
   },
   "sepa": {
+    "note": "Note du mandat",
+    "noteScope": "Note visible par les deux membres du foyer sur chaque prélèvement de ce mandat.",
     "mandateShort": "Mandat {{ref}}",
     "ics": "Identifiant créancier SEPA (ICS)",
     "rum": "Référence unique du mandat (RUM)",

@@ -82,6 +82,7 @@ class Group(Base):
     user1           = relationship("User", foreign_keys=[user1_id])
     user2           = relationship("User", foreign_keys=[user2_id])
     months           = relationship("Month", back_populates="group", cascade="all, delete-orphan")
+    mandate_notes = relationship("MandateNote", cascade="all, delete-orphan")
     repayments = relationship("PersonalRepayment", cascade="all, delete-orphan")
     settlement_events = relationship("SettlementEvent", cascade="all, delete-orphan")
     categories       = relationship("Category", back_populates="group", cascade="all, delete-orphan")
@@ -192,6 +193,14 @@ class PushSubscription(Base):
     auth     = Column(String, nullable=False)
 
     user = relationship("User", foreign_keys=[user_id])
+
+
+class MandateNote(Base):
+    __tablename__ = "mandate_notes"
+    group_id = Column(Integer, ForeignKey("groups.id"), primary_key=True)
+    creditor_id = Column(String(35), primary_key=True)
+    mandate_ref = Column(String(35), primary_key=True)
+    note = Column(String(300), nullable=False)
 
 
 class BankTransaction(Base):

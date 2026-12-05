@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..settlements import Ledger
 from ..database import get_db
-from .. import models
+from .. import mandate_notes, models
 from ..auth import get_current_group
 from .months import effective_amount
 
@@ -78,15 +78,17 @@ def search(
     transactions = []
     info = {}
     if kind in ("all", "transactions"):
+        notes = mandate_notes.catalog(db, group)
         info = Ledger(db, group, month_id=month_id, all_rows=month_id is None).metadata()
         for tx in db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(month_ids)).all():
             month = months[tx.month_id]
             amount = abs(float(tx.amount or 0))
             tag = info[tx.id]
+            tag.update(mandate_notes.metadata(tx, notes))
             fields = (
                 ("commun shared" if tag["effective_type"] == "shared" else "personnel personal") if tag["purchase"] else "",
                 tag["payer_name"], tag["beneficiary_name"], STATE_LABELS.get(tag.get("state")), tx.description, tx.detail, tx.note, tx.category, tx.account_name,
-                tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
+                tag["mandate_note"], tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
                 tx.source_provider, tx.date, tx.purchase_date, month.label, amount,
             )
             if (
@@ -105,6 +107,7 @@ def search(
         "transactions": [{
             "id": tx.id, "description": tx.description, "amount": tx.amount, "date": tx.date,
             "category": tx.category, "note": tx.note, "month_id": tx.month_id,
+            "mandate_note": info[tx.id]["mandate_note"],
             "detail": tx.detail, "is_card": tx.is_card,
             "bank_details": {key: tx.bank_details[key] for key in ("creditor.name", "remittance_information", "credit_debit_indicator")
                              if key in (tx.bank_details or {})},

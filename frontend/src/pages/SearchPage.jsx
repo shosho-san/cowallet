@@ -140,6 +140,7 @@ export default function SearchPage() {
                     {dot(tx.category)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-900 truncate">{transactionListLabel(tx) || t('month_detail.missing_merchant')}</span>
+                      {tx.mandate_note && <span className="block text-sm break-words">{tx.mandate_note}</span>}
                       {mandates.has(tx.id) && <span className="block text-xs text-slate-600">{t('sepa.mandateShort', { ref: mandates.get(tx.id) })}</span>}
                       {tx.note && <span className="block text-xs font-medium text-violet-700 truncate">{tx.note}</span>}
                       <span className="block text-xs text-slate-500 truncate">
