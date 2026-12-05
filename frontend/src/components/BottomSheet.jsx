@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 
-export default function BottomSheet({ open, onClose, title, children }) {
+export default function BottomSheet({ open, onClose, title, children, footer }) {
   const { t } = useTranslation()
   const frameRef = useRef(null)
 
@@ -86,6 +86,7 @@ export default function BottomSheet({ open, onClose, title, children }) {
           <div className="min-h-0 overflow-y-auto overscroll-contain pt-4">
             {children}
           </div>
+          {footer && <div className="shrink-0 border-t bg-white px-4 pt-2 pb-safe">{footer}</div>}
         </div>
       </div>
     </>,

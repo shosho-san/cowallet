@@ -46,8 +46,13 @@ export default function SettingsNav({ active, bankStatus, categories, paymentMet
 
   return (
     <div className="space-y-4">
-      <nav aria-label={t('settings.nav_label')} className="bg-white rounded-2xl border border-slate-100 overflow-hidden divide-y divide-slate-100">
-        {SECTIONS.map(id => {
+      {[
+        { title: t('design.household'), ids: SECTIONS.filter(id => id !== 'notifications' && id !== 'me') },
+        { title: t('design.personal'), ids: SECTIONS.filter(id => id === 'notifications' || id === 'me') },
+      ].map(({ title, ids }) => <section key={title}>
+        <h2 className="mb-2 cw-title">{title}</h2>
+      <nav aria-label={title} className="bg-white rounded-2xl border border-slate-100 overflow-hidden divide-y divide-slate-100">
+        {ids.map(id => {
           const sum = summary(id)
           return (
             <Link key={id} to={`/settings/${id}`} aria-current={active === id ? 'page' : undefined}
@@ -68,6 +73,7 @@ export default function SettingsNav({ active, bankStatus, categories, paymentMet
           )
         })}
       </nav>
+      </section>)}
       <button type="button" onClick={logout}
         className="w-full py-4 rounded-2xl bg-white text-red-500 font-semibold border border-red-100 active:bg-red-50 transition">
         {t('settings.btn_logout')}

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
+import CurrentMonthPage from './pages/CurrentMonthPage'
 import Layout from './components/Layout'
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const MonthsPage = lazy(() => import('./pages/MonthsPage'))
@@ -37,7 +38,7 @@ function PrivateRoute({ children }) {
 function PublicRoute({ children }) {
   const { user, ready } = useAuth()
   if (!ready) return <LoadingScreen />
-  if (user) return <Navigate to="/months" replace />
+  if (user) return <Navigate to="/home" replace />
   return children
 }
 
@@ -52,6 +53,9 @@ export default function App() {
       <Route path="/register"    element={<PublicRoute><RegisterPage /></PublicRoute>} />
       <Route path="/group-setup" element={<GroupSetupPage />} />
       <Route path="/invite/:code" element={<InvitePage />} />
+      <Route path="/home" element={<PrivateRoute><CurrentMonthPage tab="overview" /></PrivateRoute>} />
+      <Route path="/operations" element={<PrivateRoute><CurrentMonthPage tab="transactions" /></PrivateRoute>} />
+      <Route path="/together" element={<PrivateRoute><CurrentMonthPage tab="reimbursements" /></PrivateRoute>} />
       <Route path="/months"      element={<PrivateRoute><MonthsPage /></PrivateRoute>} />
       <Route path="/months/:id"  element={<PrivateRoute><MonthDetailPage /></PrivateRoute>} />
       <Route path="/history"     element={<PrivateRoute><HistoryPage /></PrivateRoute>} />

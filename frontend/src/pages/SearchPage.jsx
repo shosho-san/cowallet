@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { useCategoriesMap } from '../hooks/useCategoriesMap'
+import { transactionListLabel } from '../components/month/transactions'
 import { useFmt } from '../hooks/useFmt'
 
 // Recherche dans les dépenses et les transactions bancaires de tous les mois (2026-10-20)
@@ -32,7 +33,7 @@ export default function SearchPage() {
     Object.entries(filters).forEach(([key, value]) => { if (value !== '') next[key] = value })
     setParams(next, { replace: true })
     const hasFilters = Object.entries(filters).some(([key, value]) => key !== 'kind' && value !== '') || kind !== 'all'
-    if (query.length < 2 && !hasFilters) { setRes(null); setError(null); return }
+    if (query.length < 2 && !hasFilters) { setRes(null); setError(null); setLoading(false); return }
     setLoading(true)
     let cancelled = false
     const timer = setTimeout(() => {
@@ -136,7 +137,7 @@ export default function SearchPage() {
                   <button onClick={() => navigate(`/months/${tx.month_id}?tab=transactions&transaction=${tx.id}`)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
                     {dot(tx.category)}
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium text-slate-900 truncate">{tx.description}</span>
+                      <span className="block text-sm font-medium text-slate-900 truncate">{transactionListLabel(tx) || t('month_detail.missing_merchant')}</span>
                       {tx.note && <span className="block text-xs font-medium text-violet-700 truncate">{tx.note}</span>}
                       <span className="block text-xs text-slate-500 truncate">
                         {[tx.expense_type === 'shared' && t('repay.shared'), tx.payer, tx.beneficiary && t('repay.forMember', { name: tx.beneficiary }), tx.state && t('repay.' + tx.state)].filter(Boolean).map(tag => tag + ' · ')}{fmtDate(tx.date)} · {tx.category ?? t('search.uncategorized')}

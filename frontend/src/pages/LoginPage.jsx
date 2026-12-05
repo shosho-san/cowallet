@@ -32,7 +32,7 @@ export default function LoginPage() {
         setPassword('')
       } else {
         login(data)
-        navigate('/months', { replace: true })
+        navigate('/home', { replace: true })
       }
     } catch (err) {
       setError(err.message)
@@ -50,7 +50,7 @@ export default function LoginPage() {
       const credential = await getPasskeyAssertion(options.public_key)
       const data = await api.passkeyLoginVerify(pendingId, credential)
       login(data)
-      navigate('/months', { replace: true })
+      navigate('/home', { replace: true })
     } catch (err) {
       setError(err.message || 'Passkey verification failed')
     } finally {

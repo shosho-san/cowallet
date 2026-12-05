@@ -7,12 +7,16 @@ import { transactionListLabel } from './transactions'
 import { api } from '../../api'
 import { useFmt } from '../../hooks/useFmt'
 
+import { useAuth } from '../../context/AuthContext'
+import { balanceLabel } from '../../utils/repaymentLabel'
+
 const control = 'block w-full min-w-0 min-h-11 rounded-xl border bg-white px-3 text-sm'
 const button = 'min-h-11 rounded-xl border border-violet-200 px-3 text-sm font-semibold text-violet-800'
 
 export default function ReimbursementsTab({ month, categoriesMap }) {
   const { t } = useTranslation()
   const fmt = useFmt()
+  const { user } = useAuth()
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -47,9 +51,7 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
   const money = cents => fmt(cents / 100)
   if (!data) return <p role="status">{error ? <button className={button} onClick={() => run(load)}>{t('months.btn_retry')}</button> : '…'}</p>
   const { members, first, second, balance, advances, shares } = data
-  const direction = value => value === 0 ? msg('balanced') : msg('owes', {
-    from: members[value > 0 ? second : first], to: members[value > 0 ? first : second], amount: money(Math.abs(value)),
-  })
+  const direction = value => balanceLabel(t, user?.userId, data, fmt, value)
   function start(mode) {
     requestId.current = crypto.randomUUID()
     const now = new Date()
@@ -80,8 +82,11 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
 
   return <section className="min-w-0 space-y-4">
     {error && <p role="alert" className="text-sm text-red-700">{t('month_detail.update_failed')}</p>}
-    <div className="rounded-2xl bg-white border p-4 space-y-2 break-words">
-      <h2 className="font-bold">{msg('title')} · {month.label}</h2>
+    <div className="cw-feature">
+      <h2>{msg('title')} · {month.label}</h2>
+      <p className="mt-2 text-2xl font-semibold"><span className="block text-sm">{msg('closing')}</span>{direction(balance)}</p>
+    </div>
+    <details className="cw-disclosure space-y-2 break-words"><summary>{t('design.calculation')}</summary>
       <p>{msg('opening')} · {direction(data.opening)}</p>
       {[first, second].filter(Boolean).map((id, i) => <p key={id} className="text-sm">
         <strong>{members[id]}</strong> · {msg('advanced')} {money(advances[i])} · {msg('share')} {money(shares[i])}
@@ -89,9 +94,8 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
       <p>{msg('total')} <strong>{money(advances[0] + advances[1])}</strong></p>
       <p>{msg('claims')} · {direction(advances[0] - shares[0])}</p>
       <p>{msg('payments')} · {money(paidTotal)}</p>
-      <p className="bg-violet-50 text-violet-900 rounded-xl p-3 font-semibold">{msg('closing')} · {direction(balance)}</p>
       {data.global_balance !== balance && <p>{msg('global')} · {direction(data.global_balance)}</p>}
-    </div>
+    </details>
 
     {second && <fieldset disabled={busy} className="space-y-2 min-w-0">
       <div className="flex flex-wrap gap-2">

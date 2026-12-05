@@ -9,7 +9,8 @@ import { useFmt } from '../../hooks/useFmt'
 import { useArm } from '../../hooks/useArm'
 import PaypalDetail from './PaypalDetail'
 import BottomSheet from '../BottomSheet'
-import { txLabel, txKindLabel, txDay, dayLabel } from './transactions'
+import { repaymentLabel } from '../../utils/repaymentLabel'
+import { transactionListLabel, txKindLabel, txDay, dayLabel } from './transactions'
 
 function PaypalRepair({ tx, onComplete, t }) {
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(tx.date) && !Number.isNaN(Date.parse(tx.date))
@@ -43,7 +44,7 @@ function PaypalRepair({ tx, onComplete, t }) {
 // choisissant une catégorie, sans bouton à part.
 export default function TransactionSheet({ tx, categories, onRefundLinked, onCompletePaypal, onManualLink, onMatchPaypal, onMatchTransfer, onSave, onDelete, onClose, t }) {
   const fmt = useFmt()
-  const { config } = useAuth()
+  const { config, user } = useAuth()
   const { i18n } = useTranslation()
   const [armed, confirm] = useArm()
   const savedChoice = tx?.expense_beneficiary_id != null ? String(tx.expense_beneficiary_id) : tx?.expense_type || ''
@@ -92,16 +93,37 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
     onSave(fields)
   }
   const close = () => Object.keys(edits).length ? onSave(edits) : onClose()
-  const date = dayLabel(txDay(tx), i18n.language, t('month_detail.missing_date'))
+  const date = dayLabel(tx.date, i18n.language, t('month_detail.missing_date'))
   const kind = txKindLabel(tx, t)
+  const first = config?.user1_id
+  const second = config?.user2_id
+  const debtor = tx.payer_id === first ? second : first
+  const names = { [first]: config?.user1_username, [second]: config?.user2_username }
+  const splitChanged = choice !== savedChoice || edits.expense_share !== undefined
+  let shareMessage
+  if (tx.eligible && tx.payer_id && debtor) {
+    if (!splitChanged && tx.remaining > 0) {
+      shareMessage = repaymentLabel(t, user?.userId, debtor, tx.payer_id, names, fmt(tx.remaining / 100))
+    } else if (splitChanged) {
+      const gross = Math.round(Math.abs(tx.amount) * 100)
+      const firstPart = Math.floor((gross * Number(share === '' ? tx.month_share : share) + 50) / 100)
+      const portion = shared ? (tx.payer_id === first ? gross - firstPart : firstPart)
+        : beneficiary && beneficiary !== tx.payer_id ? gross : 0
+      shareMessage = t('design.purchaseShare', { name: names[debtor], amount: fmt(portion / 100) })
+    } else {
+      shareMessage = tx.state ? t('repay.' + tx.state) : t('design.noRepayment')
+    }
+  }
   return (
-    <BottomSheet open onClose={close}>
+    <BottomSheet open onClose={close} footer={
+      <button type="button" className="cw-primary w-full" onClick={close}>
+        {t(Object.keys(edits).length ? 'repay.save' : 'common.close')}
+      </button>}>
       <div className="px-4 pb-safe space-y-4">
         <div className="flex justify-between gap-3 items-start">
           <div className="min-w-0">
-            <p className="font-bold text-slate-900 leading-snug break-words">{txLabel(tx.description) || t('month_detail.missing_merchant')}</p>
+            <p className="cw-title break-words">{transactionListLabel(tx) || t('month_detail.missing_merchant')}</p>
             <PaypalDetail tx={tx} />
-            {tx.detail && <p className="text-sm text-slate-600 mt-0.5 break-words">{tx.detail}</p>}
             <p className="text-sm text-slate-500 mt-0.5 first-letter:uppercase">{date}{kind && ` · ${kind}`}</p>
           </div>
           <p className={`text-lg font-extrabold tabular-nums whitespace-nowrap ${tx.amount < 0 ? 'text-emerald-600' : 'text-slate-900'}`}>
@@ -109,38 +131,69 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
           </p>
         </div>
         {tx.purchase && <div className="space-y-2 bg-slate-50 p-3 rounded-xl">
-          <p className="text-xs text-slate-600 break-words">{[tx.bank_display_name, tx.is_joint_account ? t('month_detail.joint_account_tag') : tx.payer_name].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs text-slate-600 break-words">{[tx.bank_display_name, tx.is_joint_account ? t('month_detail.joint_account_tag') : user?.userId != null && user.userId === tx.payer_id ? t('design.yourAccount') : tx.payer_name].filter(Boolean).join(' · ')}</p>
           <fieldset>
-            <legend className="mb-1 text-sm font-medium">{t('repay.type')}</legend>
+            <legend className="mb-1 text-sm font-medium">{t('design.forWhom')}</legend>
             <div className="flex gap-1">
-              {[[config?.user1_id, config?.user1_username], ['shared', t('repay.shared')], [config?.user2_id, config?.user2_username]]
+              {[[config?.user2_id, config?.user2_username], ['shared', t('repay.shared')], [config?.user1_id, config?.user1_username]]
                 .filter(([id]) => id != null).map(([id, name]) =>
                   <button type="button" key={id} aria-pressed={active === id}
                     className="min-w-0 flex-1 min-h-11 break-words rounded-xl border px-1 text-sm font-semibold aria-pressed:bg-violet-700 aria-pressed:text-white"
                     onClick={() => { setChoice(String(id)); if (id !== 'shared') setShare('') }}>{name}</button>)}
             </div>
           </fieldset>
-          {choice && <button type="button" className="min-h-9 text-xs text-slate-600 underline"
-            onClick={() => { setChoice(''); setShare('') }}>{t('repay.inherit')}</button>}
-          {shared && tx.eligible && <>
+          {shareMessage && <p className="font-semibold" aria-live="polite">{shareMessage}</p>}
+          {shared && tx.eligible && <details className="cw-disclosure compact"><summary>{t('design.adjustShare')} · {share === '' ? tx.month_share : share}% / {100 - Number(share === '' ? tx.month_share : share)}%</summary>
             <label className="block text-sm">{t('repay.percent', { name: tx.user1_name })}
               <input className="ml-2 w-20 min-h-11 rounded-xl border px-2" inputMode="numeric" placeholder={String(tx.month_share)}
                 value={share} onChange={e => { if (/^\d{0,3}$/.test(e.target.value) && Number(e.target.value) <= 100) setShare(e.target.value) }} />
             </label>
-          </>}
-          {choice === savedChoice && tx.state && <>
+          </details>}
+          {choice && <button type="button" className="min-h-9 text-xs text-slate-600 underline"
+            onClick={() => { setChoice(''); setShare('') }}>{t('repay.inherit')}</button>}
+          {!splitChanged && tx.state && <>
             {tx.offset > 0 && <p className="text-xs text-slate-600">{t('repay.offset')} · {fmt(tx.offset / 100)}</p>}
-            <p className="text-sm">{t('repay.' + tx.state)} · {fmt(tx.remaining / 100)} / {fmt(tx.claim / 100)}</p>
+            {tx.claim > tx.remaining && <p className="text-sm">{t('design.originalClaim', { amount: fmt(tx.claim / 100) })}</p>}
           </>}
-          {beneficiary && choice !== savedChoice && tx.eligible && beneficiary !== tx.payer_id &&
-            <p className="text-sm">{t('repay.fullShare', { name: tx.payer_name })}</p>}
           {(shared || beneficiary) && !tx.eligible && <p className="text-xs text-slate-600">
             {t(tx.is_joint_account ? 'repay.jointExcluded' : 'repay.ineligible')}</p>}
-          {(edits.expense_type !== undefined || edits.expense_share !== undefined) &&
-            <button type="button" className="min-h-11 px-3 rounded-xl bg-violet-700 text-white" onClick={close}>{t('repay.save')}</button>}
         </div>}
+        <details key={tx.id} className="cw-disclosure" open={!tx.category || undefined}>
+          <summary>{t('search.category')} · {tx.category || t('search.uncategorized')}</summary>
+          <div className="space-y-2">
+        {['expense', 'income', 'transfer'].map(group => {
+          const choices = categories.filter(c => (c.budget_group ?? 'expense') === group)
+          if (!choices.length) return null
+          return <fieldset key={group} className="space-y-2">
+            <legend className="text-sm font-semibold">{t('month_detail.group_' + group)}</legend>
+            <div role="radiogroup" aria-label={t('month_detail.group_' + group)} className="grid grid-cols-2 gap-2">
+          {choices.map(c => {
+            const on = tx.category === c.name
+            return (
+              <button key={c.id} role="radio" aria-checked={on} disabled={Boolean(tx.transfer)} onClick={() => selectCategory(c)}
+                className={`min-h-12 py-2 px-2 rounded-xl flex items-center gap-2 text-sm font-semibold text-left transition active:scale-[0.98] ${on ? 'border-2 border-violet-600 bg-violet-50 text-slate-900' : 'border border-slate-200 bg-white text-slate-800'}`}>
+                <CategoryIcon name={c.name} category={c} />
+                <span className="flex-1 min-w-0 leading-tight break-words">{c.name}</span>
+                {on && (
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-4 h-4 text-violet-700 shrink-0" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 12.5l4.5 4.5L19 7" />
+                  </svg>
+                )}
+              </button>
+            )
+          })}
+            </div>
+          </fieldset>
+        })}
+        {!tx.category && <p className="text-sm text-slate-600 bg-violet-50 rounded-xl px-3 py-2.5">{t('month_detail.same_merchant_hint')}</p>}
+          </div>
+        </details>
         {tx.is_refund && onRefundLinked && <RefundPurchase key={tx.id} tx={tx} t={t}
           disabled={Object.keys(edits).length > 0} onLinked={onRefundLinked} />}
+        {(tx.description || tx.detail) && <details className="cw-disclosure compact"><summary>{t('design.originalLabel')}</summary>
+          {tx.purchase_date && tx.purchase_date !== tx.date && <p>{t('month_detail.payment_date')} · {dayLabel(txDay(tx), i18n.language, t('month_detail.missing_date'))}</p>}
+          <p className="whitespace-pre-line break-words">{tx.description}</p>{tx.detail && <p>{tx.detail}</p>}
+        </details>}
         <BankDetails details={tx.bank_details} paypal={/^paypal\b/i.test(tx.source_provider || '')} />
         {tx.transfer && <section className="space-y-1">
           <p className="font-semibold">{tx.account_name || tx.source_provider} → {tx.transfer.account}</p>
@@ -174,6 +227,8 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
             ))}
           </fieldset>
         )}
+        <details className="cw-disclosure compact" key={'notes-' + tx.id}>
+          <summary>{t('design.notes')}</summary>
         <div>
           <label htmlFor="tx-note" className="block text-sm font-medium text-slate-600 mb-1.5">{t('month_detail.tx_note')}</label>
           <input id="tx-note" type="text" value={note} maxLength={200} enterKeyHint="done"
@@ -186,6 +241,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
             className="w-5 h-5 accent-violet-600" />
           {t('month_detail.professional_expense')}
         </label>
+        </details>
         {tx.amount < 0 && role === 'expense' && (
           <label className="flex items-center gap-3 min-h-11 text-sm font-medium">
             <input type="checkbox" checked={refund} onChange={e => setRefund(e.target.checked)} />
@@ -207,35 +263,11 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
               value={counterpart} onChange={e => setCounterpart(e.target.value)} />
           </label>
         )}
-        {['expense', 'income', 'transfer'].map(group => {
-          const choices = categories.filter(c => (c.budget_group ?? 'expense') === group)
-          if (!choices.length) return null
-          return <fieldset key={group} className="space-y-2">
-            <legend className="text-sm font-semibold">{t('month_detail.group_' + group)}</legend>
-            <div role="radiogroup" aria-label={t('month_detail.group_' + group)} className="grid grid-cols-2 gap-2">
-          {choices.map(c => {
-            const on = tx.category === c.name
-            return (
-              <button key={c.id} role="radio" aria-checked={on} disabled={Boolean(tx.transfer)} onClick={() => selectCategory(c)}
-                className={`min-h-12 py-2 px-2 rounded-xl flex items-center gap-2 text-sm font-semibold text-left transition active:scale-[0.98] ${on ? 'border-2 border-violet-600 bg-violet-50 text-slate-900' : 'border border-slate-200 bg-white text-slate-800'}`}>
-                <CategoryIcon name={c.name} category={c} />
-                <span className="flex-1 min-w-0 leading-tight break-words">{c.name}</span>
-                {on && (
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-4 h-4 text-violet-700 shrink-0" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 12.5l4.5 4.5L19 7" />
-                  </svg>
-                )}
-              </button>
-            )
-          })}
-            </div>
-          </fieldset>
-        })}
-        {!tx.category && <p className="text-sm text-slate-600 bg-violet-50 rounded-xl px-3 py-2.5">{t('month_detail.same_merchant_hint')}</p>}
+        <details className="cw-disclosure compact" key={'actions-' + tx.id}><summary>{t('design.otherActions')}</summary>
         <button onClick={() => confirm('del') && onDelete()}
           className={`w-full h-12 rounded-xl text-sm font-semibold transition ${armed ? 'bg-red-500 text-white' : 'border border-red-200 text-red-600 active:bg-red-50'}`}>
           {armed ? t('month_detail.confirm_delete_tx') : t('month_detail.aria_delete_tx')}
-        </button>
+        </button></details>
       </div>
     </BottomSheet>
   )

@@ -605,40 +605,18 @@ export default function BudgetPage() {
 
   const savingsRate = totalIncome > 0 ? ((remaining / totalIncome) * 100).toFixed(1) : 0
 
-  const gaugeR    = 48
-  const gaugeCirc = 2 * Math.PI * gaugeR
-  const gaugeRate = Math.min(100, Math.max(0, parseFloat(savingsRate) || 0))
-  const gaugeDash = (gaugeRate / 100) * gaugeCirc
-  const gaugeColor = gaugeRate >= 20 ? '#a5b4fc' : gaugeRate >= 10 ? '#fcd34d' : '#fca5a5'
-
   return (
     <div className="pb-24 lg:pb-10 space-y-6">
 
-      {/* Header gradient */}
-      <div className="bg-gradient-to-br from-violet-600 to-indigo-700 px-4 safe-top pb-6 sm:px-6 lg:px-10 lg:pt-8 sm:pb-8">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
-          <div className="text-white flex-1 min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold">{t('budget.title')}</h1>
-            <p className="text-violet-200 mt-1 sm:mt-2 leading-relaxed text-xs sm:text-sm hidden sm:block">
-              {t('budget.subtitle_lg')}
-            </p>
-            <p className="text-violet-200 mt-1 text-xs sm:hidden">{t('budget.subtitle_sm')}</p>
-            <p className="text-violet-300 text-xs mt-1">{t('budget.personal_note')}</p>
-          </div>
-          {totalIncome > 0 && (
-            <div className="shrink-0 flex flex-col items-center">
-              <svg className="w-20 h-20 sm:w-[110px] sm:h-[110px]" viewBox="0 0 110 110">
-                <circle cx={55} cy={55} r={gaugeR} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth={10} />
-                <circle cx={55} cy={55} r={gaugeR} fill="none" stroke={gaugeColor} strokeWidth={10}
-                  strokeDasharray={`${gaugeDash} ${gaugeCirc}`}
-                  strokeLinecap="round" transform="rotate(-90 55 55)" />
-                <text x={55} y={50} textAnchor="middle" fontSize={20} fontWeight="bold" fill="white">{fmtPct(parseFloat(savingsRate) || 0)}</text>
-                <text x={55} y={66} textAnchor="middle" fontSize={9} fill="rgba(255,255,255,0.7)">{t('budget.savings_rate')}</text>
-              </svg>
-            </div>
-          )}
+      <header className="cw-private safe-top px-5 pb-6">
+        <div className="max-w-3xl mx-auto">
+          <h1 className="cw-title">{t('design.myBudget')}</h1>
+          <p className="text-sm opacity-90">{t('budget.personal_note')}</p>
+          <p className="mt-4">{t('design.available')}</p>
+          <p className="cw-number">{fmt(balance)}</p>
+          {totalIncome > 0 && <p>{t('budget.savings_rate')} · {fmtPct(Number(savingsRate))}</p>}
         </div>
-      </div>
+      </header>
 
       {/* Onglets de saisie */}
       <div className="px-4 lg:px-6"><div className="max-w-3xl mx-auto">{(() => {
@@ -735,35 +713,14 @@ export default function BudgetPage() {
         </div>
       </div>
 
-      {/* Résumé textuel dynamique */}
-      {totalIncome > 0 && (
-        <div className="px-4 lg:px-6">
-          <div className="max-w-3xl mx-auto">
-            <div className="bg-violet-50 border border-violet-100 rounded-2xl px-5 py-4 text-sm text-slate-700 leading-relaxed">
-              {balance >= 0
-                ? <>{t('budget.summary_rate_prefix')} <strong className="text-violet-700">{fmtPct(parseFloat(savingsRate) || 0)}</strong>. </>
-                : <>{t('budget.summary_deficit_prefix')} <strong className="text-red-600">{fmt(Math.abs(balance))}</strong>. </>
-              }
-              {t('budget.summary_income_prefix')} <strong>{fmt(totalIncome)}</strong>
-              {(totalExpense + sharedTotal) > 0 && <>{t('budget.summary_expenses_prefix')} <strong>{fmt(totalExpense + sharedTotal)}</strong></>}
-              {totalInvestment > 0 && <>{t('budget.summary_investments_pre')} <strong>{fmt(totalInvestment)}</strong>{t('budget.summary_investments_suf')}</>}
-              {remaining > 0 && <>{t('budget.summary_remaining_pre')} <strong className="text-emerald-600">{fmt(remaining)}</strong>{t('budget.summary_remaining_suf')}</>}
-              {balance === 0 && <>{t('budget.summary_balanced')}</>}
-              {balance < 0 && <>.</>}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Résumé cards */}
       {totalIncome > 0 && (
         <div className="px-4 lg:px-6">
-          <div className="max-w-3xl mx-auto grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="max-w-3xl mx-auto grid grid-cols-1 gap-2 sm:grid-cols-3">
             {[
               { label: t('budget.card_income'),      value: totalIncome,                color: 'text-indigo-600', bar: 'bg-indigo-400' },
               { label: t('budget.card_expenses'),    value: totalExpense + sharedTotal, color: 'text-purple-600', bar: 'bg-purple-400' },
               { label: t('budget.card_investments'), value: totalInvestment,            color: 'text-red-600',    bar: 'bg-red-400' },
-              { label: t('budget.card_savings'),     value: remaining,                  color: remaining >= 0 ? 'text-blue-600' : 'text-red-600', bar: remaining >= 0 ? 'bg-blue-400' : 'bg-red-400' },
             ].map(({ label, value, color, bar }) => (
               <div key={label} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
                 <div className={`w-6 h-1 rounded-full ${bar} mb-2`} />
@@ -777,7 +734,7 @@ export default function BudgetPage() {
 
       {/* Sankey */}
       {sankeyData && (
-        <div className="px-4 lg:px-6">
+        <div className="hidden lg:block px-4 lg:px-6">
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
             <h2 className="text-sm font-semibold text-slate-700 mb-4">{t('budget.chart_title')}</h2>
             <p className="sm:hidden text-xs text-slate-400 -mt-2 mb-3">{t('budget.chart_swipe_hint')}</p>

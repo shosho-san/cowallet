@@ -39,7 +39,7 @@ export default function GroupSetupPage() {
       await api.joinGroup(inviteCode.trim())
       sessionStorage.removeItem('invite_code')
       await refreshConfig()
-      navigate('/months', { replace: true })
+      navigate('/home', { replace: true })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -49,7 +49,7 @@ export default function GroupSetupPage() {
 
   async function handleContinue() {
     await refreshConfig()
-    navigate('/months', { replace: true })
+    navigate('/home', { replace: true })
   }
 
   if (createdGroup) {

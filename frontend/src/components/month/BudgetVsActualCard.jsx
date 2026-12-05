@@ -66,12 +66,12 @@ export default function BudgetVsActualCard({ bva, selected = null, onSelect, onS
           </Row>
         )}
       </div>
-      <div className={`px-4 py-3 ${over ? 'bg-red-50' : 'bg-emerald-50'}`}>
+      <div className={`px-4 py-3 ${!bva.total_budget ? 'bg-slate-50' : over ? 'bg-red-50' : 'bg-emerald-50'}`}>
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-slate-600">{t('month_detail.total')}</p>
-          <span className={`text-base font-bold tabular-nums ${over ? 'text-red-600' : 'text-emerald-700'}`}>
+          {bva.total_budget > 0 && <span className={`text-base font-bold tabular-nums ${over ? 'text-red-600' : 'text-emerald-700'}`}>
             {gap > 0 ? '+' : ''}{fmt(gap)}
-          </span>
+          </span>}
         </div>
         <div className="flex items-center justify-between text-xs text-slate-600 tabular-nums mt-0.5">
           <span>{t('month_detail.actual_estimated_short', { amount: fmt(bva.total_actual) })}</span>

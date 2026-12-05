@@ -85,7 +85,7 @@ export default function CategoryBreakdown({ stats, months, categoriesMap, shortL
               : withStatements.length ? t('history.breakdown_all_months', { count: withStatements.length })
               : t('history.breakdown_no_statements')}
           </span>
-          {withStatements.length > 0 && totalGap !== 0 && (
+          {withStatements.length > 0 && totalBudget > 0 && totalGap !== 0 && (
             <span className={`text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-full ${totalGap > 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}`}>
               {totalGap > 0 ? '+' : '−'}{t(totalGap > 0 ? 'month_detail.over_budget' : 'month_detail.under_budget', { amount: fmt(Math.abs(totalGap)) })}
             </span>

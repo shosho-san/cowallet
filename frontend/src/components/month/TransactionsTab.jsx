@@ -1,7 +1,7 @@
 import AccountTags from './AccountTags'
 import CategoryIcon from '../CategoryIcon'
 import { useState, useEffect, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
 import { useFmt } from '../../hooks/useFmt'
@@ -21,6 +21,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   const [applying, setApplying] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [expenseFilters, setExpenseFilters] = useState({})
+  const [query, setQuery] = useState('')
   const [selection, setSelection] = useState(null)
   const [openTx,       setOpenTx] = useState(null)
   const [filter,       setFilter] = useState('all')   // 'all' | 'todo'
@@ -143,7 +144,14 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   const todo = transactions.filter(tx => !tx.category).length
   const baseRows = cat ? transactions.filter(tx => tx.category === cat)
     : filter === 'todo' ? transactions.filter(tx => !tx.category) : transactions
-  const shown = baseRows.filter(tx => Object.entries(expenseFilters).every(([key, value]) => !value || ((key !== 'effective_type' || tx.purchase) && String(tx[key]) === value)))
+  const normalize = value => String(value ?? '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const terms = normalize(query).trim().split(/\s+/).filter(Boolean)
+  const matchingRows = !terms.length ? baseRows : baseRows.filter(tx => {
+    const text = normalize([tx.description, tx.note, tx.category, tx.bank_display_name, tx.account_name,
+      tx.payer_name, tx.beneficiary_name, tx.date, tx.purchase_date, tx.budget_detail, fmt(Math.abs(tx.amount)), tx.amount].join(' '))
+    return terms.every(term => text.includes(term))
+  })
+  const shown = matchingRows.filter(tx => Object.entries(expenseFilters).every(([key, value]) => !value || ((key !== 'effective_type' || tx.purchase) && String(tx[key]) === value)))
   const payers = [...new Map(transactions.filter(tx => tx.payer_id).map(tx => [tx.payer_id, tx.payer_name])).entries()]
   async function classify(type) {
     const ids = shown.filter(tx => selection.includes(tx.id)).map(tx => tx.id)
@@ -168,6 +176,11 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
 
   return (
     <div className="space-y-3">
+      <div className="space-y-2">
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)}
+          aria-label={t('month_detail.filter')} placeholder={t('month_detail.filter')} className="cw-search w-full" />
+        <Link className="hit text-sm underline" to={'/search' + (query ? '?q=' + encodeURIComponent(query) : '')}>{t('design.searchAll')} →</Link>
+      </div>
       {/* Prévu vs réel par catégorie : replié sur une ligne, déplié à la demande */}
       {bva && (bva.rows.length > 0 || bva.uncategorized > 0) && (
         showBva ? (
@@ -186,7 +199,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
               <span className="block text-sm font-semibold text-slate-800">{t('month_detail.by_category')}</span>
               <span className="block text-xs text-slate-500 tabular-nums">{t('month_detail.actual_vs_planned', { actual: fmt(bva.total_actual), planned: fmt(bva.total_budget) })}</span>
             </span>
-            {gap !== 0 && <span className={`text-sm font-bold tabular-nums ${gap > 0 ? 'text-red-600' : 'text-emerald-700'}`}>{gap > 0 ? '+' : '−'}{fmt(Math.abs(gap))}</span>}
+            {bva.total_budget > 0 && gap !== 0 && <span className={`text-sm font-bold tabular-nums ${gap > 0 ? 'text-red-600' : 'text-emerald-700'}`}>{gap > 0 ? '+' : '−'}{fmt(Math.abs(gap))}</span>}
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" /></svg>
           </button>
         )

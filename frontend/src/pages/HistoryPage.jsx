@@ -52,7 +52,7 @@ export default function HistoryPage() {
   const [loading, setLoading]     = useState(true)
   const [exporting, setExporting] = useState(false)
   const [yearFilter, setYearFilter] = useState('all')
-  const [chartMode, setChartMode] = useState('planned')   // barres du prévu ou du réel (transactions)
+  const [chartMode, setChartMode] = useState('actual')   // barres du prévu ou du réel (transactions)
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -67,11 +67,6 @@ export default function HistoryPage() {
   const years = [...new Set(months.map(m => m.year))].sort()
   const filtered = yearFilter === 'all' ? months : months.filter(m => m.year === yearFilter)
 
-  const totalCumul = filtered.reduce((s, m) => s + m.total, 0)
-  const avgTotal   = filtered.length ? totalCumul / filtered.length : 0
-  const maxMonth   = filtered.length ? filtered.reduce((a, b) => a.total > b.total ? a : b) : null
-  const minMonth   = filtered.length ? filtered.reduce((a, b) => a.total < b.total ? a : b) : null
-
   // Graphe par mois : le prévu, ou le réel des transactions avec le prévu en trait pour comparer.
   // En réel, seuls les mois qui ont des transactions (les autres seraient des barres vides).
   const inYear = row => yearFilter === 'all' || filtered.some(m => m.label === row.label)
@@ -79,6 +74,12 @@ export default function HistoryPage() {
   const hasActual = row => Object.keys(row).some(k => k !== 'label' && row[k] > 0)
   const actualRows = (statsData?.by_month_actual ?? []).filter(row => inYear(row) && hasActual(row))
   const showActual = chartMode === 'actual' && actualRows.length > 0
+  const statMonths = showActual ? actualRows.map(row => ({ label: row.label, total: sumRow(row) })) : filtered
+  const totalCumul = statMonths.reduce((s, m) => s + m.total, 0)
+  const avgTotal   = statMonths.length ? totalCumul / statMonths.length : 0
+  const maxMonth   = statMonths.length ? statMonths.reduce((a, b) => a.total > b.total ? a : b) : null
+  const minMonth   = statMonths.length ? statMonths.reduce((a, b) => a.total < b.total ? a : b) : null
+
   const chartRows = showActual
     ? actualRows.map(row => ({ ...row, [PLANNED_KEY]: sumRow(statsData.by_month.find(r => r.label === row.label)) }))
     : (statsData?.by_month ?? []).filter(inYear)
@@ -234,14 +235,14 @@ export default function HistoryPage() {
                     className="w-full flex items-center justify-between px-4 py-3.5 active:bg-slate-50 transition text-left"
                   >
                     <div>
-                      <p className="text-sm font-semibold text-slate-800">{m.label}</p>
+                      <p className="text-sm font-semibold text-slate-800">{m.label}{m.year === new Date().getFullYear() && m.month === new Date().getMonth()+1 && ' · ' + t('design.inProgress')}</p>
                       <p className="text-xs text-slate-400 mt-0.5">
                         {m.user1_share === 50
                           ? t('history.each_person', { amount: fmtShort(myKey === 'user2' ? m.user2_due : m.user1_due) })
                           : t('history.your_share', { amount: fmtShort(myKey === 'user2' ? m.user2_due : m.user1_due) })}
                       </p>
                     </div>
-                    <p className="text-sm font-bold text-slate-700 tabular-nums">{fmt(m.total)}</p>
+                    <p className="text-sm font-bold text-slate-700 tabular-nums">{showActual ? (m.spent == null ? '—' : fmt(m.spent)) : fmt(m.total)}</p>
                   </button>
                 ))}
               </div>

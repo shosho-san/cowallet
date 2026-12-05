@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import ReimbursementsTab from '../src/components/month/ReimbursementsTab'
 import TransactionSheet from '../src/components/month/TransactionSheet'
+import { balanceLabel } from '../src/utils/repaymentLabel'
 import { api } from '../src/api'
 import i18n from '../src/i18n/i18n'
 
@@ -55,10 +56,20 @@ it('assigns a personal purchase to the selected member while preserving its paye
   render(<TransactionSheet tx={{ id: 8, date: '2026-12-01', description: 'Courses', amount: 15.20,
     purchase: true, eligible: true, payer_name: 'Alex', payer_id: 19, month_share: 50 }}
     categories={[]} onSave={save} onClose={vi.fn()} t={i18n.t.bind(i18n)} />)
-  const buttons = within(screen.getByRole('group', { name: 'Type de dépense' })).getAllByRole('button')
-  expect(buttons.map(b => b.textContent)).toEqual(['Alex', 'Commun', 'Sam'])
-  expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.click(buttons[2])
+  const buttons = within(screen.getByRole('group', { name: 'Pour qui ?' })).getAllByRole('button')
+  expect(buttons.map(b => b.textContent)).toEqual(['Sam', 'Commun', 'Alex'])
+  expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(buttons[0])
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
   expect(save).toHaveBeenCalledWith({ expense_type: 'personal', expense_beneficiary_id: 34 })
+})
+
+it('describes the same balance from each signed-in member’s perspective', () => {
+  const report = { first: 19, second: 34, members: { 19: 'Alex', 34: 'Sam' }, balance: 6200 }
+  const fmt = amount => amount + ' €'
+  const t = i18n.t.bind(i18n)
+  expect(balanceLabel(t, 19, report, fmt)).toBe('Sam te doit 62 €')
+  expect(balanceLabel(t, 34, report, fmt)).toBe('Tu dois 62 € à Alex')
+  expect(balanceLabel(t, 19, report, fmt, -6200)).toBe('Tu dois 62 € à Sam')
+  expect(balanceLabel(t, 34, report, fmt, 0)).toBe(t('repay.balanced'))
 })

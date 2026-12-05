@@ -145,6 +145,7 @@ describe('TransactionSheet', () => {
   it('retoucher la catégorie choisie la retire', () => {
     const onSave = vi.fn()
     render(<TransactionSheet tx={{ ...tx, category: 'Courses' }} categories={categories} onSave={onSave} onDelete={() => {}} onClose={() => {}} t={t} />)
+    fireEvent.click(screen.getByText(/Catégorie · Courses/))
     expect(screen.getByRole('radio', { name: 'Courses' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByText(/suivront le même choix/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'Courses' }))
@@ -176,6 +177,7 @@ describe('TransactionSheet', () => {
   it('suppression en deux touches', () => {
     const onDelete = vi.fn()
     render(<TransactionSheet tx={tx} categories={categories} onSave={() => {}} onDelete={onDelete} onClose={() => {}} t={t} />)
+    fireEvent.click(screen.getByText('Autres actions'))
     fireEvent.click(screen.getByText('Supprimer la transaction'))
     expect(onDelete).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('Confirmer : supprimer la transaction'))

@@ -7,6 +7,7 @@ import { useCategoriesMap } from '../hooks/useCategoriesMap'
 
 import ChargeForm from '../components/ChargeForm'
 import { parseAmount } from '../utils/amount'
+import MonthOverview from '../components/month/MonthOverview'
 import HeroCard from '../components/month/HeroCard'
 import TransferButton from '../components/month/TransferButton'
 import MonthHeader from '../components/month/MonthHeader'
@@ -21,8 +22,12 @@ import BudgetSuggestions from '../components/month/BudgetSuggestions'
 
 // ── Main page ──────────────────────────────────────────────────────────────────
 export default function MonthDetailPage() {
+  const { id } = useParams()
+  return <MonthDetail key={id} id={id} />
+}
+
+function MonthDetail({ id }) {
   const { t } = useTranslation()
-  const { id }         = useParams()
   const navigate       = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { config }     = useAuth()
@@ -151,7 +156,7 @@ export default function MonthDetailPage() {
     charges,
   }))
 
-  if (loading) return (
+  if (loading || !month || String(month.id) !== id) return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50">
       <div className="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin" />
     </div>
@@ -166,10 +171,10 @@ export default function MonthDetailPage() {
       <MonthHeader month={month} prevMonth={prevMonth} nextMonth={nextMonth} />
 
       {/* Layout desktop 2 colonnes */}
-      <div className="max-w-6xl mx-auto lg:px-6 lg:py-6 lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
+      <div className={activeTab === 'charges' ? 'max-w-6xl mx-auto lg:px-6 lg:py-6 lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start' : 'max-w-4xl mx-auto lg:px-6 lg:py-6'}>
 
         {/* Colonne droite sur desktop (hero + virements) : affichée en premier sur mobile */}
-        <div className="lg:col-span-1 lg:sticky lg:top-36 space-y-4">
+        {activeTab === 'charges' && <div className="lg:col-span-1 lg:sticky lg:top-36 space-y-4">
           {/* Hero */}
           <div className="mt-4 mx-4 lg:mx-0 lg:mt-0 lg:-mt-10">
             <HeroCard month={month} bva={bva} />
@@ -206,13 +211,13 @@ export default function MonthDetailPage() {
               <span aria-hidden="true">›</span>
             </button>
           )}
-        </div>
+        </div>}
 
         {/* Colonne gauche sur desktop (charges / transactions) */}
         <div className="lg:col-span-2 px-4 lg:px-0 mt-4 lg:mt-0">
 
           {/* Onglets */}
-          <MonthTabs activeTab={activeTab} setActiveTab={setActiveTab} uncategorized={uncategorized} />
+          {activeTab === 'overview' ? <MonthOverview key={month.id} month={month} bva={bva} /> : <MonthTabs activeTab={activeTab} setActiveTab={setActiveTab} uncategorized={uncategorized} />}
 
           {activeTab === 'reimbursements' && <Suspense fallback={<p role="status">…</p>}>
             <ReimbursementsTab key={month.id} month={month} categoriesMap={categoriesMap} />
