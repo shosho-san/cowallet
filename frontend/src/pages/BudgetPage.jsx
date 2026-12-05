@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Sankey, Tooltip, ResponsiveContainer } from 'recharts'
 import { useTranslation } from 'react-i18next'
+import BudgetMonthExpenses from '../components/BudgetMonthExpenses'
 import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { useFmt } from '../hooks/useFmt'
@@ -380,6 +381,14 @@ function TabContent({ month, type, entries, onAdd, onUpdate, onDelete, onRename,
         />
       ))}
 
+      {entries.some(entry => !entry.category) && (
+        <section className="space-y-2 rounded-xl border p-3">
+          <h3 className="text-sm font-semibold">{t('budget.uncategorized')}</h3>
+          {entries.filter(entry => !entry.category).map(entry => <EntryRow key={entry.id} month={month}
+            entry={entry} onUpdate={onUpdate} onDelete={onDelete} />)}
+        </section>
+      )}
+
       {/* Ajouter une catégorie */}
       {addingCat ? (
         <form onSubmit={handleNewCat} className="flex gap-2 items-center">
@@ -493,7 +502,7 @@ export default function BudgetPage() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
-    Promise.all([api.getBudget(), api.getMonths().catch(() => [])])
+    Promise.all([api.getBudget(), api.getMonths().catch(() => null)])
       .then(async ([budgetData, monthsData]) => {
         const shared = budgetData.find(e => e.type === 'shared')
         let real = budgetData.filter(e => e.type !== 'shared')
@@ -520,19 +529,17 @@ export default function BudgetPage() {
       .finally(() => setLoading(false))
   }, [])
 
-  function calcAutoShared(mode) {
-    const sorted = [...months].sort((a, b) => b.year !== a.year ? b.year - a.year : b.month - a.month)
-    if (sorted.length === 0) return 0
-    const myKey = getMyUserKey() // 'user1' ou 'user2'
-    const getDue = m => myKey === 'user1' ? m.user1_due : m.user2_due
-    if (mode === 'last') return Math.round(getDue(sorted[0]))
-    const last3 = sorted.slice(0, 3)
-    return Math.round(last3.reduce((s, m) => s + getDue(m), 0) / last3.length)
-  }
+  const memberKey = getMyUserKey()
+  const sourceMonths = [...(months ?? [])].sort((a, b) => b.year - a.year || b.month - a.month)
+    .slice(0, sharedMode === 'last' ? 1 : 3)
+  const automaticShare = sourceMonths.length && memberKey
+    ? Math.round(sourceMonths.reduce((sum, m) => sum + m[`${memberKey}_due`], 0) / sourceMonths.length) : 0
+  const sharedTotal = sharedCustom?.amount ?? automaticShare
+  const hasSharedTotal = !!sharedCustom || (months !== null && !!memberKey)
 
-  function getSharedTotal() {
-    if (sharedMode === 'custom' && sharedCustom) return sharedCustom.amount
-    return calcAutoShared(sharedMode)
+  function viewEntries(tab) {
+    setActiveTab(tab)
+    document.getElementById('budget-entries')?.focus()
   }
 
   async function saveSharedOverride(amount) {
@@ -589,7 +596,6 @@ export default function BudgetPage() {
     }))
   }
 
-  const sharedTotal = getSharedTotal()
   const sankeyData  = buildSankeyData(entries.filter(e => e.monthly > 0).map(e => ({ ...e, amount: e.monthly })), sharedTotal, t('budget.tab_shared'))
   const nodeNames   = sankeyData?.nodes.map(n => n.name) || []
   const { NodeRenderer, LinkRenderer } = makeSankeyRenderers(sankeyData?.colors || [], sankeyData?.centerIdx ?? 0, nodeNames, fmt)
@@ -613,8 +619,25 @@ export default function BudgetPage() {
           <h1 className="cw-title">{t('design.myBudget')}</h1>
           <p className="text-sm opacity-90">{t('budget.personal_note')}</p>
           <p className="mt-4">{t('design.available')}</p>
-          <p className="cw-number">{fmt(balance)}</p>
-          {totalIncome > 0 && <p>{t('budget.savings_rate')} · {fmtPct(Number(savingsRate))}</p>}
+          <p className="cw-number">{hasSharedTotal ? fmt(balance) : '—'}</p>
+          <div className="my-3 divide-y divide-white/20">
+            {[
+              ['income', t('budget.tab_income'), totalIncome],
+              ['expense', t('budget.tab_expense'), totalExpense],
+              ['shared', t('budget.tab_shared'), sharedTotal],
+              ['investment', t('budget.tab_investment'), totalInvestment],
+            ].map(([key, label, value]) => (
+              <button key={key} type="button" className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"
+                onClick={() => viewEntries(key)}>
+                <span className="underline">{label}</span>
+                <span className="whitespace-nowrap tabular-nums">
+                  {key === 'shared' && !hasSharedTotal ? '—' : fmt(key === 'income' || value === 0 ? value : -value)}
+                  <span aria-hidden="true"> ›</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          {totalIncome > 0 && hasSharedTotal && <p>{t('budget.available_rate')} · {fmtPct(Number(savingsRate))}</p>}
         </div>
       </header>
 
@@ -627,7 +650,7 @@ export default function BudgetPage() {
           { key: 'shared',     label: t('budget.tab_shared'),     short: t('budget.tab_shared_short'),     color: SHARED_COLOR,      badge: 'bg-slate-100 text-slate-600' },
         ]
         return (
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+          <div id="budget-entries" tabIndex={-1} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
             <label className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-slate-700">
               {t('budget.projection_month')}
               <input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)}
@@ -643,7 +666,7 @@ export default function BudgetPage() {
                 return (
                   <button key={key} onClick={() => setActiveTab(key)}
                     className={`flex-1 py-3 px-1 text-xs font-medium transition relative ${isActive ? 'text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}>
-                    <span className="block truncate sm:hidden">{short}</span>
+                    <span className="block sm:hidden">{short}</span>
                     <span className="hidden sm:block truncate">{label}</span>
                     {total > 0 && <span className={`hidden sm:inline mt-0.5 text-xs font-semibold ${badge} px-1.5 py-0.5 rounded-full`}>{fmt(total)}</span>}
                     {isActive && <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full" style={{ backgroundColor: color }} />}
@@ -673,13 +696,13 @@ export default function BudgetPage() {
                       { key: 'custom', label: t('budget.shared_custom') },
                     ].map(({ key, label }) => (
                       <button key={key}
-                        onClick={() => key === 'custom' ? (setSharedMode('custom'), setSharedInput(String(sharedCustom?.amount ?? calcAutoShared(sharedMode))), setEditingShared(true)) : resetSharedAuto(key)}
-                        className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition ${sharedMode === key ? 'bg-white shadow text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}>
+                        onClick={() => key === 'custom' ? (setSharedInput(String(sharedTotal)), setEditingShared(true)) : resetSharedAuto(key)}
+                        className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition ${(editingShared ? 'custom' : sharedMode) === key ? 'bg-white shadow text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}>
                         {label}
                       </button>
                     ))}
                   </div>
-                  {editingShared && sharedMode === 'custom' ? (
+                  {editingShared ? (
                     <div className="flex gap-2 items-center">
                       <input value={sharedInput} onChange={e => setSharedInput(cleanAmountInput(e.target.value))}
                         type="text" inputMode="decimal" autoComplete="off"
@@ -693,7 +716,7 @@ export default function BudgetPage() {
                       <span className="flex-1 text-sm text-slate-600">
                         {sharedMode === 'avg' ? t('budget.shared_label_avg') : sharedMode === 'last' ? t('budget.shared_label_last') : t('budget.shared_label_custom')}
                       </span>
-                      <span className="text-sm font-semibold text-slate-900">{fmt(sharedTotal)}</span>
+                      <span className="text-sm font-semibold text-slate-900">{hasSharedTotal ? fmt(sharedTotal) : '—'}</span>
                       {sharedMode === 'custom' && (
                         <button onClick={() => { setSharedInput(String(sharedCustom?.amount ?? 0)); setEditingShared(true) }}
                           className="hit p-1 rounded-lg text-slate-400 hover:text-violet-600 transition">
@@ -704,6 +727,15 @@ export default function BudgetPage() {
                       )}
                     </div>
                   )}
+                  {sharedCustom ? <p className="text-sm">{t('budget.custom_basis')}</p>
+                    : !hasSharedTotal ? <p role="alert">{t('budget.detail_error')} <button className="underline" type="button"
+                        onClick={() => api.getMonths().then(setMonths).catch(() => setMonths(null))}>{t('chargeform.payment_retry')}</button></p>
+                    : sourceMonths.length === 0 ? <p className="text-sm">{t('budget.no_shared_months')}</p>
+                    : <div className="space-y-2">
+                        <h2 className="font-semibold">{t('budget.included_expenses')}</h2>
+                        <p className="text-sm text-slate-600">{t(sharedMode === 'last' ? 'budget.last_basis' : 'budget.average_basis', { count: sourceMonths.length })}</p>
+                        {sourceMonths.map((m, i) => <BudgetMonthExpenses key={m.id} month={m} memberKey={memberKey} initiallyOpen={i === 0} />)}
+                      </div>}
                 </div>
               )}
             </div>
@@ -713,27 +745,8 @@ export default function BudgetPage() {
         </div>
       </div>
 
-      {/* Résumé cards */}
-      {totalIncome > 0 && (
-        <div className="px-4 lg:px-6">
-          <div className="max-w-3xl mx-auto grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {[
-              { label: t('budget.card_income'),      value: totalIncome,                color: 'text-indigo-600', bar: 'bg-indigo-400' },
-              { label: t('budget.card_expenses'),    value: totalExpense + sharedTotal, color: 'text-purple-600', bar: 'bg-purple-400' },
-              { label: t('budget.card_investments'), value: totalInvestment,            color: 'text-red-600',    bar: 'bg-red-400' },
-            ].map(({ label, value, color, bar }) => (
-              <div key={label} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-                <div className={`w-6 h-1 rounded-full ${bar} mb-2`} />
-                <p className="text-xs text-slate-500 mb-1">{label}</p>
-                <p className={`text-lg font-bold ${color}`}>{fmt(value)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Sankey */}
-      {sankeyData && (
+      {hasSharedTotal && sankeyData && (
         <div className="hidden lg:block px-4 lg:px-6">
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
             <h2 className="text-sm font-semibold text-slate-700 mb-4">{t('budget.chart_title')}</h2>
