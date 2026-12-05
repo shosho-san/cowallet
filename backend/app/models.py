@@ -159,6 +159,8 @@ class Charge(Base):
     month_id           = Column(Integer, ForeignKey("months.id"), nullable=False)
     label              = Column(String, nullable=False)
     amount             = Column(Float, nullable=False)
+    payment_ref        = Column(String)
+    payment_rule       = Column(String)
     actual_amount      = Column(Float, nullable=True)
     category           = Column(String, nullable=False)
     payment_type       = Column(String, nullable=True)

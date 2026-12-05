@@ -4,6 +4,7 @@ import { tError } from '../utils/tError'
 import { api } from '../api'
 import { useFmt } from '../hooks/useFmt'
 import { useAuth } from '../context/AuthContext'
+import { dayLabel, transactionListLabel } from './month/transactions'
 import BottomSheet from './BottomSheet'
 import { cleanAmountInput, parseAmount } from '../utils/amount'
 
@@ -21,7 +22,7 @@ const EMPTY = {
 const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 6, 12]
 
 export default function ChargeForm({ open, onClose, onSaved, monthId, charge, config }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { config: authConfig } = useAuth()
   const fmt = useFmt()
   const currencySymbol = new Intl.NumberFormat(navigator.language, { style: 'currency', currency: authConfig?.currency || 'EUR', currencyDisplay: 'narrowSymbol' })
@@ -38,6 +39,22 @@ export default function ChargeForm({ open, onClose, onSaved, monthId, charge, co
   const [cascadeInstallments, setCascadeInstallments] = useState(true)
   // Dépense récurrente ou en plusieurs fois : où appliquer la modification
   const [scope, setScope] = useState('this')
+  const [paymentChoice, setPaymentChoice] = useState('')
+  const [debits, setDebits] = useState(null)
+  const [debitError, setDebitError] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const initialChoice = String(charge?.linked_transaction?.id ?? (charge?.has_payment_rule ? 'waiting' : ''))
+  const showPayments = open && form.is_recurring && form.installments === 1 && (charge?.installments_total ?? 1) === 1
+  useEffect(() => {
+    if (!showPayments) return
+    let active = true
+    setDebits(null)
+    setDebitError(false)
+    api.getMonthTransactions(monthId).then(rows => {
+      if (active) setDebits(rows.filter(tx => tx.can_link_expense && (!tx.linked_expense_id || tx.linked_expense_id === charge?.id)))
+    }).catch(() => { if (active) setDebitError(true) })
+    return () => { active = false }
+  }, [showPayments, monthId, charge?.id, retry])
   const labelRef = useRef(null)
 
   useEffect(() => {
@@ -66,6 +83,7 @@ export default function ChargeForm({ open, onClose, onSaved, monthId, charge, co
       }
       setError('')
       setScope('this')
+      setPaymentChoice(initialChoice)
       setTimeout(() => labelRef.current?.focus(), 150)
     }
   }, [open, charge])
@@ -114,7 +132,8 @@ export default function ChargeForm({ open, onClose, onSaved, monthId, charge, co
       amount:             parseFloat((perMonth).toFixed(2)),
       category:           form.category,
       payment_type:       form.payment_type || null,
-      is_recurring:       form.is_recurring,
+      is_recurring:       form.is_recurring && form.installments === 1,
+      ...(showPayments && paymentChoice !== initialChoice ? { linked_transaction_id: Number(paymentChoice) || null } : {}),
       paid_by:            form.paid_by ? parseInt(form.paid_by) : null,
       installments_total: isEdit ? editInstallTotal : form.installments,
       installments_left:  newInstallmentsLeft,
@@ -148,6 +167,58 @@ export default function ChargeForm({ open, onClose, onSaved, monthId, charge, co
       title={isEdit ? t('chargeform.title_edit') : t('chargeform.title_add')}
     >
       <form onSubmit={handleSubmit} className="px-4 pb-safe space-y-5">
+
+        {/* Récurrente : masqué si fractionné */}
+        {(isEdit || form.installments === 1) && (
+          <button
+            type="button"
+            onClick={() => set('is_recurring', !form.is_recurring)}
+            className={`w-full flex items-center justify-between px-4 py-4 rounded-2xl border-2 transition ${
+              form.is_recurring ? 'bg-violet-50 border-violet-200' : 'bg-slate-50 border-transparent'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-5 h-5 ${form.is_recurring ? 'text-violet-600' : 'text-slate-400'}`}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              <div className="text-left">
+                <p className={`text-sm font-semibold ${form.is_recurring ? 'text-violet-700' : 'text-slate-700'}`}>{t('chargeform.field_recurring')}</p>
+                <p className="text-xs text-slate-400">
+                  {/* Rendue récurrente après coup : le serveur l'ajoute aussi aux mois suivants déjà créés */}
+                  {isEdit && !charge?.is_recurring && form.is_recurring && !isInstallmentCharge
+                    ? t('chargeform.field_recurring_hint_now')
+                    : t('chargeform.field_recurring_hint')}
+                </p>
+              </div>
+            </div>
+            <div className={`w-11 h-6 rounded-full transition-colors ${form.is_recurring ? 'bg-violet-600' : 'bg-slate-300'}`}>
+              <div className={`w-5 h-5 bg-white rounded-full shadow-sm m-0.5 transition-transform ${form.is_recurring ? 'translate-x-5' : 'translate-x-0'}`} />
+            </div>
+          </button>
+        )}
+
+        {showPayments && (
+          <div className="space-y-2">
+            <label htmlFor="planned-payment" className="block text-sm font-medium">{t('chargeform.payment_label')}</label>
+            <select id="planned-payment" className="w-full rounded-xl border p-3" value={paymentChoice}
+              disabled={!debits} onChange={event => {
+                const value = event.target.value
+                setPaymentChoice(value)
+                const tx = debits?.find(row => String(row.id) === value)
+                if (tx) setForm(f => ({ ...f, label: f.label || transactionListLabel(tx).slice(0, 120),
+                  amount: f.amount || String(tx.amount), category: f.category || categories.find(c => c.name === tx.category)?.name || '' }))
+              }}>
+              <option value="">{t('chargeform.payment_none')}</option>
+              {initialChoice === 'waiting' && <option value="waiting">{t('chargeform.payment_waiting')}</option>}
+              {debits?.map(tx => <option key={tx.id} value={tx.id}>
+                {dayLabel(tx.date, i18n.language, tx.date)} · {transactionListLabel(tx)} · {fmt(tx.amount)}{tx.account_name ? ' · ' + tx.account_name : ''}
+              </option>)}
+            </select>
+            <p className="text-sm text-slate-600" role="status">{t(debitError ? 'chargeform.payment_error'
+              : !debits ? 'chargeform.payment_loading' : debits.length ? 'chargeform.payment_hint' : 'chargeform.payment_empty')}</p>
+            {debitError && <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>{t('chargeform.payment_retry')}</button>}
+          </div>
+        )}
 
         {/* Label + suggestions */}
         <div className="relative">
@@ -340,35 +411,6 @@ export default function ChargeForm({ open, onClose, onSaved, monthId, charge, co
             ))}
           </div>
         </div>
-
-        {/* Récurrente : masqué si fractionné */}
-        {(isEdit || form.installments === 1) && (
-          <button
-            type="button"
-            onClick={() => set('is_recurring', !form.is_recurring)}
-            className={`w-full flex items-center justify-between px-4 py-4 rounded-2xl border-2 transition ${
-              form.is_recurring ? 'bg-violet-50 border-violet-200' : 'bg-slate-50 border-transparent'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-5 h-5 ${form.is_recurring ? 'text-violet-600' : 'text-slate-400'}`}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-              <div className="text-left">
-                <p className={`text-sm font-semibold ${form.is_recurring ? 'text-violet-700' : 'text-slate-700'}`}>{t('chargeform.field_recurring')}</p>
-                <p className="text-xs text-slate-400">
-                  {/* Rendue récurrente après coup : le serveur l'ajoute aussi aux mois suivants déjà créés */}
-                  {isEdit && !charge?.is_recurring && form.is_recurring && !isInstallmentCharge
-                    ? t('chargeform.field_recurring_hint_now')
-                    : t('chargeform.field_recurring_hint')}
-                </p>
-              </div>
-            </div>
-            <div className={`w-11 h-6 rounded-full transition-colors ${form.is_recurring ? 'bg-violet-600' : 'bg-slate-300'}`}>
-              <div className={`w-5 h-5 bg-white rounded-full shadow-sm m-0.5 transition-transform ${form.is_recurring ? 'translate-x-5' : 'translate-x-0'}`} />
-            </div>
-          </button>
-        )}
 
         {/* Note */}
         <div>

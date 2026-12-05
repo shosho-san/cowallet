@@ -89,6 +89,14 @@ export default function ChargeItem({ charge, onTap, onSwipeDelete, config, suivi
             )}
           </div>
         </button>
+        {charge.linked_transaction ? (
+          <a className="inline-block px-4 pb-3 text-sm underline"
+            href={`/months/${charge.month_id}?tab=transactions&transaction=${charge.linked_transaction.id}`}>
+            {t('chargeform.payment_open', { amount: fmt(charge.linked_transaction.amount) })}
+          </a>
+        ) : charge.has_payment_rule && (
+          <p className="px-4 pb-3 text-sm text-slate-600">{t('chargeform.payment_waiting')}</p>
+        )}
       </div>
 
       {/* Bouton delete au hover : desktop uniquement */}

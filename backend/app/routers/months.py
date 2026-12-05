@@ -18,7 +18,7 @@ from typing import List
 logger = logging.getLogger(__name__)
 
 from ..database import get_db
-from .. import models, schemas
+from .. import models, planned_payments, schemas
 from ..auth import get_current_user, get_current_group
 from .push import send_notification
 
@@ -87,8 +87,9 @@ def _to_summary(m: models.Month) -> schemas.MonthSummary:
 
 def _build_charges(m: models.Month, prev_lookup: dict) -> list:
     result = []
+    links = planned_payments.resolve(m)
     for c in m.charges:
-        out = schemas.ChargeOut.from_orm(c)
+        out = planned_payments.output(c, links)
         prev_amount = prev_lookup.get((c.label, c.category))
         if prev_amount is not None and prev_amount != c.amount:
             out.delta = round(c.amount - prev_amount, 2)
@@ -163,7 +164,7 @@ def create_month(body: schemas.MonthCreate, db: Session = Depends(get_db), curre
                 db.add(models.Charge(
                     month_id=month.id, label=c.label, amount=c.amount,
                     category=c.category, payment_type=c.payment_type,
-                    is_recurring=True, paid_by=None,
+                    is_recurring=True, paid_by=None, payment_rule=c.payment_rule,
                     installments_total=1, installments_left=1,
                 ))
             elif c.installments_left > 1:

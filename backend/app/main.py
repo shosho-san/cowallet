@@ -46,6 +46,8 @@ with engine.connect() as _conn:
     _conn.commit()
     # Colonnes charges
     for _col, _type in [
+        ("payment_ref", "TEXT"),
+        ("payment_rule", "TEXT"),
         ("installments_total", "INTEGER NOT NULL DEFAULT 1"),
         ("installments_left",  "INTEGER NOT NULL DEFAULT 1"),
         ("note",               "TEXT"),

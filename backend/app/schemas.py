@@ -173,6 +173,7 @@ class ChargeSuggestion(BaseModel):
 # --- Charges ---
 
 class ChargeCreate(BaseModel):
+    linked_transaction_id: Optional[Annotated[int, Field(strict=True, gt=0)]] = None
     label: Label
     amount: Amount
     category: Name
@@ -186,6 +187,7 @@ class ChargeCreate(BaseModel):
     total_amount: Optional[Amount] = None
 
 class ChargeUpdate(BaseModel):
+    linked_transaction_id: Optional[Annotated[int, Field(strict=True, gt=0)]] = None
     label: Optional[Label] = None
     amount: Optional[Amount] = None
     actual_amount: Optional[Amount] = None
@@ -203,7 +205,18 @@ class ChargeUpdate(BaseModel):
 class FixInstallmentsBody(BaseModel):
     installments_left: Count
 
+class LinkedPayment(BaseModel):
+    id: int
+    date: str
+    amount: float
+
+    class Config:
+        from_attributes = True
+
+
 class ChargeOut(BaseModel):
+    linked_transaction: Optional[LinkedPayment] = None
+    has_payment_rule: bool = False
     id: int
     month_id: int
     label: str

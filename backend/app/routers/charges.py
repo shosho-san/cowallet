@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from ..database import get_db
-from .. import models, schemas
+from .. import models, planned_payments, schemas
 from ..auth import get_current_user, get_current_group
 from .push import send_notification
 
@@ -143,6 +143,8 @@ def _copy_recurring(db: Session, charge: models.Charge, months: list) -> int:
             models.Charge.label == charge.label,
         ).first()
         if existing:
+            if not existing.payment_ref and not existing.payment_rule:
+                existing.payment_rule = charge.payment_rule
             if not existing.is_recurring:
                 existing.is_recurring = True
                 n += 1
@@ -153,6 +155,7 @@ def _copy_recurring(db: Session, charge: models.Charge, months: list) -> int:
             amount=charge.amount,
             category=charge.category,
             payment_type=charge.payment_type,
+            payment_rule=charge.payment_rule,
             is_recurring=True,
             paid_by=None,
             installments_total=1,
@@ -184,7 +187,7 @@ def add_charge(
 
     if body.paid_by is not None and body.paid_by not in (group.user1_id, group.user2_id):
         raise HTTPException(422, "Unknown payer")
-    data = body.model_dump(exclude={"total_amount"})
+    data = body.model_dump(exclude={"total_amount", "linked_transaction_id"})
     per_installment = data["amount"]
     if body.total_amount and body.installments_total > 1:
         data["amount"], per_installment = split_installments(body.total_amount, body.installments_total)
@@ -193,6 +196,8 @@ def add_charge(
         charge.installment_amount = per_installment
     db.add(charge)
     db.flush()
+    if body.linked_transaction_id is not None:
+        planned_payments.select(charge, month, body.linked_transaction_id)
 
     if body.is_recurring or body.installments_total > 1:
         subsequent_months = _following_months(db, group, month)
@@ -226,7 +231,7 @@ def add_charge(
         # Pas tout de suite : les ajouts d'affilée partent en une seule notification (voir flush_added_charges)
         queue_added_charge(db, partner_id, current_user, month, charge)
 
-    return charge
+    return planned_payments.output(charge, planned_payments.resolve(month))
 
 
 @router.put("/charges/{charge_id}", response_model=schemas.ChargeOut)
@@ -249,10 +254,22 @@ def update_charge(
     was_recurring = bool(charge.is_recurring)
     old_values = {f: getattr(charge, f) for f in SERIES_FIELDS}
     siblings = _series_siblings(db, group, charge, body.scope)
-    for field, value in body.model_dump(exclude_unset=True, exclude={"scope"}).items():
+    for field, value in body.model_dump(exclude_unset=True, exclude={"scope", "linked_transaction_id"}).items():
         setattr(charge, field, value)
     # Même correction sur les autres mois de la dépense : seulement ce qui a changé ici
     changed = {f: getattr(charge, f) for f in SERIES_FIELDS if getattr(charge, f) != old_values[f]}
+    rule_changes = 0
+    if "linked_transaction_id" in body.model_fields_set or (was_recurring and not charge.is_recurring):
+        # Serialize selections in this SQLite month, including two simultaneous edits.
+        db.query(models.Month).filter_by(id=charge.month_id).update(
+            {models.Month.label: models.Month.label}, synchronize_session=False)
+        previous_rule = charge.payment_rule
+        planned_payments.select(charge, charge.month, body.linked_transaction_id)
+        if previous_rule != charge.payment_rule:
+            for sibling in siblings:
+                if not sibling.payment_ref and sibling.payment_rule == previous_rule:
+                    sibling.payment_rule = charge.payment_rule
+                    rule_changes += 1
     if "amount" in changed:
         charge.installment_amount = None
         changed["installment_amount"] = None
@@ -273,7 +290,7 @@ def update_charge(
         copied = _copy_recurring(db, charge, _following_months(db, group, charge.month))
     db.commit()
     db.refresh(charge)
-    charge.also_updated = len(siblings) + copied
+    charge.also_updated = max(len(siblings), rule_changes) + copied
 
     new_amount = _effective(charge)
     if siblings and "amount" in changed:
@@ -313,7 +330,7 @@ def update_charge(
                 url=f"/months/{month.id}", kind="partner",
             )
 
-    return charge
+    return planned_payments.output(charge, planned_payments.resolve(charge.month))
 
 
 # Ce qu'une correction recopie sur les autres mois ; le montant réel, le payeur et la note restent propres à chaque mois

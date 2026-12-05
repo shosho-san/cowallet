@@ -172,8 +172,9 @@ export const api = {
   deleteBankConnection: (id)          => request(`/bank/connection?connection_id=${id}`, { method: 'DELETE' }),
   getBankTransactions:  (from_date, to_date, connectionId) => request(`/bank/transactions?connection_id=${connectionId}&${from_date ? `from_date=${from_date}` : ''}${to_date ? `&to_date=${to_date}` : ''}`),
   importTransactions:   (data)        => request('/bank/transactions/import', { method: 'POST', body: JSON.stringify(data) })
-                                          .then(r => { invalidate('months', 'stats') ; return r }),
-  categorizeMonth: mid => request(`/bank/months/${mid}/categorize`, { method: 'POST' }),
+                                          .then(r => { invalidate('months', 'month:*', 'stats') ; return r }),
+  categorizeMonth: mid => request(`/bank/months/${mid}/categorize`, { method: 'POST' })
+    .then(r => { invalidate('month:*'); return r }),
   reimbursements: id => request('/reimbursements/months/' + id),
   repaymentHistory: month => request('/reimbursements/history?month=' + encodeURIComponent(month)),
   repaymentCandidates: id => request('/reimbursements/payments/' + id + '/candidates'),
@@ -191,18 +192,19 @@ export const api = {
   categorizeTransaction:(id, cat)     => api.updateTransaction(id, { category: cat }),
   // Seuls les champs envoyés changent : { category }, { note } ou les deux
   updateTransaction:    (id, fields)  => request(`/bank/transactions/${id}`, { method: 'PATCH', body: JSON.stringify(fields) })
-                                          .then(r => { invalidate('months', 'stats') ; return r }),
+                                          .then(r => { invalidate('months', 'month:*', 'stats') ; return r }),
   completePaypal: (id, fields) => request(`/bank/transactions/${id}/paypal-details`, {
     method: 'PATCH', body: JSON.stringify(fields),
   }).then(r => { invalidate('months', 'month:*', 'stats'); return r }),
   manualCandidates: id => request(`/bank/transactions/${id}/manual-candidates`),
-  linkManually: (id, otherId, mode) => request(`/bank/transactions/${id}/manual-link/${otherId}?mode=${mode}`, { method: 'POST' }),
+  linkManually: (id, otherId, mode) => request(`/bank/transactions/${id}/manual-link/${otherId}?mode=${mode}`, { method: 'POST' })
+    .then(r => { invalidate('month:*'); return r }),
   matchTransfer: (debitId, creditId) => request(`/bank/transactions/${debitId}/transfer/${creditId}`, { method: 'POST' })
     .then(r => { invalidate('months', 'month:*', 'stats'); return r }),
   matchPaypal: (bankId, walletId) => request(`/bank/transactions/${bankId}/paypal/${walletId}`, { method: 'POST' })
-    .then(r => { invalidate('months', 'stats'); return r }),
+    .then(r => { invalidate('months', 'month:*', 'stats'); return r }),
   deleteTransaction:    (id)          => request(`/bank/transactions/${id}`, { method: 'DELETE' })
-                                          .then(r => { invalidate('months', 'stats') ; return r }),
+                                          .then(r => { invalidate('months', 'month:*', 'stats') ; return r }),
   setMonthlyContribution: (month, member, cents) => request(`/bank/months/${month}/contributions/${member}`, {
     method: 'PUT', body: JSON.stringify({ cents }),
   }),

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from . import reimbursements
 from ..settlements import Ledger
 from ..database import get_db
-from .. import joint_forecast, recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
+from .. import planned_payments, joint_forecast, recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
 from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
@@ -527,6 +527,7 @@ def get_month_transactions(
     def profile(row):
         return account_profiles.display(row, identified, prefs, assigned, members, bank_names)
 
+    linked = {tx.id: cid for cid, tx in planned_payments.resolve(month, txs).items()}
     notes = mandate_notes.catalog(db, group)
     expense_info = Ledger(db, group, month_id=month_id, bank_names=bank_names).metadata()
     transfers = transfer_matching.candidates(db, group.id) if any(
@@ -537,6 +538,8 @@ def get_month_transactions(
     return [
         {
             **expense_info[tx.id],
+            "can_link_expense": planned_payments.eligible(tx, group.currency),
+            "linked_expense_id": linked.get(tx.id),
             **mandate_notes.metadata(tx, notes),
             "id":           tx.id,
             "saltedge_id":  tx.saltedge_id,
