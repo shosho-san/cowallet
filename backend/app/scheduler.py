@@ -229,7 +229,7 @@ def _auto_import_enabled() -> bool:
 
 
 def import_bank_transactions(today: date = None):
-    """Chaque matin : les nouveaux débits de la banque arrivent seuls dans le mois en cours.
+    """Chaque matin : les débits et crédits comptabilisés sont importés dans le mois correspondant.
     Une banque injoignable est relue une fois à midi ; on ne prévient de l'échec qu'après ce second essai."""
     if not _auto_import_enabled():
         return

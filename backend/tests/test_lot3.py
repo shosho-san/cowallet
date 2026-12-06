@@ -119,14 +119,18 @@ def test_auto_import_morning(client, db, monkeypatch):
     monkeypatch.setattr(enablebanking, "get_transactions", lambda acc, f, t=None, h=None: [
         _eb("new-1", "EPICERIE CENTRE99DEMOVILLE", 42.1),       # même épicerie, autre magasin
         _eb("new-2", "MEUBLES DEMO   FR 99DEMOVILLE", 99.0),      # inconnu : sans catégorie
-        _eb("salaire", "VIR SALAIRE", 2700, debit=False),      # crédit : jamais importé tout seul
+        _eb("salaire", "VIR SALAIRE", 2700, debit=False),
         _eb("old", "EPICERIE CENTREFR DEMOVILLE", 10.0),        # déjà là : pas de doublon
     ])
     report = bank_sync.auto_import(db, today=datetime.date(2026, 10, 20))
     assert [{k: r[k] for k in ("month", "imported", "skipped", "auto_categorized")} for r in report] == \
-        [{"month": "Octobre 2026", "imported": 2, "skipped": 1, "auto_categorized": 1}]
+        [{"month": "Octobre 2026", "imported": 3, "skipped": 1, "auto_categorized": 1}]
     got = {t.saltedge_id: (t.amount, t.category) for t in db.query(models.BankTransaction)}
-    assert got["new-1"] == (42.1, "Alimentation") and got["new-2"] == (99.0, None) and "salaire" not in got
+    assert got["new-1"] == (42.1, "Alimentation") and got["new-2"] == (99.0, None)
+    assert got["salaire"] == (-2700, None)
+
+    repeat = bank_sync.auto_import(db, today=datetime.date(2026, 10, 21))
+    assert (repeat[0]["imported"], repeat[0]["skipped"]) == (0, 4)
 
 
 def test_auto_import_completes_previous_month_early_in_month(client, db, monkeypatch):
@@ -144,7 +148,7 @@ def test_auto_import_completes_previous_month_early_in_month(client, db, monkeyp
 def test_auto_import_splits_the_period_by_month(client, db, monkeypatch):
     _setup(client, db, months=((2026, 10, "Octobre 2026"), (2026, 11, "Novembre 2026")))
     monkeypatch.setattr(enablebanking, "get_transactions", lambda acc, f, t=None, h=None: [
-        _eb("oct", "MEUBLES DEMO   FR 99DEMOVILLE", 30, date="2026-10-30"),
+        _eb("oct", "REMBOURSEMENT DEMO", 30, debit=False, date="2026-10-31"),
         _eb("nov", "MEUBLES DEMO   FR 99DEMOVILLE", 40, date="2026-11-02"),
     ])
     bank_sync.auto_import(db, today=datetime.date(2026, 11, 3))

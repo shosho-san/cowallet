@@ -505,9 +505,9 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
 
 
 def auto_import(db: Session, today: datetime.date = None, only: set = None) -> list:
-    """Import du matin : pour chaque connexion bancaire active, les débits du mois en cours (et du mois
+    """Import du matin : pour chaque connexion bancaire active, les opérations comptabilisées du mois en cours (et du mois
     précédent les premiers jours) vont dans le mois correspondant s'il est créé. Mêmes règles que l'écran
-    d'import avec « Débits uniquement » : sans doublon, catégorie devinée.
+    d'import : débits et crédits, sans doublon, catégorie devinée.
     Une seule lecture par compte, toute la période d'un coup : la banque n'en sert qu'environ 4 par jour
     sans l'utilisateur. Une banque en erreur (accès expiré, quota atteint…) n'empêche pas les autres.
     only : identifiants de connexion à relire (nouvel essai de midi), toutes sinon."""
@@ -535,7 +535,7 @@ def auto_import(db: Session, today: datetime.date = None, only: set = None) -> l
             report.append({"connection_id": conn.id, "user_id": conn.user_id, "error": str(exc)})
             continue
         for ym, month in sorted(months.items(), reverse=True):
-            items = [{**t, "saltedge_id": t["id"]} for t in txs if t["is_debit"] and t["date"][:7] == ym]
+            items = [{**t, "saltedge_id": t["id"]} for t in txs if t["date"][:7] == ym]
             res = add_transactions(db, group, month, items, conn)
             logger.info("Import automatique, %s : %s", month.label, res)
             report.append({"connection_id": conn.id, "group_id": group.id, "month_id": month.id,

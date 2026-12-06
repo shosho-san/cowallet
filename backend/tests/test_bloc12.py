@@ -69,7 +69,8 @@ def test_pending_transactions_are_not_imported(client, db, monkeypatch):
     pending = {**_eb("00000AA0A-000XXXX", "PRLV SEPA PEAGE DEMO", 15.6, date=None), "status": "PDNG",
                "value_date": "2026-10-20"}
     booked = {**_eb("202601000000AA00-XX0X0X0", "EPICERIE CENTREFR DEMOVILLE", 140.05), "status": "BOOK"}
-    monkeypatch.setattr(enablebanking, "get_transactions", lambda *a: [pending, booked])
+    pending_credit = {**_eb("pending-cr", "VIR DEMO", 12, debit=False), "status": "PDNG"}
+    monkeypatch.setattr(enablebanking, "get_transactions", lambda *a: [pending, pending_credit, booked])
     bank_sync.auto_import(db, today=datetime.date(2026, 10, 20))
     assert [t.saltedge_id for t in db.query(models.BankTransaction)] == ["202601000000AA00-XX0X0X0"]
 
@@ -102,9 +103,10 @@ def test_unreachable_bank_is_retried_once_at_noon(client, db, monkeypatch):
     monkeypatch.setattr(enablebanking, "get_transactions", down)
     scheduler.import_bank_transactions(day)
     assert sent == [] and len(reads) == 1                     # pas encore d'alerte
-    monkeypatch.setattr(enablebanking, "get_transactions", lambda *a: reads.append(1) or [_eb("n1", "MEUBLES DEMO", 99.0)])
+    monkeypatch.setattr(enablebanking, "get_transactions", lambda *a: reads.append(1) or [_eb("n1", "VIR DEMO", 99.0, debit=False)])
     scheduler.retry_bank_import(day)
     assert len(reads) == 2 and sent[0][1] == "1 nouvelle transaction"
+    assert db.query(models.BankTransaction).filter_by(saltedge_id="n1").one().amount == -99.0
     scheduler.retry_bank_import(day)                          # une seule fois par jour
     assert len(reads) == 2
     # Second essai en échec aussi : là on prévient

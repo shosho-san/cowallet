@@ -35,7 +35,7 @@
 
 ### Bank Sync (optional)
 - **Connect your bank** - link a joint account via Enable Banking (supports 2000+ banks across Europe)
-- **Automatic import** - new debits arrive every morning (7:00, Europe/Paris), retried once at noon if the bank is unreachable
+- **Automatic import** - booked debits and credits arrive every morning (7:00, Europe/Paris), retried once at noon if the bank is unreachable
 - **Manual import** - import transactions month by month, with debit filter and duplicate detection
 - **Auto-categorization** - transactions are categorized from past imports, recognizing the same merchant across stores (never for PayPal or bank transfers, where each payment can be for something different)
 - **Full bank label** - payment reason, loan instalment breakdown, real purchase date, and who paid (from each person's card's last 4 digits)
