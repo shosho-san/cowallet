@@ -1,10 +1,13 @@
 import os
 import logging
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+from sqlalchemy.dialects.sqlite import insert
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from .database import SessionLocal
+from .month_creation import MONTH_LABELS, create_if_missing
 from . import models, enablebanking, bank_sync
 from .routers.push import send_notification
 from .routers import charges
@@ -15,16 +18,9 @@ logging.getLogger("apscheduler.executors.default").setLevel(logging.WARNING)
 
 APP_LANG = os.environ.get("APP_LANG", "en").lower()
 
-MONTH_LABELS = {
-    "en": ["", "January", "February", "March", "April", "May", "June",
-           "July", "August", "September", "October", "November", "December"],
-    "fr": ["", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
-           "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"],
-}
-
 NOTIF_REMINDER = {
-    "en": "{label} is coming, time to prepare next month",
-    "fr": "{label} arrive, pensez à préparer le mois",
+    "en": "You can already plan {label}",
+    "fr": "Vous pouvez déjà préparer {label}",
 }
 
 
@@ -228,12 +224,37 @@ def _auto_import_enabled() -> bool:
     return enablebanking.is_configured() and os.environ.get("AUTO_IMPORT", "1") != "0"
 
 
+def prepare_current_months(today: date = None):
+    today = today or datetime.now(ZoneInfo("Europe/Paris")).date()
+    period = today.strftime("%Y-%m")
+    db = SessionLocal()
+    try:
+        # Commit the checkpoint together with the sheets. A missed run can be retried,
+        # while a sheet intentionally deleted after rollover stays deleted.
+        config = models.AppConfig.__table__
+        checkpoint = insert(config).values(key="monthly_rollover", value=period)
+        checkpoint = checkpoint.on_conflict_do_update(
+            index_elements=["key"], set_={"value": period}, where=config.c.value < period,
+        )
+        if db.execute(checkpoint).rowcount:
+            for group in db.query(models.Group).all():
+                create_if_missing(db, group, today.year, today.month, group.default_share)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Automatic month creation failed for %s", period)
+        raise
+    finally:
+        db.close()
+
+
 def import_bank_transactions(today: date = None):
     """Chaque matin : les débits et crédits comptabilisés sont importés dans le mois correspondant.
     Une banque injoignable est relue une fois à midi ; on ne prévient de l'échec qu'après ce second essai."""
+    today = today or datetime.now(ZoneInfo("Europe/Paris")).date()
+    prepare_current_months(today)
     if not _auto_import_enabled():
         return
-    today = today or date.today()
     db = SessionLocal()
     try:
         report = bank_sync.auto_import(db, today=today)
@@ -284,6 +305,7 @@ def create_scheduler() -> AsyncIOScheduler:
     # Tous les jours à 9h
     scheduler.add_job(send_monthly_reminders, CronTrigger(hour=9, minute=0))
     scheduler.add_job(send_bank_expiry_reminders, CronTrigger(hour=9, minute=5))
+    scheduler.add_job(prepare_current_months, CronTrigger(day=1, hour=6, minute=55, timezone="Europe/Paris"))
     # 7 h à Paris (le conteneur est à l'heure UTC)
     scheduler.add_job(import_bank_transactions, CronTrigger(hour=7, minute=0, timezone="Europe/Paris"))
     # Chaque minute : ajouts de dépenses regroupés en une notification

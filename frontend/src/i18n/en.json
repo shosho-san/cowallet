@@ -724,7 +724,7 @@
     "notif_budget": "Over budget",
     "notif_budget_hint": "When the month's actual spending goes over the plan, in total or in a category",
     "notif_reminder": "Reminder on the 28th",
-    "notif_reminder_hint": "Prepare next month if it doesn't exist yet",
+    "notif_reminder_hint": "Plan next month early. Its sheet opens automatically on the 1st.",
     "notif_blocked": "Notifications blocked in browser",
     "notif_unsupported": "This browser can't receive notifications. On iPhone, add Le Panier de Sous to your Home Screen, then open it from its icon.",
     "notif_types_hint": "Your choices apply on all your devices.",

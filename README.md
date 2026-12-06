@@ -20,7 +20,7 @@
 ## Features
 
 ### Budget & Expenses
-- **Monthly tracking** - create a month, add charges, see each person's share and transfer, mark transfers as done
+- **Monthly tracking** - each household’s sheet opens on the 1st at 06:55 (Europe/Paris), including when bank sync is disabled. You can prepare it early. Existing sheets keep their settings and charges. If the scheduled run is missed, the next morning job opens the current month before importing transactions.
 - **Configurable split** - 50/50, 60/40, or any ratio you want
 - **Recurring charges** - automatically copied to the next month
 - **Installment payments** - split a purchase over N months, auto-carried forward

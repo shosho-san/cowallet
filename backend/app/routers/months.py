@@ -18,6 +18,7 @@ from typing import List
 logger = logging.getLogger(__name__)
 
 from ..database import get_db
+from ..month_creation import create_if_missing
 from .. import models, planned_payments, schemas
 from ..auth import get_current_user, get_current_group
 from .push import send_notification
@@ -26,13 +27,6 @@ router = APIRouter(prefix="/months", tags=["months"])
 
 DEFAULT_USER1_SHARE = int(os.environ.get("DEFAULT_USER1_SHARE", "50"))
 
-_MONTH_LABELS = {
-    "en": ["", "January", "February", "March", "April", "May", "June",
-           "July", "August", "September", "October", "November", "December"],
-    "fr": ["", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
-           "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"],
-}
-MONTH_LABELS = _MONTH_LABELS.get(APP_LANG, _MONTH_LABELS["en"])
 
 
 def effective_amount(c) -> float:
@@ -133,52 +127,9 @@ def list_months(db: Session = Depends(get_db), group: models.Group = Depends(get
 
 @router.post("", response_model=schemas.MonthDetail, status_code=status.HTTP_201_CREATED)
 def create_month(body: schemas.MonthCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user), group: models.Group = Depends(get_current_group)):
-    existing = db.query(models.Month).filter_by(group_id=group.id).filter(
-        models.Month.year == body.year, models.Month.month == body.month
-    ).first()
-    if existing:
+    month = create_if_missing(db, group, body.year, body.month, body.user1_share, backfill=True)
+    if month is None:
         raise HTTPException(status_code=400, detail="Month already exists")
-
-    label = f"{MONTH_LABELS[body.month]} {body.year}"
-    month = models.Month(
-        group_id=group.id, label=label, year=body.year, month=body.month,
-        user1_share=body.user1_share,
-    )
-    db.add(month)
-    db.flush()
-
-    prev = db.query(models.Month).filter_by(group_id=group.id).filter(
-        (models.Month.year < body.year) |
-        ((models.Month.year == body.year) & (models.Month.month < body.month))
-    ).order_by(models.Month.year.desc(), models.Month.month.desc()).first()
-
-    if not prev:
-        prev = db.query(models.Month).filter_by(group_id=group.id).filter(
-            (models.Month.year > body.year) |
-            ((models.Month.year == body.year) & (models.Month.month > body.month))
-        ).order_by(models.Month.year.asc(), models.Month.month.asc()).first()
-
-    if prev:
-        for c in prev.charges:
-            if c.is_recurring:
-                db.add(models.Charge(
-                    month_id=month.id, label=c.label, amount=c.amount,
-                    category=c.category, payment_type=c.payment_type,
-                    is_recurring=True, paid_by=None, payment_rule=c.payment_rule,
-                    installments_total=1, installments_left=1,
-                ))
-            elif c.installments_left > 1:
-                # Jamais le montant de la 1re échéance (33,34 € de 100 € en 3 fois) : celui des suivantes
-                db.add(models.Charge(
-                    month_id=month.id, label=c.label,
-                    amount=c.installment_amount if c.installment_amount is not None else c.amount,
-                    installment_amount=c.installment_amount,
-                    category=c.category, payment_type=c.payment_type,
-                    is_recurring=False, paid_by=None,
-                    installments_total=c.installments_total,
-                    installments_left=c.installments_left - 1,
-                ))
-
     db.commit()
     db.refresh(month)
 

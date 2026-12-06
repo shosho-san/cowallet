@@ -724,7 +724,7 @@
     "notif_budget": "Budget dépassé",
     "notif_budget_hint": "Quand les dépenses dépassent le montant prévu pour le mois ou pour une catégorie",
     "notif_reminder": "Rappel du 28",
-    "notif_reminder_hint": "Préparer le mois suivant s'il n'existe pas encore",
+    "notif_reminder_hint": "Préparer le mois suivant en avance. Sa fiche se crée automatiquement le 1er.",
     "notif_blocked": "Notifications bloquées dans le navigateur",
     "notif_unsupported": "Ce navigateur ne reçoit pas les notifications. Sur iPhone, ajoutez Le Panier de Sous à l'écran d'accueil, puis ouvrez-le depuis son icône.",
     "notif_types_hint": "Vos choix valent sur tous vos appareils.",
