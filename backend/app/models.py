@@ -263,6 +263,7 @@ class BankTransaction(Base):
     def counts_as_spending(self):
         return self.is_expense_booking and not self.outside_budget
 
+    reimbursement_case = Column(JSON(none_as_null=True), nullable=True)
     is_professional = Column(Boolean, nullable=False, default=False, server_default="0")
     # Lignes suivantes du libellé de la banque, quand elles disent quelque chose (motif, détail d'une échéance)
     detail        = Column(String, nullable=True)
@@ -309,6 +310,13 @@ class BankTransaction(Base):
             self.expense_beneficiary_id = other.expense_beneficiary_id
         if self.expense_share is None:
             self.expense_share = other.expense_share
+        if other.reimbursement_case:
+            inherited = other.reimbursement_case
+            current = self.reimbursement_case or {}
+            history = {entry["id"]: entry for entry in inherited.get("history", []) + current.get("history", [])}
+            combined = {**inherited, **current}
+            combined.update(history=list(history.values()), version=max(inherited.get("version", 0), current.get("version", 0)) + 1)
+            self.reimbursement_case = combined
         self.refund_for = self.refund_for or other.refund_for
         db.query(BankTransaction).filter_by(refund_for=other.saltedge_id).update(
             {BankTransaction.refund_for: self.saltedge_id}, synchronize_session=False)

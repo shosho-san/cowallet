@@ -178,6 +178,9 @@ export const api = {
                                           .then(r => { invalidate('months', 'month:*', 'stats') ; return r }),
   categorizeMonth: mid => request(`/bank/months/${mid}/categorize`, { method: 'POST' })
     .then(r => { invalidate('month:*'); return r }),
+  reimbursementCase: id => request('/reimbursements/cases/' + id),
+  saveReimbursementCase: (id, fields) => request('/reimbursements/cases/' + id, { method: 'PATCH', body: JSON.stringify(fields) }),
+  recordCaseFollowUp: (id, fields) => request('/reimbursements/cases/' + id + '/follow-ups', { method: 'POST', body: JSON.stringify(fields) }),
   reimbursements: id => request('/reimbursements/months/' + id),
   repaymentHistory: month => request('/reimbursements/history?month=' + encodeURIComponent(month)),
   repaymentCandidates: id => request('/reimbursements/payments/' + id + '/candidates'),

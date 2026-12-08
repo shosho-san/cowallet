@@ -11,7 +11,7 @@ vi.mock('../src/api', () => ({ api: {
     first: 1, second: 2, members: { 1: 'Shosho', 2: 'Marcy' },
     outstanding: [
       { id: 10, month_id: 8, label: 'Taxi', date: '2026-11-02', payer: 1, remaining: 2400 },
-      { id: 12, month_id: 7, label: 'Train', date: '2026-10-30', payer: 2, remaining: 5500 },
+      { id: 12, month_id: 7, label: 'Train', date: '2026-10-30', payer: 2, remaining: 5500, company: 'Entreprise test', next_follow_up: '2020-01-01' },
       { id: 14, month_id: 8, label: 'Loyer', date: '2026-11-02', joint: true, remaining: 3000 },
     ],
     purchases: [{ id: 13, month_id: 8, label: 'Courses', date: '2026-11-01', payer: 1, remaining: 1800 }],
@@ -39,9 +39,10 @@ it.each([[1, 'Taxi', 'Train'], [2, 'Train', 'Taxi']])('ouvre par défaut la fich
   expect(screen.getByText(shown)).toBeInTheDocument()
   expect(screen.queryByText(hidden)).toBeNull()
   fireEvent.change(select, { target: { value: '2' } })
+  expect(screen.getByRole('heading', { name: 'Relances à faire' })).toBeInTheDocument()
   const link = screen.getByRole('link', { name: /Train/ })
   expect(within(link).getByText('55,00 €')).toBeInTheDocument()
-  expect(link).toHaveAttribute('href', '/months/7?tab=transactions&transaction=12')
+  expect(link).toHaveAttribute('href', '/months/8?tab=pending&recipient=2&case=12')
   fireEvent.change(select, { target: { value: 'joint' } })
   expect(screen.getByText('Loyer')).toBeInTheDocument()
   expect(screen.queryByText('Train')).toBeNull()

@@ -15,6 +15,7 @@ import TransferButton from '../components/month/TransferButton'
 import MonthHeader from '../components/month/MonthHeader'
 import MonthTabs from '../components/month/MonthTabs'
 import ChargesTab from '../components/month/ChargesTab'
+const ReimbursementCase = lazy(() => import('../components/month/ReimbursementCase'))
 const ReimbursementsTab = lazy(() => import('../components/month/ReimbursementsTab'))
 const TransactionsTab = lazy(() => import('../components/month/TransactionsTab'))
 import ChargeOptionsSheet from '../components/month/ChargeOptionsSheet'
@@ -234,7 +235,11 @@ function MonthDetail({ id }) {
 
           {/* Onglets */}
           {activeTab === 'overview' && <MonthOverview key={month.id} month={month} />}
-          {activeTab === 'pending' && <PendingReimbursements monthId={month.id} />}
+          {activeTab === 'pending' && (searchParams.has('case') ? (
+            <Suspense fallback={<p role="status">…</p>}>
+              <ReimbursementCase key={searchParams.get('case')} caseId={searchParams.get('case')} monthId={month.id} />
+            </Suspense>
+          ) : <PendingReimbursements monthId={month.id} />)}
           {activeTab !== 'overview' && activeTab !== 'pending' && <MonthTabs activeTab={activeTab} setActiveTab={setActiveTab} uncategorized={uncategorized} />}
 
           {activeTab === 'reimbursements' && <Suspense fallback={<p role="status">…</p>}>

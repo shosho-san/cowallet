@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
 import { useAuth } from '../../context/AuthContext'
 import { useFmt } from '../../hooks/useFmt'
+import { todayInParis } from './followUpDate'
 import { dayLabel, transactionListLabel } from './transactions'
 
 function recipient(row) {
@@ -36,6 +37,10 @@ export default function PendingReimbursements({ monthId, compact = false }) {
   const requested = compact ? null : params.get('recipient')
   const selected = names.has(requested) ? requested : String(user?.userId ?? report?.first)
   const advances = external.filter(row => recipient(row) === selected)
+  const today = todayInParis()
+  const isDue = row => row.next_follow_up && row.next_follow_up <= today
+  const due = advances.filter(isDue).sort((a, b) => a.next_follow_up.localeCompare(b.next_follow_up))
+  const other = advances.filter(row => !isDue(row))
   const total = fmt(advances.reduce((sum, row) => sum + row.remaining, 0) / 100)
   const status = report === null
     ? <button className="hit underline" onClick={() => setAttempt(n => n + 1)}>{t('months.btn_retry')}</button>
@@ -47,6 +52,7 @@ export default function PendingReimbursements({ monthId, compact = false }) {
         <small>{names.has(selected) ? t('dashboard.dueTo', { name: names.get(selected) }) : t('dashboard.openSheet')}</small></span>
       <strong className="shrink-0 tabular-nums">{report && total} →</strong>
     </Link>
+    {due.length > 0 && <p className="text-sm font-semibold">{t('caseFile.dueCount', { count: due.length })}</p>}
     {!report && status}
   </section>
 
@@ -64,17 +70,21 @@ export default function PendingReimbursements({ monthId, compact = false }) {
         </select>
       </label>
       <div className="cw-feature"><h2>{t('dashboard.totalDue')}</h2><p className="cw-number">{total}</p></div>
-      {advances.length ? <section className="cw-disclosure space-y-1 py-2">
-        <h2 className="font-semibold">{t('dashboard.external')}</h2>
-        {advances.map(row => (
-          <Link key={row.id} className="cw-ledger" to={`/months/${row.month_id}?tab=transactions&transaction=${row.id}`}>
-            <span className="min-w-0"><strong className="block break-words">
-              {transactionListLabel({ description: row.label }) || t('month_detail.missing_merchant')}
-            </strong><small>{[dayLabel(row.date, i18n.language, t('month_detail.missing_date')), row.account].filter(Boolean).join(' · ')}</small></span>
-            <strong className="shrink-0 tabular-nums">{fmt(row.remaining / 100)}</strong>
-          </Link>
-        ))}
-      </section> : <p>{t('dashboard.empty')}</p>}
+      {[[t('caseFile.due'), due], [t('dashboard.external'), other]].map(([heading, rows]) => rows.length > 0 &&
+        <section key={heading} className="cw-disclosure space-y-1 py-2">
+          <h2 className="font-semibold">{heading}</h2>
+          {rows.map(row => (
+            <Link key={row.id} className="cw-ledger" to={`/months/${monthId}?tab=pending&recipient=${selected}&case=${row.id}`}>
+              <span className="min-w-0"><strong className="block break-words">
+                {transactionListLabel({ description: row.label }) || t('month_detail.missing_merchant')}
+              </strong><small>{[row.company, dayLabel(row.date, i18n.language, t('month_detail.missing_date')), row.account].filter(Boolean).join(' · ')}</small>
+                {row.next_follow_up && <small className="block">{t('caseFile.next')} · {dayLabel(row.next_follow_up, i18n.language, '—')}</small>}
+              </span>
+              <strong className="shrink-0 tabular-nums">{fmt(row.remaining / 100)}</strong>
+            </Link>
+          ))}
+        </section>)}
+      {!advances.length && <p>{t('dashboard.empty')}</p>}
     </> : status}
   </section>
 }

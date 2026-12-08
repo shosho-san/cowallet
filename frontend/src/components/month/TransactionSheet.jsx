@@ -289,6 +289,8 @@ export default function TransactionSheet({ tx, monthId, categories, onRefundLink
               className="w-5 h-5 accent-violet-600" />
             <span>{t('dashboard.label')}{professional && <small className="block">{t('dashboard.hint')}</small>}</span>
           </label>}
+        {tx.is_professional && tx.amount > 0 && !tx.transfer && monthId && !Object.keys(edits).length &&
+          <Link className="hit text-sm underline" to={`/months/${monthId}?tab=pending&case=${tx.id}`}>{t('caseFile.open')}</Link>}
         {tx.amount < 0 && role === 'expense' && (
           <label className="flex items-center gap-3 min-h-11 text-sm font-medium">
             <input type="checkbox" checked={refund} onChange={e => setRefund(e.target.checked)} />

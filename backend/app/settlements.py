@@ -102,7 +102,9 @@ class Ledger:
                                            gross=cents(tx.amount), percent=percent, category=parent.category if parent else tx.category, beneficiary=beneficiary,
                                            bank_display_name=source["bank_display_name"]))
             if tx.is_professional and tx.amount > 0 and not tx.transfer_id and not tx.paypal_purchase_id and unit == group.currency:
-                self.reimbursable.append(dict(id=tx.id, key=tx.saltedge_id, label=alias or tx.description,
+                case = tx.reimbursement_case or {}
+                self.reimbursable.append(dict(company=case.get("company"), next_follow_up=case.get("next_follow_up"),
+                                              id=tx.id, key=tx.saltedge_id, label=alias or tx.description,
                                               date=tx.date, month_id=tx.month_id, period=month_key(tx.month),
                                               account=source["bank_display_name"] or tx.account_name,
                                               payer=payer, owner=self.members.get(payer), joint=joint, gross=cents(tx.amount)))
@@ -134,7 +136,7 @@ class Ledger:
     def as_of(self, period="9999-12"):
         return snapshot(self.purchases, self.refunds, self.payments, period, self.group.user1_id)
 
-    def outstanding(self, through="9999-12", exclude_credit=None):
+    def outstanding(self, through="9999-12", exclude_credit=None, *, include_settled=False):
         received = {}
         for key, credit_id, period, amount in self.receipts:
             if credit_id != exclude_credit and period <= through:
@@ -142,8 +144,8 @@ class Ledger:
         result = []
         for purchase in self.reimbursable:
             remaining = purchase["gross"] - received.get(purchase["key"], 0)
-            if purchase["period"] <= through and remaining > 0:
-                result.append(dict(purchase, remaining=remaining))
+            if purchase["period"] <= through and (include_settled or remaining > 0):
+                result.append(dict(purchase, remaining=max(0, remaining)))
         return sorted(result, key=lambda p: (p["date"], p["id"]))
 
     def metadata(self):
@@ -178,12 +180,19 @@ class Ledger:
         by_payer = {uid: sum(p["claim"] for p in closing["purchases"] if p["payer"] == uid)
                          - sum(p["claim"] for p in opening["purchases"] if p["payer"] == uid)
                     for uid in self.members}
+        outstanding = self.outstanding(period)
+        # Historical balances still include advances that were repaid in a later month.
+        if any(row["next_follow_up"] for row in outstanding):
+            still_open = {row["id"] for row in self.outstanding()}
+            for row in outstanding:
+                if row["id"] not in still_open:
+                    row["next_follow_up"] = None
         return dict(claims_by_payer=by_payer, currency=self.group.currency, members=self.members, first=self.group.user1_id,
                     second=self.group.user2_id, opening=opening["balance"], balance=closing["balance"],
                     global_balance=self.as_of()["balance"],
                     advances=[a-b for a,b in zip(closing["advances"], opening["advances"])],
                     shares=[a-b for a,b in zip(closing["shares"], opening["shares"])],
-                    outstanding=self.outstanding(period),
+                    outstanding=outstanding,
                     purchases=[p for p in closing["purchases"] if p["period"] == period],
                     refunds=[r for r in self.refunds if r["period"] == period],
                     payments=payments, transfers=transfers)
