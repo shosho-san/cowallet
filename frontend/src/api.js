@@ -188,6 +188,10 @@ export const api = {
   voidRepayment: id => request('/reimbursements/payments/' + id, { method: 'DELETE' }),
   refundCandidates: id => request('/reimbursements/refunds/' + id + '/candidates'),
   linkRefund: (id, transaction_id) => request('/reimbursements/refunds/' + id, { method: 'PUT', body: JSON.stringify({ transaction_id }) }),
+  previewSplit: (id, percent) => request(`/reimbursements/expenses/${id}/split-preview?percent=${percent}`),
+  saveSplit: (id, percent, expected_balance) => request(`/reimbursements/expenses/${id}/split`, {
+    method: 'PUT', body: JSON.stringify({ percent, expected_balance }),
+  }).then(value => { invalidate('months', 'month:*', 'stats'); return value }),
   classifyExpenses: (ids, expense_type) => request('/reimbursements/expenses', { method: 'PATCH', body: JSON.stringify({ ids, expense_type }) }),
   importRecurringRules: data => request('/bank/recurring-rules/import', { method: 'POST', body: JSON.stringify(data) })
     .then(r => { invalidate('months', 'month:*', 'stats'); return r }),

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import PaypalPlan from './PaypalPlan'
 import RefundPurchase from './RefundPurchase'
 import ManualAssociation from './ManualAssociation'
@@ -44,7 +45,7 @@ function PaypalRepair({ tx, onComplete, t }) {
 // Une transaction touchée : une note libre (à quoi correspond un prélèvement PayPal), sa catégorie en gros boutons,
 // et sa suppression rangée ici plutôt que sur chaque ligne. La note s'enregistre en fermant la fenêtre ou en
 // choisissant une catégorie, sans bouton à part.
-export default function TransactionSheet({ tx, categories, onRefundLinked, onCompletePaypal, onManualLink, onMatchPaypal, onMatchTransfer, onSave, onDelete, onClose, t }) {
+export default function TransactionSheet({ tx, monthId, categories, onRefundLinked, onCompletePaypal, onManualLink, onMatchPaypal, onMatchTransfer, onSave, onDelete, onClose, t }) {
   const fmt = useFmt()
   const { config, user } = useAuth()
   const { i18n } = useTranslation()
@@ -185,6 +186,8 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
                     onClick={() => { setChoice(String(id)); if (id !== 'shared') setShare('') }}>{name}</button>)}
             </div>
           </fieldset>
+          {tx.eligible && monthId && !Object.keys(edits).length && <Link className="hit underline text-sm"
+            to={`/months/${monthId}?tab=reimbursements&split=${tx.id}`}>{t('split.open')}</Link>}
           {shareMessage && <p className="font-semibold" aria-live="polite">{shareMessage}</p>}
           {shared && tx.eligible && <details className="cw-disclosure compact"><summary>{t('design.adjustShare')} · {share === '' ? tx.month_share : share}% / {100 - Number(share === '' ? tx.month_share : share)}%</summary>
             <label className="block text-sm">{t('repay.percent', { name: tx.user1_name })}

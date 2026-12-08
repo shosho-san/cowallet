@@ -1,4 +1,21 @@
 {
+  "split": {
+    "edit": "Modifier la répartition",
+    "open": "À deux · Modifier la répartition",
+    "operation": "Opération à partager",
+    "choose": "Choisir une opération",
+    "paidBy": "{{name}} a payé {{amount}}.",
+    "percent": "Part de {{name}} (%)",
+    "claim": "Part à rembourser par {{name}} : {{amount}}",
+    "after": "Solde du mois après validation : {{balance}}",
+    "save": "Enregistrer la répartition",
+    "advancedFor": "Part de {{debtor}} avancée par {{payer}} : {{amount}}",
+    "clearFilter": "Achats avancés par {{name}} · Effacer le filtre",
+    "purchasePrice": "Prix total de l’achat : {{amount}}",
+    "bookedPart": "Échéance {{number}} enregistrée : {{amount}}",
+    "noClaim": "Aucun remboursement calculé pour cette échéance.",
+    "creditDetail": "Détail des sommes reçues par catégorie"
+  },
   "net": {
     "contribution": "Versement de {{name}} au compte commun",
     "contributionPaid": "Reçu sur le compte commun : {{paid}} sur {{planned}} prévus.",

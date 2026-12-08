@@ -12,6 +12,7 @@ export default function PaypalPlan({ tx, disabled, onChanged, t }) {
   const [error, setError] = useState(false)
   const plan = tx.paypal_plan
   if (!plan) return null
+  const shares = tx.instalment_shares || (tx.instalment_share ? [tx.instalment_share] : [])
   const destination = row => `/months/${row.month_id}?tab=transactions&transaction=${row.id}`
   async function change(loan, purchase) {
     setBusy(true)
@@ -23,8 +24,16 @@ export default function PaypalPlan({ tx, disabled, onChanged, t }) {
   return <section className="space-y-2 rounded-xl border p-3">
     <h3 className="font-semibold">{t('paypalPlan.title')}</h3>
     {plan.purchase && <>
+      <p>{t('split.purchasePrice', { amount: fmt(plan.purchase.amount / 100) })}</p>
       {plan.loan && <Link className="hit underline" to={destination(plan.purchase)}>{plan.purchase.label} · {fmt(plan.purchase.amount / 100)}</Link>}
       <p>{t('paypalPlan.progress', { count: plan.parts.length, remaining: fmt(plan.remaining / 100) })}</p>
+      {(plan.loan ? plan.parts.filter(p => p.id === tx.id) : plan.parts).map(part => {
+        const share = shares.find(item => item.id === part.id)
+        return <div key={part.id} className="text-sm">
+          <p>{t('split.bookedPart', { number: part.slot, amount: fmt(part.amount / 100) })}</p>
+          <p>{share ? t('split.claim', { name: share.debtor, amount: fmt(share.claim / 100) }) : t('split.noClaim')}</p>
+        </div>
+      })}
       <details className="cw-disclosure compact"><summary>{t('paypalPlan.schedule')}</summary>
         <ul className="space-y-2">{plan.parts.map(p => <li key={p.id}>
           <Link className="hit underline" to={destination(p)}>{t('paypalPlan.part', { number: p.slot })} · {day(p.date)} · {fmt(p.amount / 100)}</Link>

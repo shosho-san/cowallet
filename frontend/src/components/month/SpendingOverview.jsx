@@ -22,9 +22,14 @@ export default function SpendingOverview({ month, data, userId, forecast, childr
   const contribution = forecast?.members?.find(member => String(member.id) === scope)
   const mandates = mandateHints(rows)
   let gross = 0, credits = 0, donations = 0
+  const creditCategories = new Map()
   for (const row of rows) {
     gross += Math.max(0, row.spending_cents)
     credits += Math.max(0, -row.spending_cents)
+    if (row.spending_cents < 0) {
+      const name = row.category || t('month_detail.to_categorize_chip')
+      creditCategories.set(name, (creditCategories.get(name) || 0) - row.spending_cents)
+    }
     if (row.spending_reason === 'donation') donations += row.spending_cents
   }
   const visible = detail ? rows.filter(row => !noEffect || !row.spending_cents) : rows.slice(0, 5)
@@ -50,6 +55,9 @@ export default function SpendingOverview({ month, data, userId, forecast, childr
       {donations > 0 && <div className="flex justify-between gap-3 pl-3 text-sm"><dt>{t('net.includingGifts')}</dt><dd>{fmt(donations / 100)}</dd></div>}
       <div className="flex items-start justify-between gap-3"><dt>{t('net.credits')}</dt><dd>{fmt(credits ? -credits / 100 : 0)}</dd></div>
     </dl>
+    {credits > 0 && <details className="cw-disclosure"><summary>{t('split.creditDetail')}</summary>
+      {Array.from(creditCategories, ([name, value]) => <p key={name}>{name} · {fmt(value / 100)}</p>)}
+    </details>}
     {contribution && <section className="cw-disclosure space-y-1">
       <h2 className="font-semibold">{t('net.contribution', { name: contribution.name })}</h2>
       <p>{t('net.contributionPaid', { paid: fmt(contribution.received / 100), planned: fmt(contribution.planned / 100) })}</p>

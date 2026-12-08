@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import SplitEditor from './SplitEditor'
 import AccountTags from './AccountTags'
 import CategoryIcon from '../CategoryIcon'
 import { transactionListLabel } from './transactions'
@@ -23,6 +24,21 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
   const [form, setForm] = useState(null)
   const [choices, setChoices] = useState(null)
   const [history, setHistory] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const [editId, setEditId] = useState(null)
+  const [payerFilter, setPayerFilter] = useState(null)
+  const editor = useRef(null)
+  useEffect(() => {
+    if (params.has('split')) {
+      setEditId(Number(params.get('split')) || 0)
+      const next = new URLSearchParams(params)
+      next.delete('split')
+      setParams(next, { replace: true })
+    }
+  }, [params, setParams])
+  useEffect(() => {
+    if (editId !== null) editor.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [editId])
   const requestId = useRef(null)
   const period = [month.year, String(month.month).padStart(2, '0')].join('-')
   const load = useCallback(async () => {
@@ -91,12 +107,22 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
       {[first, second].filter(Boolean).map((id, i) => <p key={id} className="text-sm">
         <strong>{members[id]}</strong> · {msg('advanced')} {money(advances[i])} · {msg('share')} {money(shares[i])}
       </p>)}
+      {second && data.claims_by_payer && [first, second].filter(Boolean).map(id => <button key={id} type="button"
+        className="block hit underline text-left" aria-pressed={payerFilter === id}
+        onClick={() => setPayerFilter(old => old === id ? null : id)}>
+        {t('split.advancedFor', { payer: members[id], debtor: members[id === first ? second : first], amount: money(data.claims_by_payer[id]) })}
+      </button>)}
       <p>{msg('total')} <strong>{money(advances[0] + advances[1])}</strong></p>
       <p>{msg('claims')} · {direction(advances[0] - shares[0])}</p>
       <p>{msg('payments')} · {money(paidTotal)}</p>
       {data.global_balance !== balance && <p>{msg('global')} · {direction(data.global_balance)}</p>}
     </details>
 
+    {second && <div ref={editor}>
+      {editId === null ? <button className={button} onClick={() => setEditId(0)}>{t('split.edit')}</button> :
+        <SplitEditor key={editId} report={data} initialId={editId} money={money} direction={direction}
+          onClose={() => setEditId(null)} onSaved={async () => { await load(); setEditId(null) }} />}
+    </div>}
     {second && <fieldset disabled={busy} className="space-y-2 min-w-0">
       <div className="flex flex-wrap gap-2">
         <button className={button} onClick={() => start('manual')}>{msg('record')}</button>
@@ -133,7 +159,8 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
     <div className="rounded-2xl border bg-white p-4">
       <h3 className="font-bold">{msg('purchases')}</h3>
       {data.purchases.length === 0 && <p className="text-sm text-slate-600">{msg('noPurchases')}</p>}
-      {data.purchases.map(p => <Link key={p.id} to={'/months/' + p.month_id + '?tab=transactions&transaction=' + p.id}
+      {payerFilter && <button className={button} onClick={() => setPayerFilter(null)}>{t('split.clearFilter', { name: members[payerFilter] })}</button>}
+      {data.purchases.filter(p => !payerFilter || p.payer === payerFilter).map(p => <div key={p.id}><Link to={'/months/' + p.month_id + '?tab=transactions&transaction=' + p.id}
         className="block py-2 border-b last:border-0 text-sm break-words">
         <span className="flex flex-wrap items-baseline justify-between gap-x-2">
           <strong className="min-w-0">{transactionListLabel({ description: p.label }) || t('month_detail.missing_merchant')}</strong>
@@ -149,7 +176,9 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
         </span>
         <span className="text-slate-600">{p.date} · {p.percent}/{100-p.percent} · {msg('left')} {money(p.remaining)}</span>
         {p.offset > 0 && <span className="block text-xs text-slate-600">{msg('offset')} · {money(p.offset)}</span>}
-      </Link>)}
+      </Link>
+        {data.editable?.some(item => item.id === p.id) && <button className="hit underline text-sm" onClick={() => setEditId(p.id)}>{t('split.edit')}</button>}
+      </div>)}
       {data.refunds.map(r => <p key={r.id} className="text-sm">{msg('merchantRefund')} · −{money(r.cents)}</p>)}
     </div>
 

@@ -28,7 +28,7 @@ def dates_match(first, second):
 
 
 class Ledger:
-    def __init__(self, db, group, *, month_id=None, transaction_id=None, all_rows=False, bank_names=None):
+    def __init__(self, db, group, *, month_id=None, transaction_id=None, all_rows=False, bank_names=None, split_preview=None):
         self.group = group
         self.members = {u.id: u.get_display_name() for u in (group.user1, group.user2) if u}
         assigned = {o.provider_key: o.user_id for o in db.query(models.BankOwner).filter_by(group_id=group.id)
@@ -91,6 +91,8 @@ class Ledger:
                     percent = 100 if beneficiary == group.user1_id else 0
                 alias = aliases.get(merchant_aliases.identity(parent)) or parent.description
                 eligible = bool(payer and group.user2_id and unit == group.currency and is_purchase(parent))
+            if split_preview and (parent or tx).id == split_preview[0]:
+                kind, percent, beneficiary = "shared", split_preview[1], None
             if eligible and not tx.paypal_installments and (kind == "shared" or (beneficiary is not None and beneficiary != payer)):
                 self.purchases.append(dict(id=tx.id, key=tx.saltedge_id, date=tx.date, month_id=tx.month_id,
                                            period=month_key(tx.month), label=alias or tx.description, payer=payer,
@@ -126,6 +128,13 @@ class Ledger:
     def metadata(self):
         for p in self.as_of()["purchases"]:
             self.info[p["id"]].update({k: p[k] for k in ("state", "claim", "remaining", "offset", "paid")})
+            row = self.rows[p["id"]]
+            if row.paypal_purchase_id:
+                other = self.group.user2_id if p["payer"] == self.group.user1_id else self.group.user1_id
+                part = dict(id=row.id, debtor=self.members[other], claim=p["claim"])
+                self.info[row.id]["instalment_share"] = part
+                if row.paypal_purchase_id in self.info:
+                    self.info[row.paypal_purchase_id].setdefault("instalment_shares", []).append(part)
         return self.info
 
     def report(self, month):
@@ -145,7 +154,10 @@ class Ledger:
                         and all(p[k] == t[k] for k in ("debtor", "recipient", "currency", "cents"))
                         and dates_match(p["date"], t["date"])]
             transfers.append(dict(t, possible_payments=existing))
-        return dict(currency=self.group.currency, members=self.members, first=self.group.user1_id,
+        by_payer = {uid: sum(p["claim"] for p in closing["purchases"] if p["payer"] == uid)
+                         - sum(p["claim"] for p in opening["purchases"] if p["payer"] == uid)
+                    for uid in self.members}
+        return dict(claims_by_payer=by_payer, currency=self.group.currency, members=self.members, first=self.group.user1_id,
                     second=self.group.user2_id, opening=opening["balance"], balance=closing["balance"],
                     global_balance=self.as_of()["balance"],
                     advances=[a-b for a,b in zip(closing["advances"], opening["advances"])],

@@ -1,4 +1,21 @@
 {
+  "split": {
+    "edit": "Edit split",
+    "open": "Together · Edit split",
+    "operation": "Purchase to split",
+    "choose": "Choose a purchase",
+    "paidBy": "{{name}} paid {{amount}}.",
+    "percent": "Share for {{name}} (%)",
+    "claim": "Share owed by {{name}}: {{amount}}",
+    "after": "Month-end balance after saving: {{balance}}",
+    "save": "Save split",
+    "advancedFor": "{{debtor}}’s share paid by {{payer}}: {{amount}}",
+    "clearFilter": "Purchases paid by {{name}} · Clear filter",
+    "purchasePrice": "Full purchase price: {{amount}}",
+    "bookedPart": "Recorded instalment {{number}}: {{amount}}",
+    "noClaim": "No reimbursement calculated for this instalment.",
+    "creditDetail": "Money received by category"
+  },
   "net": {
     "contribution": "{{name}}’s joint account contribution",
     "contributionPaid": "Received in the joint account: {{paid}} of {{planned}} planned.",

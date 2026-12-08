@@ -2,7 +2,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -87,7 +87,55 @@ def monthly(month_id: int, db: DB, group: Household):
     month = db.query(models.Month).filter_by(id=month_id, group_id=group.id).first()
     if month is None:
         raise HTTPException(404, "Month not found")
-    return Ledger(db, group).report(month)
+    ledger = Ledger(db, group, month_id=month_id)
+    report = ledger.report(month)
+    report["editable"] = [
+        dict(id=row.id, label=info["merchant_alias"] or row.description, payer=info["payer_id"],
+             date=row.date, gross=cents(row.amount), percent=row.expense_share if row.expense_share is not None else month.user1_share)
+        for row in sorted(month.bank_transactions, key=lambda tx: (tx.date, tx.id), reverse=True)
+        if (info := ledger.info[row.id])["eligible"] and not row.paypal_purchase_id
+    ]
+    return report
+
+
+class SplitChoice(BaseModel):
+    percent: Percent
+    expected_balance: int
+
+
+def split_purchase(db, group, tx_id):
+    ledger = Ledger(db, group, transaction_id=tx_id)
+    row = ledger.rows.get(tx_id)
+    if row is None:
+        raise HTTPException(404, "Purchase not found")
+    if row.paypal_purchase_id or not ledger.info[tx_id]["eligible"]:
+        raise HTTPException(422, "Choose an eligible purchase on a personal account")
+    return row
+
+
+def projected_split(db, group, row, percent):
+    tx_id = row.id
+    preview = Ledger(db, group, transaction_id=tx_id, split_preview=(tx_id, percent))
+    result = preview.as_of(month_key(row.month))
+    claim = sum(p["claim"] for p in result["purchases"]
+                if p["id"] == tx_id or p["financed_purchase"] == row.saltedge_id)
+    return {"balance": result["balance"], "claim": claim}
+
+
+@router.get("/expenses/{tx_id}/split-preview")
+def preview_split(tx_id: int, percent: Annotated[int, Query(ge=0, le=100)], db: DB, group: Household):
+    return projected_split(db, group, split_purchase(db, group, tx_id), percent)
+
+
+@router.put("/expenses/{tx_id}/split")
+def save_split(tx_id: int, body: SplitChoice, db: DB, group: Household, actor: Actor):
+    lock(db, group)
+    row = split_purchase(db, group, tx_id)
+    if projected_split(db, group, row, body.percent)["balance"] != body.expected_balance:
+        raise HTTPException(409, "Balance changed; refresh the preview")
+    edit(db, group, actor, row, {"expense_type": "shared", "expense_share": body.percent})
+    db.commit()
+    return {"updated": row.id}
 
 
 @router.get("/balance")
