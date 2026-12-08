@@ -40,3 +40,14 @@ def test_scoped_spending_uses_account_owner_and_signed_amounts(client, db):
         assert rows[label]["spending_cents"] == 0
     assert sum(r["spending_cents"] for r in rows.values()) == 83800
     assert client.get("/api/months/999999/spending", headers=headers(token)).status_code == 404
+
+    breakdown_url = f"/api/bank/months/{month.id}/budget-vs-actual"
+    breakdown = client.get(breakdown_url, headers=headers(partner_token)).json()["category_spending"]
+    assert [member["id"] for member in breakdown["members"]] == [group.user1_id, group.user2_id]
+    first, second = str(group.user1_id), str(group.user2_id)
+    amounts = {row["category"]: row["amounts"] for row in breakdown["rows"]}
+    assert amounts == {
+        "Shopping": {first: 10000}, "Santé": {second: -1500}, "Dons et aides": {second: 4000},
+        "Logement": {"joint": 70000}, None: {"unassigned": 1300},
+    }
+    assert breakdown["totals"] == {first: 10000, second: 2500, "joint": 70000, "unassigned": 1300}

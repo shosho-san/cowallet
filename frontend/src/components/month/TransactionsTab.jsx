@@ -170,7 +170,6 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
     finally { setApplying(false) }
   }
   const visibleSelected = selection && shown.filter(tx => selection.includes(tx.id))
-  const catRow   = cat ? bva?.rows.find(r => r.category === cat) : null
   const catTotal = Math.round(sumExpenses(shown) * 100) / 100
   const catColor = cat ? (categoriesMap.get(cat)?.color ?? '#94a3b8') : null
   // Regroupées par jour, le plus récent en premier (la liste arrive déjà triée)
@@ -180,7 +179,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
     if (last && last.date === txDay(tx)) last.txs.push(tx)
     else days.push({ date: txDay(tx), txs: [tx] })
   }
-  const gap = bva ? Math.round((bva.total_actual - bva.total_budget) * 100) / 100 : 0
+  const spending = bva?.category_spending
 
   return (
     <div className="space-y-3">
@@ -190,15 +189,15 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         <Link className="hit text-sm underline" to={'/search' + (query ? '?q=' + encodeURIComponent(query) : '')}>{t('design.searchAll')} →</Link>
       </div>
       <JointForecast monthId={monthId} value={bva?.joint_forecast} />
-      {/* Prévu vs réel par catégorie : replié sur une ligne, déplié à la demande */}
-      {bva && (bva.rows.length > 0 || bva.uncategorized > 0) && (
+      {/* Dépenses nettes par catégorie et titulaire du compte */}
+      {Boolean(spending?.rows.length) && (
         showBva ? (
           <div className="space-y-2">
             <button onClick={() => setShowBva(false)} className="w-full flex items-center justify-between px-1 text-sm font-semibold text-violet-700">
               {t('month_detail.hide_by_category')}
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.4} stroke="currentColor" className="w-4 h-4" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 15l6-6 6 6" /></svg>
             </button>
-            <BudgetVsActualCard bva={bva} selected={cat}
+            <BudgetVsActualCard spending={spending} selected={cat}
               onSelect={name => { setFilter('all'); selectCat(name === cat ? null : name); setShowBva(false) }}
               onSelectTodo={() => { setFilter('todo'); selectCat(null); setShowBva(false) }} />
           </div>
@@ -206,9 +205,8 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
           <button onClick={() => setShowBva(true)} className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 flex items-center gap-3 text-left active:bg-slate-50 transition">
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-semibold text-slate-800">{t('month_detail.by_category')}</span>
-              <span className="block text-xs text-slate-500 tabular-nums">{t('joint.categoryBudget', { actual: fmt(bva.total_actual), planned: fmt(bva.total_budget) })}</span>
+              <span className="block text-xs text-slate-500 tabular-nums">{t('month_detail.actual_estimated_short', { amount: fmt(Object.values(spending.totals).reduce((sum, value) => sum + value, 0) / 100) })}</span>
             </span>
-            {bva.total_budget > 0 && gap !== 0 && <span className={`text-sm font-bold tabular-nums ${gap > 0 ? 'text-red-600' : 'text-emerald-700'}`}>{gap > 0 ? '+' : '−'}{fmt(Math.abs(gap))}</span>}
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" /></svg>
           </button>
         )
@@ -284,14 +282,12 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         {['shared', 'personal'].map(k => <button key={k} className="min-h-11 rounded-xl bg-violet-50 px-3 disabled:opacity-50"
           disabled={!visibleSelected.length} onClick={() => classify(k)}>{t('repay.mark_' + k)} ({visibleSelected.length})</button>)}
       </fieldset>}
-      {/* Catégorie filtrée : combien, et où on en est par rapport au prévu */}
+      {/* Total des opérations affichées pour la catégorie */}
       {cat && transactions.length > 0 && (
         <p className="px-1 text-sm text-slate-600 tabular-nums">
           {t('month_detail.cat_count', { count: shown.length })}
           {' · '}
-          <span className={`font-bold ${catRow && catRow.budget > 0 && catTotal > catRow.budget ? 'text-red-600' : 'text-slate-800'}`}>{fmt(catTotal)}</span>
-          {' '}
-          {catRow && catRow.budget > 0 ? t('month_detail.cat_planned', { planned: fmt(catRow.budget) }) : t('month_detail.cat_unplanned')}
+          <strong>{fmt(catTotal)}</strong>
         </p>
       )}
 

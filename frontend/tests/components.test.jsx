@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import i18n from '../src/i18n/i18n'
 import TransferButton from '../src/components/month/TransferButton'
 import SpentStrip from '../src/components/month/SpentStrip'
@@ -92,20 +92,36 @@ describe('SpentStrip', () => {
 })
 
 describe('BudgetVsActualCard', () => {
-  it("rien à montrer sans catégorie ni transaction à classer", () => {
-    const { container } = render(<BudgetVsActualCard bva={{ rows: [], uncategorized: 0, total_actual: 0, total_budget: 0 }} />)
+  it('reste vide sans catégorie', () => {
+    const { container } = render(<BudgetVsActualCard spending={{ rows: [] }} />)
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('une ligne par catégorie, la ligne « Sans catégorie » et le total', () => {
-    render(<BudgetVsActualCard bva={{
-      rows: [{ category: 'Courses', icon: '🛒', color: '#10b981', actual: 180, budget: 200, delta: -20 }],
-      uncategorized: 30, uncategorized_count: 2, total_actual: 210, total_budget: 200,
-    }} />)
-    expect(screen.getByText('Courses')).toBeInTheDocument()
-    expect(screen.getByText('-20,00 €')).toHaveClass('text-emerald-500')
-    expect(screen.getByText('2 transactions à classer')).toBeInTheDocument()
-    expect(screen.getByText('+10,00 €')).toHaveClass('text-red-600')
+  it('compare les deux titulaires et filtre les opérations au toucher', () => {
+    const onSelect = vi.fn()
+    const onSelectTodo = vi.fn()
+    render(<BudgetVsActualCard spending={{
+      members: [{ id: 8, name: 'Shosho' }, { id: 3, name: 'Marcy' }],
+      rows: [
+        { category: 'Courses', amounts: { 8: 3000, 3: 1000, joint: 400 } },
+        { category: null, amounts: { 3: -512, unassigned: 125 } },
+      ],
+      totals: { 8: 3000, 3: 488, joint: 400, unassigned: 125 },
+    }} onSelect={onSelect} onSelectTodo={onSelectTodo} />)
+    const courses = screen.getByRole('button', { name: /Courses/ })
+    expect(courses).toHaveTextContent(/Shosho.*30,00.*Marcy.*10,00/)
+    expect(within(courses).getByText(/Compte commun/)).toHaveTextContent('4,00 €')
+    const segments = courses.querySelectorAll('[aria-hidden="true"] > span')
+    expect(segments[0]).toHaveClass('bg-red-600')
+    expect(segments[0].style.flexGrow).toBe('3000')
+    expect(segments[1]).toHaveClass('bg-blue-600')
+    expect(segments[1].style.flexGrow).toBe('1000')
+    const other = screen.getByRole('button', { name: /Sans catégorie/ })
+    expect(other).toHaveTextContent('-5,12 €')
+    fireEvent.click(courses)
+    fireEvent.click(other)
+    expect(onSelect).toHaveBeenCalledWith('Courses')
+    expect(onSelectTodo).toHaveBeenCalledOnce()
   })
 })
 
