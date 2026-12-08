@@ -104,18 +104,24 @@ describe('BudgetVsActualCard', () => {
       members: [{ id: 8, name: 'Shosho' }, { id: 3, name: 'Marcy' }],
       rows: [
         { category: 'Courses', amounts: { 8: 3000, 3: 1000, joint: 400 } },
+        { category: 'Logement', amounts: { joint: 70000 } },
         { category: null, amounts: { 3: -512, unassigned: 125 } },
       ],
-      totals: { 8: 3000, 3: 488, joint: 400, unassigned: 125 },
+      totals: { 8: 3000, 3: 488, joint: 70400, unassigned: 125 },
     }} onSelect={onSelect} onSelectTodo={onSelectTodo} />)
     const courses = screen.getByRole('button', { name: /Courses/ })
-    expect(courses).toHaveTextContent(/Shosho.*30,00.*Marcy.*10,00/)
-    expect(within(courses).getByText(/Compte commun/)).toHaveTextContent('4,00 €')
+    expect(courses).toHaveTextContent(/Shosho.*30,00.*Compte commun.*4,00.*Marcy.*10,00/)
     const segments = courses.querySelectorAll('[aria-hidden="true"] > span')
     expect(segments[0]).toHaveClass('bg-red-600')
     expect(segments[0].style.flexGrow).toBe('3000')
-    expect(segments[1]).toHaveClass('bg-blue-600')
-    expect(segments[1].style.flexGrow).toBe('1000')
+    expect(segments[1]).toHaveClass('bg-slate-500')
+    expect(segments[1].style.flexGrow).toBe('400')
+    expect(segments[2]).toHaveClass('bg-blue-600')
+    expect(segments[2].style.flexGrow).toBe('1000')
+    const rent = screen.getByRole('button', { name: /Logement/ })
+    const rentSegments = rent.querySelectorAll('[aria-hidden="true"] > span')
+    expect(Array.from(rentSegments, part => part.style.flexGrow)).toEqual(['0', '70000', '0'])
+    expect(within(screen.getByText('Total').closest('footer')).getByText('704,00 €')).toBeInTheDocument()
     const other = screen.getByRole('button', { name: /Sans catégorie/ })
     expect(other).toHaveTextContent('-5,12 €')
     fireEvent.click(courses)

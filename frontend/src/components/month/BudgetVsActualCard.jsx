@@ -4,26 +4,30 @@ import { useFmt } from '../../hooks/useFmt'
 function MemberAmounts({ members, amounts, bar = false }) {
   const { t } = useTranslation()
   const fmt = useFmt()
+  const [first, second] = members
+  const parts = [
+    first && { ...first, labelStyle: 'text-left text-red-700', barStyle: 'bg-red-600' },
+    { id: 'joint', name: t('net.joint'), labelStyle: 'col-start-2 text-center text-slate-700', barStyle: 'bg-slate-500' },
+    second && { ...second, labelStyle: 'col-start-3 text-right text-blue-700', barStyle: 'bg-blue-600' },
+  ].filter(Boolean)
   return <>
-    <span className="grid grid-cols-2 gap-3 text-xs tabular-nums">
-      {members.map(({ id, name }, index) => (
-        <span key={id} className={index === 0 ? 'text-left text-red-700' : 'text-right text-blue-700'}>
+    <span className="grid grid-cols-3 items-end gap-1 text-xs tabular-nums">
+      {parts.map(({ id, name, labelStyle }) => (
+        <span key={id} className={labelStyle}>
           <span className="block break-words">{name}</span>
-          <strong className="block text-sm">{fmt((amounts[id] || 0) / 100)}</strong>
+          <strong className="block break-words text-sm">{fmt((amounts[id] || 0) / 100)}</strong>
         </span>
       ))}
     </span>
     {bar && <span aria-hidden="true" className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-slate-100">
-      {members.map(({ id }, index) => (
-        <span key={id} className={index === 0 ? 'bg-red-600' : 'bg-blue-600'}
+      {parts.map(({ id, barStyle }) => (
+        <span key={id} className={barStyle}
           style={{ flexGrow: Math.max(0, amounts[id] || 0), flexBasis: 0 }} />
       ))}
     </span>}
-    {['joint', 'unassigned'].map(scope => amounts[scope] ? (
-      <span key={scope} className="mt-1 block text-xs text-slate-600">
-        {t('net.' + scope)} · {fmt(amounts[scope] / 100)}
-      </span>
-    ) : null)}
+    {Boolean(amounts.unassigned) && <span className="mt-1 block text-xs text-slate-600">
+      {t('net.unassigned')} · {fmt(amounts.unassigned / 100)}
+    </span>}
   </>
 }
 
