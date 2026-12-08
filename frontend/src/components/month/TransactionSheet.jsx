@@ -237,7 +237,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
           {tx.purchase_date && tx.purchase_date !== tx.date && <p>{t('month_detail.payment_date')} · {dayLabel(txDay(tx), i18n.language, t('month_detail.missing_date'))}</p>}
           <p className="whitespace-pre-line break-words">{tx.description}</p>{tx.detail && <p>{tx.detail}</p>}
         </details>}
-        <BankDetails sepa={sepa} original={[tx.description, tx.detail].filter(Boolean).join('\n')} details={tx.bank_details} paypal={/^paypal\b/i.test(tx.source_provider || '')} />
+        <BankDetails labelMandate={tx.axa_label_mandate} sepa={sepa} original={[tx.description, tx.detail].filter(Boolean).join('\n')} details={tx.bank_details} paypal={/^paypal\b/i.test(tx.source_provider || '')} />
         {tx.transfer && <section className="space-y-1">
           <p className="font-semibold">{tx.account_name || tx.source_provider} → {tx.transfer.account}</p>
           <p>{tx.transfer.date} · {tx.transfer.description}</p>

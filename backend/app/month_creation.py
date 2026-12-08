@@ -3,7 +3,7 @@ import os
 
 from sqlalchemy.dialects.sqlite import insert
 
-from . import models
+from . import models, planned_payments
 
 MONTH_LABELS = {
     "en": ["", "January", "February", "March", "April", "May", "June",
@@ -37,12 +37,18 @@ def create_if_missing(db, group, year, number, share, *, backfill=False):
         return month
 
     elapsed = 1 if backfill else (year - previous.year) * 12 + number - previous.month
+    # Older sheets can hold an explicitly selected debit from before its bank format was supported.
+    selected = {}
+    if any(c.is_recurring and c.payment_ref and not c.payment_rule for c in previous.charges):
+        selected = planned_payments.resolve(previous)
     for charge in previous.charges:
         fields = dict(month_id=month.id, label=charge.label, category=charge.category,
                       payment_type=charge.payment_type)
         if charge.is_recurring:
-            db.add(models.Charge(**fields, amount=charge.amount, is_recurring=True,
-                                 payment_rule=charge.payment_rule))
+            payment_rule = charge.payment_rule
+            if not payment_rule and charge.id in selected:
+                payment_rule = planned_payments.rule(selected[charge.id])
+            db.add(models.Charge(**fields, amount=charge.amount, is_recurring=True, payment_rule=payment_rule))
         elif charge.installments_left > elapsed:
             amount = charge.installment_amount if charge.installment_amount is not None else charge.amount
             db.add(models.Charge(**fields, amount=amount, installment_amount=charge.installment_amount,

@@ -151,6 +151,7 @@
     "original": "Original bank description"
   },
   "bank_details": {
+    "label_mandate": "Creditor and mandate from the AXA statement text",
     "paypal_title": "PayPal details",
     "complete": "Already imported · add bank details",
     "title": "Bank details",

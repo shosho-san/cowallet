@@ -14,7 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from . import models, enablebanking, bpri_details, bank_categories, paypal_matching, transfer_matching
+from . import axa_details, models, enablebanking, bpri_details, bank_categories, paypal_matching, transfer_matching
 
 logger = logging.getLogger(__name__)
 
@@ -183,7 +183,7 @@ def bank_details(transaction):
     return details
 
 def supports_bank_details(provider):
-    return bpri_details.supported(provider) or paypal_matching.is_wallet(provider) or bool(
+    return axa_details.supported(provider) or bpri_details.supported(provider) or paypal_matching.is_wallet(provider) or bool(
         re.search(r"\b(?:N26|LCL|Cr[eé]dit Lyonnais)\b", provider or "", re.I)
     )
 
@@ -451,7 +451,7 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
                 table.c.month_id == month.id, table.c.saltedge_id == tx["saltedge_id"],
                 table.c.source_user_id == connection.user_id, table.c.source_provider == connection.provider_name,
             )
-            if bpri_details.supported(connection.provider_name):
+            if axa_details.supported(connection.provider_name) or bpri_details.supported(connection.provider_name):
                 merged = func.json_patch(func.coalesce(table.c.bank_details, "{}"), json.dumps(details))
                 db.execute(update.values(bank_details=merged))
             else:
