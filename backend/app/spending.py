@@ -1,4 +1,6 @@
 """Signed impact on monthly net spending, grouped by the account that booked it."""
+from collections import Counter
+
 from . import account_profiles, joint_forecast, mandate_notes, merchant_aliases, models
 from .bank_categories import category_group
 from .settlement_math import cents
@@ -17,6 +19,40 @@ def effect(tx, funding_ids, unit):
     if category_group(tx.category) == "income":
         return ("aid" if tx.category == "Dons et aides" else "income"), 0
     return ("credit" if tx.amount < 0 else "expense"), cents(tx.amount)
+
+
+def by_category(db, group, month, transactions, funding_ids, categories):
+    members = {u.id: u.get_display_name() for u in (group.user1, group.user2) if u}
+    amounts = {charge.category: Counter() for charge in month.charges}
+    totals = Counter()
+
+    def add(category, owner, value):
+        amounts.setdefault(category, Counter())[owner] += value
+        totals[owner] += value
+
+    if transactions:
+        profile = account_profiles.member_profile(db, group)
+        for tx in transactions:
+            _, value = effect(tx, funding_ids, group.currency)
+            if value:
+                account = profile(tx)
+                owner = "joint" if account["is_joint_account"] else account["user_tag"] or "unassigned"
+                add(tx.category or None, owner, value)
+    else:
+        for charge in month.charges:
+            if charge.actual_amount is not None:
+                owner = charge.paid_by if charge.paid_by in members else "unassigned"
+                add(charge.category, owner, cents(charge.actual_amount))
+
+    return {
+        "members": [{"id": uid, "name": name} for uid, name in members.items()],
+        "rows": [
+            {"category": cat, "icon": categories.get(cat, {}).get("icon", "📦"), "amounts": amounts[cat]}
+            for cat in sorted(amounts, key=lambda cat: (cat is None, cat or ""))
+        ],
+        "totals": totals,
+    }
+
 
 def report(db, group, month):
     members = {u.id: u.get_display_name() for u in (group.user1, group.user2) if u}

@@ -458,7 +458,7 @@
     "tx_note": "Note",
     "same_merchant_hint": "Other uncategorised purchases from this merchant will follow the same choice.",
     "confirm_delete_tx": "Confirm: delete the transaction",
-    "by_category": "Planned vs actual by category",
+    "by_category": "Spending by category",
     "hide_by_category": "Hide the breakdown by category",
     "actual_vs_planned": "Actual {{actual}} · planned {{planned}}",
     "filter": "Filter transactions",

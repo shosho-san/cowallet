@@ -12,7 +12,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
 from . import reimbursements
-from .. import account_links, paypal_installments
+from .. import account_links, paypal_installments, spending
 from ..settlements import Ledger
 from ..database import get_db
 from .. import planned_payments, joint_forecast, recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
@@ -921,6 +921,7 @@ def budget_vs_actual(
     uncategorized = round(sum(tx.amount for tx in txs if not tx.category and not tx.paypal_purchase_id and tx.id not in funding_ids), 2)
     return {
         "joint_forecast": forecast,
+        "category_spending": spending.by_category(db, group, month, txs, funding_ids, cat_map),
         "rows":          result,
         "income": round(-sum(tx.amount for tx in txs if not tx.paypal_purchase_id and category_group(tx.category) == "income"), 2),
         "total_budget":  round(sum(r["budget"] for r in result), 2),
