@@ -201,6 +201,7 @@ export const api = {
     .then(r => { invalidate('month:*'); return r }),
   matchTransfer: (debitId, creditId) => request(`/bank/transactions/${debitId}/transfer/${creditId}`, { method: 'POST' })
     .then(r => { invalidate('months', 'month:*', 'stats'); return r }),
+  linkPaypalPlan: (id, purchase_id) => request(`/bank/transactions/${id}/paypal-plan`, { method: 'PUT', body: JSON.stringify({ purchase_id }) }),
   matchPaypal: (bankId, walletId) => request(`/bank/transactions/${bankId}/paypal/${walletId}`, { method: 'POST' })
     .then(r => { invalidate('months', 'month:*', 'stats'); return r }),
   deleteTransaction:    (id)          => request(`/bank/transactions/${id}`, { method: 'DELETE' })

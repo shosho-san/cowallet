@@ -1,4 +1,17 @@
 {
+  "paypalPlan": {
+    "title": "Paiement PayPal en 4×",
+    "progress": "PayPal 4× · {{count}} sur 4 · reste {{remaining}}",
+    "schedule": "Voir les échéances",
+    "part": "Échéance {{number}}/4",
+    "funded": "Débit associé · {{bank}}",
+    "expected": "Échéance {{number}}/4 estimée",
+    "awaitBank": "Comptabilisée par PayPal · débit bancaire à rapprocher",
+    "unlink": "Détacher cette échéance",
+    "link": "Rattacher au paiement en 4×",
+    "noMatch": "Aucun achat compatible pour cette échéance.",
+    "showParts": "Afficher aussi les échéances dans la liste"
+  },
   "joint": {
     "checkDestination": "Pour attribuer ce versement, vérifiez que le compte qui l’a reçu est marqué « Commun » dans les réglages.",
     "assignReceipt": "Qui a fait ce versement ?",

@@ -248,7 +248,7 @@ class BankTransaction(Base):
 
     @property
     def counts_as_spending(self):
-        return not self.transfer_id and category_group(self.category) == "expense"
+        return not self.paypal_purchase_id and not self.transfer_id and category_group(self.category) == "expense"
 
     is_professional = Column(Boolean, nullable=False, default=False, server_default="0")
     # Lignes suivantes du libellé de la banque, quand elles disent quelque chose (motif, détail d'une échéance)
@@ -274,6 +274,13 @@ class BankTransaction(Base):
     transfer_id = Column(String, unique=True)
     transfer = Column(JSON(none_as_null=True))
     paypal_id = Column(String, unique=True)
+    paypal_purchase_id = Column(Integer, ForeignKey("bank_transactions.id"), index=True)
+    paypal_slot = Column(Integer)
+    paypal_wallet_key = Column(String)
+    paypal_installments = relationship("BankTransaction", foreign_keys=[paypal_purchase_id],
+                                       back_populates="paypal_purchase")
+    paypal_purchase = relationship("BankTransaction", remote_side=[id], foreign_keys=[paypal_purchase_id],
+                                   back_populates="paypal_installments")
     paypal_date = Column(String)
     bank_label = Column(String)
 

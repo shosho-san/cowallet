@@ -3,6 +3,8 @@ from collections import defaultdict
 from datetime import date
 import re
 
+from sqlalchemy.orm import selectinload
+
 from . import models
 
 # Includes LCL's shortened and SEPA-prefixed versions of the PayPal creditor.
@@ -33,7 +35,7 @@ def is_wallet(provider):
 
 def candidates(db, group_id):
     tx = models.BankTransaction
-    rows = (db.query(tx).join(models.Month).filter(
+    rows = (db.query(tx).join(models.Month).options(selectinload(tx.paypal_installments)).filter(
         models.Month.group_id == group_id, tx.amount > 0, tx.paypal_id.is_(None)
     ).order_by(tx.date, tx.id).all())
     wallets = defaultdict(list)
@@ -44,7 +46,9 @@ def candidates(db, group_id):
         except ValueError:
             continue
         if is_wallet(row.source_provider):
-            if row.description.strip() and not FUNDING.match(row.description.strip()):
+            label = row.description.strip()
+            loan = (row.bank_details or {}).get("bank_transaction_code.sub_code") == "LOAN"
+            if not row.paypal_installments and (loan or (label and not FUNDING.match(label))):
                 wallets[row.amount].append((day, row))
         elif funding_evidence(row):
             banks.append((day, row))
@@ -62,6 +66,9 @@ def candidates(db, group_id):
 
 
 def merge(db, bank, wallet):
+    bank.paypal_wallet_key = wallet.source_account_key
+    bank.paypal_purchase_id = wallet.paypal_purchase_id
+    bank.paypal_slot = wallet.paypal_slot
     bank.bank_label = bank.description
     bank.paypal_id = wallet.saltedge_id
     bank.paypal_details = wallet.bank_details

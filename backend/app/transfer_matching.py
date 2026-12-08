@@ -13,7 +13,7 @@ TRANSFER = re.compile(r"^(?:VIR(?:EMENT)?|(?:SEPA )?(?:CREDIT )?TRANSFER)\b")
 
 def eligible(row):
     details = row.bank_details or {}
-    return (not row.is_refund and not row.is_card and not row.paypal_id and not row.transfer_id
+    return (not row.paypal_purchase_id and not row.is_refund and not row.is_card and not row.paypal_id and not row.transfer_id
             and (row.category in CATEGORIES or TRANSFER.match(normalized_label(row.description))
                  or details.get("bank_transaction_code.sub_code") in {"ESCT", "DMCT", "ATXN"}
                  and details.get("bank_transaction_code.code") in {"RCDT", "ICDT"}))

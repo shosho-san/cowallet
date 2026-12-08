@@ -87,6 +87,7 @@ def search(
             tag.update(mandate_notes.metadata(tx, notes))
             fields = (
                 ("commun shared" if tag["effective_type"] == "shared" else "personnel personal") if tag["purchase"] else "",
+                tx.paypal_purchase.description if tx.paypal_purchase_id and tx.paypal_purchase else "",
                 tag["payer_name"], tag["beneficiary_name"], STATE_LABELS.get(tag.get("state")), tx.description, tx.detail, tx.note, tx.category, tx.account_name,
                 tag["merchant_alias"], tag["mandate_note"], tx.bank_label, tx.bank_details, tx.paypal_details, tx.card_last4,
                 tx.source_provider, tx.date, tx.purchase_date, month.label, amount,

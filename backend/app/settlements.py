@@ -2,7 +2,7 @@
 from datetime import date
 
 from sqlalchemy import or_
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from . import account_profiles, merchant_aliases, models, transfer_matching
 from .settlement_math import cents, snapshot
@@ -49,11 +49,12 @@ class Ledger:
         self.purchases = []
         self.refunds = []
         self.transfers = {}
-        rows = (db.query(models.BankTransaction).join(models.Month).options(joinedload(models.BankTransaction.month))
+        rows = (db.query(models.BankTransaction).join(models.Month).options(joinedload(models.BankTransaction.month),
+                joinedload(models.BankTransaction.paypal_purchase), selectinload(models.BankTransaction.paypal_installments))
                 .filter(models.Month.group_id == group.id))
         if not all_rows:
             tx = models.BankTransaction
-            conditions = [tx.expense_type == "shared", tx.expense_beneficiary_id.isnot(None), tx.refund_for.isnot(None), tx.transfer_id.isnot(None)]
+            conditions = [tx.paypal_purchase_id.isnot(None), tx.expense_type == "shared", tx.expense_beneficiary_id.isnot(None), tx.refund_for.isnot(None), tx.transfer_id.isnot(None)]
             if month_id is not None:
                 conditions.append(tx.month_id == month_id)
             if transaction_id is not None:
@@ -80,10 +81,21 @@ class Ledger:
                                     payer_name=self.members.get(payer), expense_share=tx.expense_share,
                                     user1_name=self.members.get(group.user1_id), month_share=tx.month.user1_share,
                                     purchase=bool(purchase), eligible=eligible, refund_for=tx.refund_for)
-            if eligible and (kind == "shared" or (beneficiary is not None and beneficiary != payer)):
+            # Expense reports use the full merchant price. Personal advances accrue on each booked instalment.
+            parent = tx.paypal_purchase
+            if parent:
+                kind = parent.expense_type or ("shared" if profile(parent)["is_joint_account"] else "personal")
+                beneficiary = parent.expense_beneficiary_id
+                percent = parent.expense_share if parent.expense_share is not None else parent.month.user1_share
+                if beneficiary is not None:
+                    percent = 100 if beneficiary == group.user1_id else 0
+                alias = aliases.get(merchant_aliases.identity(parent)) or parent.description
+                eligible = bool(payer and group.user2_id and unit == group.currency and is_purchase(parent))
+            if eligible and not tx.paypal_installments and (kind == "shared" or (beneficiary is not None and beneficiary != payer)):
                 self.purchases.append(dict(id=tx.id, key=tx.saltedge_id, date=tx.date, month_id=tx.month_id,
                                            period=month_key(tx.month), label=alias or tx.description, payer=payer,
-                                           gross=cents(tx.amount), percent=percent, category=tx.category, beneficiary=beneficiary,
+                                           financed_purchase=parent.saltedge_id if parent else None,
+                                           gross=cents(tx.amount), percent=percent, category=parent.category if parent else tx.category, beneficiary=beneficiary,
                                            bank_display_name=source["bank_display_name"]))
             if tx.refund_for and tx.is_refund and tx.amount < 0 and not tx.transfer_id and unit == group.currency:
                 self.refunds.append(dict(purchase=tx.refund_for, cents=-cents(tx.amount),
@@ -101,6 +113,7 @@ class Ledger:
                                              reference=(tx.bank_details or {}).get("end_to_end_id"))
 
         owners = {p["key"]: p["payer"] for p in self.purchases}
+        owners.update({p["financed_purchase"]: p["payer"] for p in self.purchases if p["financed_purchase"]})
         self.refunds = [r for r in self.refunds if r["payer"] == owners.get(r["purchase"]) and r["payer"]]
         self.payments = [dict(id=p.id, debtor=p.debtor, recipient=p.recipient, cents=p.cents, date=p.date,
                               period=p.date[:7], currency=p.currency, transfer_key=p.transfer_key, voided=p.voided)

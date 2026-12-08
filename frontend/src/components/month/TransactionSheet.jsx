@@ -1,3 +1,4 @@
+import PaypalPlan from './PaypalPlan'
 import RefundPurchase from './RefundPurchase'
 import ManualAssociation from './ManualAssociation'
 import BankDetails from '../BankDetails'
@@ -113,7 +114,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
   const names = { [first]: config?.user1_username, [second]: config?.user2_username }
   const splitChanged = choice !== savedChoice || edits.expense_share !== undefined
   let shareMessage
-  if (tx.eligible && tx.payer_id && debtor) {
+  if (tx.eligible && tx.payer_id && debtor && !tx.paypal_plan?.purchase) {
     if (!splitChanged && tx.remaining > 0) {
       shareMessage = repaymentLabel(t, user?.userId, debtor, tx.payer_id, names, fmt(tx.remaining / 100))
     } else if (splitChanged) {
@@ -142,6 +143,7 @@ export default function TransactionSheet({ tx, categories, onRefundLinked, onCom
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.transfer?.amount ?? tx.amount)}
           </p>
         </div>
+        {onRefundLinked && <PaypalPlan key={tx.id} tx={tx} t={t} disabled={Object.keys(edits).length > 0} onChanged={onRefundLinked} />}
         {tx.can_assign_contribution && <fieldset className="space-y-2 rounded-xl border p-3">
           <legend className="px-1 font-semibold">{t('joint.assignReceipt')}</legend>
           <div className="flex flex-wrap gap-2">

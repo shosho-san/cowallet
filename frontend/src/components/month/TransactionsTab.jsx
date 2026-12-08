@@ -22,6 +22,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   const [loading,      setLoad] = useState(true)
   const [loadError,    setLoadError] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [showParts, setShowParts] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [expenseFilters, setExpenseFilters] = useState({})
   const [query, setQuery] = useState('')
@@ -49,7 +50,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
       ])
       setTx(txs)
       onBvaChange(bvaData)
-      onUncategorizedChange?.(txs.filter(tx => !tx.category).length)
+      onUncategorizedChange?.(txs.filter(tx => !tx.category && !(tx.paypal_plan?.loan && tx.paypal_plan.purchase)).length)
       setLoadError(false)
     } catch {
       setLoadError(true)
@@ -144,17 +145,21 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
     </div>
   )
 
-  const todo = transactions.filter(tx => !tx.category).length
+  const todo = transactions.filter(tx => !tx.category && !(tx.paypal_plan?.loan && tx.paypal_plan.purchase)).length
   const baseRows = cat ? transactions.filter(tx => tx.category === cat)
-    : filter === 'todo' ? transactions.filter(tx => !tx.category) : transactions
+    : filter === 'todo' ? transactions.filter(tx => !tx.category && !(tx.paypal_plan?.loan && tx.paypal_plan.purchase)) : transactions
   const normalize = value => String(value ?? '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean)
   const matchingRows = !terms.length ? baseRows : baseRows.filter(tx => {
     const text = normalize([transactionListLabel(tx), tx.description, tx.detail, tx.bank_details?.remittance_information, tx.note, tx.mandate_note, tx.category, tx.bank_display_name, tx.account_name,
-      tx.payer_name, tx.beneficiary_name, tx.date, tx.purchase_date, tx.budget_detail, fmt(Math.abs(tx.amount)), tx.amount].join(' '))
+      tx.paypal_plan?.purchase?.label, tx.payer_name, tx.beneficiary_name, tx.date, tx.purchase_date, tx.budget_detail, fmt(Math.abs(tx.amount)), tx.amount].join(' '))
     return terms.every(term => text.includes(term))
   })
-  const shown = matchingRows.filter(tx => Object.entries(expenseFilters).every(([key, value]) => !value || ((key !== 'effective_type' || tx.purchase) && String(tx[key]) === value)))
+  const filtered = matchingRows.filter(tx => Object.entries(expenseFilters).every(([key, value]) => !value || ((key !== 'effective_type' || tx.purchase) && String(tx[key]) === value)))
+  const isPart = tx => Boolean(tx.paypal_plan?.loan && tx.paypal_plan.purchase)
+  const ids = new Set(filtered.map(tx => tx.id))
+  const shown = filtered.filter(tx => !isPart(tx) || showParts || terms.length || !ids.has(tx.paypal_plan.purchase.id))
+  const sumExpenses = rows => rows.reduce((sum, tx) => sum + (isPart(tx) ? 0 : tx.amount), 0)
   const payers = [...new Map(transactions.filter(tx => tx.payer_id).map(tx => [tx.payer_id, tx.payer_name])).entries()]
   async function classify(type) {
     const ids = shown.filter(tx => selection.includes(tx.id)).map(tx => tx.id)
@@ -166,7 +171,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
   }
   const visibleSelected = selection && shown.filter(tx => selection.includes(tx.id))
   const catRow   = cat ? bva?.rows.find(r => r.category === cat) : null
-  const catTotal = Math.round(shown.reduce((s, tx) => s + tx.amount, 0) * 100) / 100
+  const catTotal = Math.round(sumExpenses(shown) * 100) / 100
   const catColor = cat ? (categoriesMap.get(cat)?.color ?? '#94a3b8') : null
   // Regroupées par jour, le plus récent en premier (la liste arrive déjà triée)
   const days = []
@@ -254,6 +259,9 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         </button>
       </div>
 
+      {transactions.some(isPart) && <label className="flex items-center gap-2 min-h-11 text-sm">
+        <input type="checkbox" checked={showParts} onChange={e => setShowParts(e.target.checked)} />
+        {t('paypalPlan.showParts')}</label>}
       {transactions.length > 0 && <details className="bg-white border rounded-xl px-3 py-2">
         <summary className="min-h-8 cursor-pointer font-medium text-sm">{t('repay.filters')}</summary>
         <div className="grid gap-2 pt-2 sm:grid-cols-3">
@@ -301,7 +309,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
           <section key={day.date} className="space-y-1.5">
             <h3 className="flex justify-between px-1 pt-1 text-xs font-bold tracking-wide text-slate-500 uppercase">
               <span>{dayLabel(day.date, i18n.language, t('month_detail.missing_date'))}</span>
-              <span className="tabular-nums">{fmt(day.txs.reduce((s, tx) => s + tx.amount, 0))}</span>
+              <span className="tabular-nums">{fmt(sumExpenses(day.txs))}</span>
             </h3>
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
               {day.txs.map(tx => {
@@ -317,6 +325,9 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                     {selection && tx.purchase && <span aria-hidden="true">{selection.includes(tx.id) ? '☑' : '☐'}</span>}
                     <span className="flex-1 min-w-0 space-y-1.5">
                       <span className="block text-sm font-semibold text-slate-800 leading-snug break-words">{title || t('month_detail.missing_merchant')}</span>
+                      {isPart(tx) ? <span className="block text-xs">{tx.paypal_plan.purchase.label} · {t('paypalPlan.part', { number: tx.paypal_plan.parts.find(p => p.id === tx.id)?.slot })}</span>
+                        : tx.paypal_plan?.purchase && <span className="block text-sm">{t('paypalPlan.progress', { count: tx.paypal_plan.parts.length, remaining: fmt(tx.paypal_plan.remaining / 100) })}</span>}
+                      {Boolean(tx.paypal_plan?.choices.length) && <span className="block text-sm underline">{t('paypalPlan.link')}</span>}
                       {tx.mandate_note && <span className="block text-sm text-violet-700 break-words">{tx.mandate_note}</span>}
                       {mandates.has(tx.id) && <span className="block text-xs text-slate-600">{t('sepa.mandateShort', { ref: mandates.get(tx.id) })}</span>}
                       {tx.transfer && <span className="block text-xs text-slate-600">{tx.account_name || tx.source_provider} → {tx.transfer.account}</span>}

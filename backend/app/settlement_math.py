@@ -23,10 +23,16 @@ def snapshot(purchases, refunds, payments, through, first):
     shares = [0, 0]
     entries = []
     events = []
-    for p in purchases:
+    for p in sorted(purchases, key=lambda p: (p["period"], p["date"], p["id"])):
         if p["period"] > through:
             continue
         net = max(0, p["gross"] - reductions[p["key"]])
+        # Apply an original merchant refund across booked instalments, once and in order.
+        financed = p.get("financed_purchase")
+        if financed and reductions[financed]:
+            applied = min(net, reductions[financed])
+            net -= applied
+            reductions[financed] -= applied
         share1 = (net * p["percent"] + 50) // 100
         portions = (share1, net - share1)
         side = 0 if p["payer"] == first else 1

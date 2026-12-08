@@ -56,7 +56,7 @@ def compute_totals(month: models.Month) -> dict:
 
 
 def _uncategorized(m: models.Month) -> int:
-    return sum(1 for t in m.bank_transactions if not t.category)
+    return sum(1 for t in m.bank_transactions if not t.category and not t.paypal_purchase_id)
 
 
 def _to_summary(m: models.Month) -> schemas.MonthSummary:
@@ -224,6 +224,9 @@ def bulk_delete_months(
     # Explicitly delete charges and imported bank transactions first (synchronize_session=False bypasses ORM cascade)
     db.query(models.ContributionTarget).filter(models.ContributionTarget.month_id.in_(valid_ids)).delete(synchronize_session=False)
     db.query(models.Charge).filter(models.Charge.month_id.in_(valid_ids)).delete(synchronize_session=False)
+    tx = models.BankTransaction
+    db.query(tx).filter(tx.paypal_purchase_id.in_(db.query(tx.id).filter(tx.month_id.in_(valid_ids)))).update(
+        {tx.paypal_purchase_id: None, tx.paypal_slot: None}, synchronize_session=False)
     db.query(models.BankTransaction).filter(models.BankTransaction.month_id.in_(valid_ids)).delete(synchronize_session=False)
     db.query(models.Month).filter(models.Month.id.in_(valid_ids)).delete(synchronize_session=False)
     db.commit()

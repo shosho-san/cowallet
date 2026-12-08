@@ -12,6 +12,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
 from . import reimbursements
+from .. import paypal_installments
 from ..settlements import Ledger
 from ..database import get_db
 from .. import planned_payments, joint_forecast, recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
@@ -535,8 +536,10 @@ def get_month_transactions(
     matches = paypal_matching.candidates(db, group.id) if any(
         paypal_matching.funding_evidence(tx) for tx in txs
     ) else {}
+    plans = paypal_installments.metadata(db, group.id, txs)
     return [
         {
+            "paypal_plan": plans.get(tx.id),
             **expense_info[tx.id],
             "can_link_expense": planned_payments.eligible(tx, group.currency),
             "linked_expense_id": linked.get(tx.id),
@@ -576,6 +579,17 @@ def get_month_transactions(
         }
         for tx in txs
     ]
+
+
+class InstalmentLink(BaseModel):
+    purchase_id: int | None
+
+
+@router.put("/transactions/{loan_id}/paypal-plan")
+def set_paypal_plan(loan_id: int, body: InstalmentLink, db: Session = Depends(get_db),
+                    group: models.Group = Depends(get_current_group)):
+    paypal_installments.associate(db, group.id, loan_id, body.purchase_id)
+    return {"id": loan_id}
 
 
 @router.get("/transactions/{tx_id}/manual-candidates")
@@ -834,16 +848,16 @@ def budget_vs_actual(
             "delta":    round(a - b, 2),
         })
 
-    uncategorized = round(sum(tx.amount for tx in txs if not tx.category and tx.id not in funding_ids), 2)
+    uncategorized = round(sum(tx.amount for tx in txs if not tx.category and not tx.paypal_purchase_id and tx.id not in funding_ids), 2)
     return {
         "joint_forecast": forecast,
         "rows":          result,
-        "income": round(-sum(tx.amount for tx in txs if category_group(tx.category) == "income"), 2),
+        "income": round(-sum(tx.amount for tx in txs if not tx.paypal_purchase_id and category_group(tx.category) == "income"), 2),
         "total_budget":  round(sum(r["budget"] for r in result), 2),
         # Le réel compte aussi ce qui n'est pas encore catégorisé : sinon le total paraît sous le budget
         "total_actual":  round(sum(r["actual"] for r in result) + uncategorized, 2),
         "uncategorized": uncategorized,
-        "uncategorized_count": sum(1 for tx in txs if not tx.category),
+        "uncategorized_count": sum(1 for tx in txs if not tx.category and not tx.paypal_purchase_id),
         "has_transactions": bool(txs),
         "first_date": min((tx.date for tx in txs), default=None),
         "last_date": max((tx.date for tx in txs), default=None),

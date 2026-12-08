@@ -33,7 +33,7 @@ def options(db, group_id, row):
         booked = date.fromisoformat(row.date)
     except (ValueError, TypeError):
         return []
-    if not row.amount:
+    if not row.amount or row.paypal_purchase_id or row.paypal_installments:
         return []
     tx = models.BankTransaction
     currency = transfer_matching.currency(row)
@@ -45,6 +45,7 @@ def options(db, group_id, row):
     compatible = transfer_matching.attribution_filter(db, group_id)
     return [other for other in choices if compatible(row, other) and
             (not currency or not transfer_matching.currency(other) or currency == transfer_matching.currency(other))
+            and not other.paypal_purchase_id and not other.paypal_installments
             and not other.paypal_id and not other.transfer_id
             and not (row.paypal_id and row.amount != other.amount)]
 
