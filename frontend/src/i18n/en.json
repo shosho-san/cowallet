@@ -1,5 +1,9 @@
 {
   "dashboard": {
+    "recipient": "Who is owed",
+    "dueTo": "Due to {{name}}",
+    "totalDue": "Total outstanding",
+    "openSheet": "Open details",
     "title": "Pending reimbursements",
     "external": "Outside-budget advances",
     "shared": "Between you",

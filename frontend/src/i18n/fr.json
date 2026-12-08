@@ -1,5 +1,9 @@
 {
   "dashboard": {
+    "recipient": "Personne à rembourser",
+    "dueTo": "À recevoir par {{name}}",
+    "totalDue": "Total à recevoir",
+    "openSheet": "Ouvrir la fiche",
     "title": "Remboursements en attente",
     "external": "À recevoir hors budget",
     "shared": "Entre vous",

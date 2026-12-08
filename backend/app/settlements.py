@@ -105,7 +105,7 @@ class Ledger:
                 self.reimbursable.append(dict(id=tx.id, key=tx.saltedge_id, label=alias or tx.description,
                                               date=tx.date, month_id=tx.month_id, period=month_key(tx.month),
                                               account=source["bank_display_name"] or tx.account_name,
-                                              owner=self.members.get(payer), joint=joint, gross=cents(tx.amount)))
+                                              payer=payer, owner=self.members.get(payer), joint=joint, gross=cents(tx.amount)))
             if tx.refund_for and tx.amount < 0 and not tx.transfer_id and unit == group.currency:
                 self.receipts.append((tx.refund_for, tx.id, month_key(tx.month), -cents(tx.amount)))
             if tx.refund_for and tx.is_refund and tx.amount < 0 and not tx.transfer_id and unit == group.currency:
