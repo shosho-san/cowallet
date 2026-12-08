@@ -1,7 +1,7 @@
 """User-confirmed links between equally valued booked transactions."""
 from datetime import date, timedelta
 from fastapi import HTTPException
-from . import models, transfer_matching
+from . import models, paypal_matching, transfer_matching
 
 WINDOW = timedelta(days=7)
 
@@ -60,6 +60,13 @@ def associate(db, group_id, tx_id, other_id, mode):
         transfer_matching.merge(db, debit, credit)
         keeper = debit
     else:
+        wallet, bank = (row, other) if paypal_matching.is_wallet(row.source_provider) else (other, row)
+        if (paypal_matching.is_wallet(wallet.source_provider)
+                and (wallet.bank_details or {}).get("bank_transaction_code.sub_code") == "LOAN"
+                and wallet in paypal_matching.candidates(db, group_id).get(bank, [])):
+            paypal_matching.merge(db, bank, wallet)
+            db.commit()
+            return {"id": bank.id}
         original = {col.name: getattr(other, col.name) for col in other.__table__.columns}
         row.manual_sources.append(models.ManualSource(import_id=other.saltedge_id, original=original))
         row.contribution_user_id = row.contribution_user_id or other.contribution_user_id

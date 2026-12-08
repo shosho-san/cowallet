@@ -94,7 +94,7 @@ def compatible(purchase, payment):
 def describe(row):
     return dict(id=row.id, month_id=row.month_id, label=row.description, note=row.note,
                 date=payment_day(row), amount=cents(row.amount), slot=row.paypal_slot,
-                bank=row.source_provider if row.paypal_id else None)
+                bank=row.source_provider if row.paypal_id else None, bank_date=row.date if row.paypal_id else None)
 
 
 def metadata(db, group_id, month_rows):

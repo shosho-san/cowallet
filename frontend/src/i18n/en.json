@@ -4,7 +4,7 @@
     "progress": "{{count}}/4 booked · {{remaining}} remaining",
     "schedule": "View instalments",
     "part": "Instalment {{number}}/4",
-    "funded": "Matched debit · {{bank}}",
+    "funded": "Matched debit · {{bank}} · {{date}}",
     "expected": "Estimated instalment {{number}}/4",
     "awaitBank": "Booked by PayPal · awaiting bank match",
     "unlink": "Unlink this instalment",
