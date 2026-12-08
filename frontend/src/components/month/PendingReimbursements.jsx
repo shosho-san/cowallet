@@ -36,9 +36,7 @@ export default function PendingReimbursements({ monthId, compact = false }) {
   const requested = compact ? null : params.get('recipient')
   const selected = names.has(requested) ? requested : String(user?.userId ?? report?.first)
   const advances = external.filter(row => recipient(row) === selected)
-  const shared = (report?.outstanding_shared || []).filter(row => String(row.payer) === selected)
-  const sum = rows => rows.reduce((total, row) => total + row.remaining, 0)
-  const total = fmt((sum(advances) + sum(shared)) / 100)
+  const total = fmt(advances.reduce((sum, row) => sum + row.remaining, 0) / 100)
   const status = report === null
     ? <button className="hit underline" onClick={() => setAttempt(n => n + 1)}>{t('months.btn_retry')}</button>
     : <p role="status">…</p>
@@ -51,24 +49,6 @@ export default function PendingReimbursements({ monthId, compact = false }) {
     </Link>
     {!report && status}
   </section>
-
-  function rowsSection(rows, label, betweenMembers) {
-    if (!rows.length) return null
-    return <section className="cw-disclosure space-y-1 py-2">
-      <h2 className="flex items-baseline justify-between gap-2 font-semibold">{label}<span>{fmt(sum(rows) / 100)}</span></h2>
-      {rows.map(row => {
-        const account = betweenMembers
-          ? report.members[row.payer === report.first ? report.second : report.first] + ' → ' + names.get(selected)
-          : row.account
-        return <Link key={row.id} className="cw-ledger" to={`/months/${row.month_id}?tab=transactions&transaction=${row.id}`}>
-          <span className="min-w-0"><strong className="block break-words">
-            {transactionListLabel({ description: row.label }) || t('month_detail.missing_merchant')}
-          </strong><small>{[dayLabel(row.date, i18n.language, t('month_detail.missing_date')), account].filter(Boolean).join(' · ')}</small></span>
-          <strong className="shrink-0 tabular-nums">{fmt(row.remaining / 100)}</strong>
-        </Link>
-      })}
-    </section>
-  }
 
   return <section className="cw-overview space-y-4">
     <Link className="hit text-sm underline" to={home}>← {t('design.home')}</Link>
@@ -84,10 +64,17 @@ export default function PendingReimbursements({ monthId, compact = false }) {
         </select>
       </label>
       <div className="cw-feature"><h2>{t('dashboard.totalDue')}</h2><p className="cw-number">{total}</p></div>
-      {rowsSection(advances, t('dashboard.external'), false)}
-      {rowsSection(shared, t('dashboard.shared'), true)}
-      {!advances.length && !shared.length && <p>{t('dashboard.empty')}</p>}
-      <Link className="hit text-sm underline" to={`/months/${monthId}?tab=reimbursements`}>{t('design.together')} →</Link>
+      {advances.length ? <section className="cw-disclosure space-y-1 py-2">
+        <h2 className="font-semibold">{t('dashboard.external')}</h2>
+        {advances.map(row => (
+          <Link key={row.id} className="cw-ledger" to={`/months/${row.month_id}?tab=transactions&transaction=${row.id}`}>
+            <span className="min-w-0"><strong className="block break-words">
+              {transactionListLabel({ description: row.label }) || t('month_detail.missing_merchant')}
+            </strong><small>{[dayLabel(row.date, i18n.language, t('month_detail.missing_date')), row.account].filter(Boolean).join(' · ')}</small></span>
+            <strong className="shrink-0 tabular-nums">{fmt(row.remaining / 100)}</strong>
+          </Link>
+        ))}
+      </section> : <p>{t('dashboard.empty')}</p>}
     </> : status}
   </section>
 }

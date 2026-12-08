@@ -10,10 +10,11 @@ vi.mock('../src/api', () => ({ api: {
   reimbursements: async () => ({
     first: 1, second: 2, members: { 1: 'Shosho', 2: 'Marcy' },
     outstanding: [
+      { id: 10, month_id: 8, label: 'Taxi', date: '2026-11-02', payer: 1, remaining: 2400 },
       { id: 12, month_id: 7, label: 'Train', date: '2026-10-30', payer: 2, remaining: 5500 },
       { id: 14, month_id: 8, label: 'Loyer', date: '2026-11-02', joint: true, remaining: 3000 },
     ],
-    outstanding_shared: [{ id: 13, month_id: 8, label: 'Courses', date: '2026-11-01', payer: 1, remaining: 1800 }],
+    purchases: [{ id: 13, month_id: 8, label: 'Courses', date: '2026-11-01', payer: 1, remaining: 1800 }],
   }),
   getMonthSpending: async () => ({ members: { 1: 'Shosho' }, rows: [] }),
 } }))
@@ -24,15 +25,17 @@ it('résume le montant personnel et donne accès à la fiche depuis l’accueil'
   render(<MemoryRouter><MonthOverview month={{ id: 8, label: 'Novembre' }} /></MemoryRouter>)
   const link = await screen.findByRole('link', { name: /À recevoir par Shosho/ })
   expect(link).toHaveAttribute('href', '/months/8?tab=pending')
-  expect(link).toHaveTextContent('18,00 €')
+  expect(link).toHaveTextContent('24,00 €')
   expect(screen.queryByText('Courses')).toBeNull()
 })
 
-it.each([[1, 'Courses', 'Train'], [2, 'Train', 'Courses']])('ouvre par défaut la fiche de la personne %s', async (id, shown, hidden) => {
+it.each([[1, 'Taxi', 'Train'], [2, 'Train', 'Taxi']])('ouvre par défaut la fiche de la personne %s', async (id, shown, hidden) => {
   useAuth.mockReturnValue({ user: { userId: id }, config: null })
   render(<MemoryRouter initialEntries={['/months/8?tab=pending']}><PendingReimbursements monthId={8} /></MemoryRouter>)
   const select = await screen.findByRole('combobox', { name: 'Personne à rembourser' })
   expect(select).toHaveValue(String(id))
+  expect(screen.queryByText('Courses')).toBeNull()
+  expect(screen.queryByText('Entre vous')).toBeNull()
   expect(screen.getByText(shown)).toBeInTheDocument()
   expect(screen.queryByText(hidden)).toBeNull()
   fireEvent.change(select, { target: { value: '2' } })

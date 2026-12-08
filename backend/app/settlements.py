@@ -184,7 +184,6 @@ class Ledger:
                     advances=[a-b for a,b in zip(closing["advances"], opening["advances"])],
                     shares=[a-b for a,b in zip(closing["shares"], opening["shares"])],
                     outstanding=self.outstanding(period),
-                    outstanding_shared=[p for p in closing["purchases"] if p["remaining"] > 0],
                     purchases=[p for p in closing["purchases"] if p["period"] == period],
                     refunds=[r for r in self.refunds if r["period"] == period],
                     payments=payments, transfers=transfers)
