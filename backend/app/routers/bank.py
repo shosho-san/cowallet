@@ -12,7 +12,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
 from . import reimbursements
-from .. import paypal_installments
+from .. import account_links, paypal_installments
 from ..settlements import Ledger
 from ..database import get_db
 from .. import planned_payments, joint_forecast, recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
@@ -464,23 +464,93 @@ class AccountChoice(BaseModel):
     profile: Annotated[str, Field(max_length=24)] = "auto"
 
 
+def link_catalog(db, group, user):
+    rows, identified = account_profiles.catalog(db, group, user.id)
+    # A wallet's last imported row can disappear into a matched funding debit.
+    # Keep the creator's selected accounts addressable even after disconnection.
+    saved = db.query(models.BankAccountLink).filter_by(group_id=group.id, created_by=user.id)
+    for link in saved:
+        for key, fields in link.account_labels.items():
+            sig = account_profiles.signature(fields["source_user_id"], fields["provider"], fields["name"])
+            if key == account_profiles.legacy_key(sig) and len(identified[sig]) == 1:
+                continue
+            rows.setdefault(key, dict(key=key, live_id=None, **fields))
+    return rows, identified
+
+
+def visible_account_links(db, group, rows, identified):
+    aliases = {account_profiles.legacy_key(sig): next(iter(keys))
+               for sig, keys in identified.items() if len(keys) == 1}
+    result = []
+    for link in db.query(models.BankAccountLink).filter_by(group_id=group.id):
+        first = aliases.get(link.first_key, link.first_key)
+        second = aliases.get(link.second_key, link.second_key)
+        if first in rows and second in rows:
+            result.append((account_links.pair(first, second), link))
+    return result
+
+
+@router.put("/account-links/{first}/{second}")
+def link_accounts(first: str, second: str, db: Session = Depends(get_db),
+                  group: models.Group = Depends(get_current_group), user: models.User = Depends(get_current_user)):
+    rows, identified = link_catalog(db, group, user)
+    if first not in rows or second not in rows:
+        raise HTTPException(404, "Account not found")
+    if first == second:
+        raise HTTPException(422, "Choose two different accounts")
+    selected = (rows[first], rows[second])
+    for row in selected:
+        sig = account_profiles.signature(row["source_user_id"], row["provider"], row["name"])
+        if row["key"] == account_profiles.legacy_key(sig) and len(identified[sig]) > 1:
+            raise HTTPException(422, "Choose an identified bank account")
+    wallets = sum(paypal_matching.is_wallet(row["provider"]) for row in selected)
+    if wallets == 2:
+        raise HTTPException(422, "Choose a funding bank account")
+    keys = account_links.pair(first, second)
+    kind = "paypal" if wallets else "transfer"
+    if not any(existing == keys for existing, _ in visible_account_links(db, group, rows, identified)):
+        labels = {row["key"]: {field: row[field] for field in ("provider", "name", "source_user_id")}
+                  for row in selected}
+        db.execute(sqlite_insert(models.BankAccountLink).values(
+            group_id=group.id, first_key=keys[0], second_key=keys[1], kind=kind,
+            created_by=user.id, account_labels=labels).on_conflict_do_nothing())
+    matcher = paypal_matching if wallets else transfer_matching
+    matcher.reconcile(db, group.id, only_pair=keys)
+    db.commit()
+    return {"first": keys[0], "second": keys[1]}
+
+
+@router.delete("/account-links/{first}/{second}")
+def unlink_accounts(first: str, second: str, db: Session = Depends(get_db),
+                    group: models.Group = Depends(get_current_group), user: models.User = Depends(get_current_user)):
+    rows, identified = link_catalog(db, group, user)
+    for keys, link in visible_account_links(db, group, rows, identified):
+        if keys == account_links.pair(first, second):
+            db.delete(link)
+    db.commit()
+    return {"ok": True}
+
+
 @router.get("/account-profiles")
 def get_account_profiles(db: Session = Depends(get_db), group: models.Group = Depends(get_current_group),
                          user: models.User = Depends(get_current_user)):
-    rows, identified = account_profiles.catalog(db, group, user.id)
+    rows, identified = link_catalog(db, group, user)
     prefs = account_profiles.preferences(db, group)
     for row in rows.values():
         sig = account_profiles.signature(row["source_user_id"], row["provider"], row["name"])
         pref = prefs.get(row["key"]) or (prefs.get(account_profiles.legacy_key(sig)) if len(identified[sig]) <= 1 else None)
         row.update(nickname=pref.nickname if pref else "", profile=pref.profile if pref else "auto")
-    return {"accounts": list(rows.values()),
+        row["wallet"] = paypal_matching.is_wallet(row["provider"])
+        row["linkable"] = row["key"] != account_profiles.legacy_key(sig) or len(identified[sig]) <= 1
+    links = [{"first": a, "second": b} for (a, b), _ in visible_account_links(db, group, rows, identified)]
+    return {"accounts": list(rows.values()), "links": links,
             "members": [{"id": u.id, "name": u.username} for u in (group.user1, group.user2) if u]}
 
 
 @router.put("/account-profiles/{key}")
 def save_account_profile(key: str, body: AccountChoice, db: Session = Depends(get_db),
                          group: models.Group = Depends(get_current_group), user: models.User = Depends(get_current_user)):
-    rows, _ = account_profiles.catalog(db, group, user.id)
+    rows, _ = link_catalog(db, group, user)
     if key not in rows:
         raise HTTPException(404, "Account not found")
     if body.profile not in {"auto", "joint", *(str(u.id) for u in (group.user1, group.user2) if u)}:

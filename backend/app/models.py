@@ -357,6 +357,16 @@ class BankOwner(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
 
 
+class BankAccountLink(Base):
+    __tablename__ = "bank_account_links"
+    group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)
+    first_key = Column(String(64), primary_key=True)
+    second_key = Column(String(64), primary_key=True)
+    kind = Column(String(12), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    account_labels = Column(JSON, nullable=False)
+
+
 class BankAccountProfile(Base):
     __tablename__ = "bank_account_profiles"
     group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)

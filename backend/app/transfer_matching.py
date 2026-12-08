@@ -4,7 +4,7 @@ from datetime import date
 from types import SimpleNamespace
 import re
 
-from . import account_profiles, models
+from . import account_links, account_profiles, models
 from .bank_categories import normalized_label
 
 CATEGORIES = ("Virements internes", "Internal transfer")
@@ -54,7 +54,7 @@ def attribution_filter(db, group_id):
     return compatible
 
 
-def candidates(db, group_id):
+def candidates(db, group_id, rules=None):
     tx = models.BankTransaction
     rows = db.query(tx).join(models.Month).filter(
         models.Month.group_id == group_id, tx.amount != 0, tx.is_card.is_(False),
@@ -75,14 +75,21 @@ def candidates(db, group_id):
     compatible = attribution_filter(db, group_id)
     graph = {}
     for day, debit in debits:
-        options = [credit for booked, credit in credits[debit.amount]
-                   if abs((booked - day).days) <= 5 and compatible(debit, credit)
-                   and ((debit.source_provider and credit.source_provider
-                         and debit.source_provider.casefold() != credit.source_provider.casefold())
-                        or (debit.account_name and credit.account_name
-                            and debit.account_name.strip().casefold() != credit.account_name.strip().casefold()))
-                   and (not currency(debit) or not currency(credit)
-                        or currency(debit) == currency(credit))]
+        options = []
+        for booked, credit in credits[debit.amount]:
+            if abs((booked - day).days) > 5 or not compatible(debit, credit):
+                continue
+            if currency(debit) and currency(credit) and currency(debit) != currency(credit):
+                continue
+            linked = rules.relationship(debit, credit) if rules else None
+            if linked is False:
+                continue
+            different_provider = (debit.source_provider and credit.source_provider
+                                  and debit.source_provider.casefold() != credit.source_provider.casefold())
+            different_name = (debit.account_name and credit.account_name
+                              and debit.account_name.strip().casefold() != credit.account_name.strip().casefold())
+            if linked or different_provider or different_name:
+                options.append(credit)
         if options:
             graph[debit] = options
     return graph
@@ -105,18 +112,22 @@ def merge(db, debit, credit):
     db.delete(credit)
 
 
-def reconcile(db, group_id):
-    graph = candidates(db, group_id)
+def reconcile(db, group_id, only_pair=None):
+    rules = account_links.MatchRules(db, group_id, "transfer")
+    graph = candidates(db, group_id, rules)
     demand = Counter(row.id for options in graph.values() for row in options)
     for debit, options in graph.items():
         credit = options[0]
         if len(options) != 1 or demand[credit.id] != 1:
             continue
+        linked = rules.relationship(debit, credit)
+        if only_pair and (not linked or account_links.pair(rules.key(debit), rules.key(credit)) != only_pair):
+            continue
         ref = (debit.bank_details or {}).get("end_to_end_id", "").strip()
         same_reference = (len(ref) >= 8 and ref.upper() not in {"NOTPROVIDED", "NOT PROVIDED"}
                           and ref == (credit.bank_details or {}).get("end_to_end_id"))
         if (currency(debit) and currency(debit) == currency(credit)
-                and (same_reference or debit.category in CATEGORIES and credit.category in CATEGORIES)):
+                and (linked or same_reference or debit.category in CATEGORIES and credit.category in CATEGORIES)):
             merge(db, debit, credit)
 
 

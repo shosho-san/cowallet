@@ -158,6 +158,8 @@ export const api = {
   renameBankConnection: (id, nickname) => request(`/bank/connection/${id}/nickname`, {
     method: 'PUT', body: JSON.stringify({ nickname }),
   }),
+  linkAccounts: (first, second) => request(`/bank/account-links/${first}/${second}`, { method: 'PUT' }),
+  unlinkAccounts: (first, second) => request(`/bank/account-links/${first}/${second}`, { method: 'DELETE' }),
   getAccountProfiles: () => request('/bank/account-profiles'),
   saveAccountProfile: (key, data) => request(`/bank/account-profiles/${key}`, { method: 'PUT', body: JSON.stringify(data) }),
   getBankOwners: () => request('/bank/owners'),

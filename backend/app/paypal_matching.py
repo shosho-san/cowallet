@@ -5,7 +5,7 @@ import re
 
 from sqlalchemy.orm import selectinload
 
-from . import models
+from . import account_links, models
 
 # Includes LCL's shortened and SEPA-prefixed versions of the PayPal creditor.
 FUNDING = re.compile(r"^(?:(?:PRLV|PRELEVEMENT|PRÉLÈVEMENT|DIRECT DEBIT)\s+(?:SEPA\s+)?)?PAYPAL(?:\s+EUROPE\b.*|\s*)$", re.I)
@@ -33,7 +33,7 @@ def is_wallet(provider):
     return bool(re.match(r"^paypal\b", provider or "", re.I))
 
 
-def candidates(db, group_id):
+def candidates(db, group_id, rules=None):
     tx = models.BankTransaction
     rows = (db.query(tx).join(models.Month).options(selectinload(tx.paypal_installments)).filter(
         models.Month.group_id == group_id, tx.amount > 0, tx.paypal_id.is_(None)
@@ -52,14 +52,23 @@ def candidates(db, group_id):
                 wallets[row.amount].append((day, row))
         elif funding_evidence(row):
             banks.append((day, row))
+    automatic = rules is not None
+    if rules is None:
+        rules = account_links.MatchRules(db, group_id, "paypal")
     matches = {}
     for bank_day, bank in banks:
-        options = [wallet for wallet_day, wallet in wallets[bank.amount]
-                   if 0 <= (bank_day - wallet_day).days <= MAX_DELAY_DAYS
-                   and (not bank.source_currency or not wallet.source_currency
-                        or bank.source_currency == wallet.source_currency)
-                   and (not bank.source_user_id or not wallet.source_user_id
-                        or bank.source_user_id == wallet.source_user_id)]
+        options = []
+        for wallet_day, wallet in wallets[bank.amount]:
+            if not 0 <= (bank_day - wallet_day).days <= MAX_DELAY_DAYS:
+                continue
+            if bank.source_currency and wallet.source_currency and bank.source_currency != wallet.source_currency:
+                continue
+            linked = rules.relationship(bank, wallet)
+            if automatic and linked is False:
+                continue
+            if not linked and bank.source_user_id and wallet.source_user_id and bank.source_user_id != wallet.source_user_id:
+                continue
+            options.append(wallet)
         if options:
             matches[bank] = options
     return matches
@@ -82,17 +91,21 @@ def merge(db, bank, wallet):
     db.delete(wallet)
 
 
-def reconcile(db, group_id):
-    graph = candidates(db, group_id)
+def reconcile(db, group_id, only_pair=None):
+    rules = account_links.MatchRules(db, group_id, "paypal")
+    graph = candidates(db, group_id, rules)
     demand = defaultdict(int)
     for options in graph.values():
         for wallet in options:
             demand[wallet.id] += 1
     for bank, options in graph.items():
         wallet = options[0]
+        linked = rules.relationship(bank, wallet)
+        if only_pair and (not linked or account_links.pair(rules.key(bank), rules.key(wallet)) != only_pair):
+            continue
         if (funding_evidence(bank) == "paypal"
                 and not (bank.category and wallet.category and bank.category != wallet.category)
                 and len(options) == 1 and demand[wallet.id] == 1
                 and bank.source_currency and wallet.source_currency
-                and bank.source_user_id and wallet.source_user_id):
+                and (linked or bank.source_user_id and wallet.source_user_id)):
             merge(db, bank, wallet)
