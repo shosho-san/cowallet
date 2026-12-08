@@ -57,3 +57,21 @@ def test_bank_links_preserve_ambiguity_and_reject_unknown_accounts(client, db):
     transfer_matching.reconcile(db, month.group_id)
     db.commit()
     assert debit.transfer_id == "in" and db.get(models.BankTransaction, other.id)
+
+
+def test_rule_respects_conflicting_transfer_references_and_household_scope(client, db):
+    auth, month = setup_month(client, db)
+    out = booked(db, month, "debit", "a", "Bank", "VIR SEPA", 20)
+    incoming = booked(db, month, "credit", "b", "Bank", "VIR SEPA", -20)
+    out.bank_details = {"end_to_end_id": "different123"}
+    incoming.bank_details = {"end_to_end_id": "reference123"}
+    db.commit()
+    assert client.put("/api/bank/account-links/a/b", headers=auth).status_code == 200
+    assert out.transfer_id is None
+    other_token = register(client, "other")
+    create_group(client, other_token)
+    other_auth = headers(other_token)
+    assert client.get("/api/bank/account-profiles", headers=other_auth).json()["links"] == []
+    assert client.put("/api/bank/account-links/a/b", headers=other_auth).status_code == 404
+    assert client.delete("/api/bank/account-links/a/b", headers=other_auth).status_code == 200
+    assert len(client.get("/api/bank/account-profiles", headers=auth).json()["links"]) == 1

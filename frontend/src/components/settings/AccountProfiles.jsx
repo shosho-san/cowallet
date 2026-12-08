@@ -53,17 +53,19 @@ export default function AccountProfiles({ onSaved }) {
       .catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [])
+  async function profileSaved(key, result) {
+    setData(previous => ({ ...previous, accounts: previous.accounts.map(row =>
+      row.key === key ? { ...row, ...result } : row) }))
+    await onSaved?.()
+  }
   return <>
     {data && <AccountLinks {...data} links={data.links || []}
       onChange={links => setData(previous => ({ ...previous, links }))} />}
     <Section title={t('settings.account_profiles')}>
-    {error && <p role="alert">{t('settings.bank_owner_error')}</p>}
-    {data?.accounts.length === 0 && <p className="text-sm">{t('settings.no_accounts_yet')}</p>}
-    {data?.accounts.map(account => <AccountRow key={account.key} account={account} members={data.members} t={t} onSaved={async result => {
-        setData(previous => ({ ...previous, accounts: previous.accounts.map(row =>
-          row.key === account.key ? { ...row, ...result } : row) }))
-        await onSaved?.()
-      }} />)}
+      {error && <p role="alert">{t('settings.bank_owner_error')}</p>}
+      {data?.accounts.length === 0 && <p className="text-sm">{t('settings.no_accounts_yet')}</p>}
+      {data?.accounts.map(account => <AccountRow key={account.key} account={account} members={data.members}
+        t={t} onSaved={result => profileSaved(account.key, result)} />)}
     </Section>
   </>
 }

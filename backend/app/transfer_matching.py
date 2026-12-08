@@ -55,6 +55,9 @@ def attribution_filter(db, group_id):
 
 
 def candidates(db, group_id, rules=None):
+    automatic = rules is not None
+    if rules is None:
+        rules = account_links.MatchRules(db, group_id, "transfer")
     tx = models.BankTransaction
     rows = db.query(tx).join(models.Month).filter(
         models.Month.group_id == group_id, tx.amount != 0, tx.is_card.is_(False),
@@ -81,8 +84,8 @@ def candidates(db, group_id, rules=None):
                 continue
             if currency(debit) and currency(credit) and currency(debit) != currency(credit):
                 continue
-            linked = rules.relationship(debit, credit) if rules else None
-            if linked is False:
+            linked = rules.relationship(debit, credit)
+            if automatic and linked is False:
                 continue
             different_provider = (debit.source_provider and credit.source_provider
                                   and debit.source_provider.casefold() != credit.source_provider.casefold())
@@ -112,6 +115,13 @@ def merge(db, debit, credit):
     db.delete(credit)
 
 
+def reference(row):
+    ref = (row.bank_details or {}).get("end_to_end_id", "").strip()
+    if len(ref) >= 8 and ref.upper() not in {"NOTPROVIDED", "NOT PROVIDED"}:
+        return ref
+    return None
+
+
 def reconcile(db, group_id, only_pair=None):
     rules = account_links.MatchRules(db, group_id, "transfer")
     graph = candidates(db, group_id, rules)
@@ -123,9 +133,11 @@ def reconcile(db, group_id, only_pair=None):
         linked = rules.relationship(debit, credit)
         if only_pair and (not linked or account_links.pair(rules.key(debit), rules.key(credit)) != only_pair):
             continue
-        ref = (debit.bank_details or {}).get("end_to_end_id", "").strip()
-        same_reference = (len(ref) >= 8 and ref.upper() not in {"NOTPROVIDED", "NOT PROVIDED"}
-                          and ref == (credit.bank_details or {}).get("end_to_end_id"))
+        debit_ref = reference(debit)
+        credit_ref = reference(credit)
+        if linked and debit_ref and credit_ref and debit_ref != credit_ref:
+            continue
+        same_reference = debit_ref and debit_ref == credit_ref
         if (currency(debit) and currency(debit) == currency(credit)
                 and (linked or same_reference or debit.category in CATEGORIES and credit.category in CATEGORIES)):
             merge(db, debit, credit)
