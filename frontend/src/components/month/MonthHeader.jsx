@@ -3,7 +3,6 @@ import MonthPicker from './MonthPicker'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
-// Header : sticky sur mobile : retour, mois précédent / suivant
 export default function MonthHeader({ month, prevMonth, nextMonth, months, onMonthsChanged }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
