@@ -48,13 +48,15 @@ class Ledger:
         self.info = {}
         self.purchases = []
         self.refunds = []
+        self.reimbursable = []
+        self.receipts = []
         self.transfers = {}
         rows = (db.query(models.BankTransaction).join(models.Month).options(joinedload(models.BankTransaction.month),
                 joinedload(models.BankTransaction.paypal_purchase), selectinload(models.BankTransaction.paypal_installments))
                 .filter(models.Month.group_id == group.id))
         if not all_rows:
             tx = models.BankTransaction
-            conditions = [tx.paypal_purchase_id.isnot(None), tx.expense_type == "shared", tx.expense_beneficiary_id.isnot(None), tx.refund_for.isnot(None), tx.transfer_id.isnot(None)]
+            conditions = [tx.is_professional.is_(True), tx.paypal_purchase_id.isnot(None), tx.expense_type == "shared", tx.expense_beneficiary_id.isnot(None), tx.refund_for.isnot(None), tx.transfer_id.isnot(None)]
             if month_id is not None:
                 conditions.append(tx.month_id == month_id)
             if transaction_id is not None:
@@ -99,6 +101,13 @@ class Ledger:
                                            financed_purchase=parent.saltedge_id if parent else None,
                                            gross=cents(tx.amount), percent=percent, category=parent.category if parent else tx.category, beneficiary=beneficiary,
                                            bank_display_name=source["bank_display_name"]))
+            if tx.is_professional and tx.amount > 0 and not tx.transfer_id and not tx.paypal_purchase_id and unit == group.currency:
+                self.reimbursable.append(dict(id=tx.id, key=tx.saltedge_id, label=alias or tx.description,
+                                              date=tx.date, month_id=tx.month_id, period=month_key(tx.month),
+                                              account=source["bank_display_name"] or tx.account_name,
+                                              owner=self.members.get(payer), joint=joint, gross=cents(tx.amount)))
+            if tx.refund_for and tx.amount < 0 and not tx.transfer_id and unit == group.currency:
+                self.receipts.append((tx.refund_for, tx.id, month_key(tx.month), -cents(tx.amount)))
             if tx.refund_for and tx.is_refund and tx.amount < 0 and not tx.transfer_id and unit == group.currency:
                 self.refunds.append(dict(purchase=tx.refund_for, cents=-cents(tx.amount),
                                          period=month_key(tx.month), payer=payer, id=tx.id))
@@ -124,6 +133,18 @@ class Ledger:
 
     def as_of(self, period="9999-12"):
         return snapshot(self.purchases, self.refunds, self.payments, period, self.group.user1_id)
+
+    def outstanding(self, through="9999-12", exclude_credit=None):
+        received = {}
+        for key, credit_id, period, amount in self.receipts:
+            if credit_id != exclude_credit and period <= through:
+                received[key] = received.get(key, 0) + amount
+        result = []
+        for purchase in self.reimbursable:
+            remaining = purchase["gross"] - received.get(purchase["key"], 0)
+            if purchase["period"] <= through and remaining > 0:
+                result.append(dict(purchase, remaining=remaining))
+        return sorted(result, key=lambda p: (p["date"], p["id"]))
 
     def metadata(self):
         for p in self.as_of()["purchases"]:
@@ -162,6 +183,8 @@ class Ledger:
                     global_balance=self.as_of()["balance"],
                     advances=[a-b for a,b in zip(closing["advances"], opening["advances"])],
                     shares=[a-b for a,b in zip(closing["shares"], opening["shares"])],
+                    outstanding=self.outstanding(period),
+                    outstanding_shared=[p for p in closing["purchases"] if p["remaining"] > 0],
                     purchases=[p for p in closing["purchases"] if p["period"] == period],
                     refunds=[r for r in self.refunds if r["period"] == period],
                     payments=payments, transfers=transfers)

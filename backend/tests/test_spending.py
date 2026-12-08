@@ -51,3 +51,45 @@ def test_scoped_spending_uses_account_owner_and_signed_amounts(client, db):
         "Logement": {"joint": 70000}, None: {"unassigned": 1300},
     }
     assert breakdown["totals"] == {first: 10000, second: 2500, "joint": 70000, "unassigned": 1300}
+
+
+def test_reimbursable_expense_and_partial_receipts_across_months(client, db):
+    token, _, group, october = _couple(client, db)
+    auth = headers(token)
+    november = models.Month(group_id=group.id, label="Novembre", year=2026, month=11, user1_share=50)
+    db.add(november)
+    def row(month, date, label, amount):
+        tx = models.BankTransaction(month=month, saltedge_id=label, description=label, date=date,
+                                    amount=amount, account_name="Compte joint")
+        db.add(tx)
+        db.flush()
+        return tx
+    purchase = row(october, "2026-10-30", "Train", 75)
+    first = row(october, "2026-10-31", "First receipt", -20)
+    last = row(november, "2026-11-02", "Remaining receipt", -55)
+    db.commit()
+
+    def pending(month):
+        return client.get(f"/api/reimbursements/months/{month.id}", headers=auth).json()["outstanding"]
+    def link(credit, target):
+        return client.put(f"/api/reimbursements/refunds/{credit.id}", headers=auth, json={"transaction_id": target})
+    def budgeting(month):
+        return client.get(f"/api/bank/months/{month.id}/budget-vs-actual", headers=auth).json()
+
+    assert client.patch(f"/api/bank/transactions/{purchase.id}", json={"is_professional": True}, headers=auth).status_code == 200
+    assert pending(october)[0]["remaining"] == 7500
+    assert link(first, purchase.id).status_code == 200
+    assert pending(november)[0]["remaining"] == 5500
+    assert link(last, purchase.id).status_code == 200
+    assert pending(november) == []
+    assert pending(october)[0]["remaining"] == 5500
+    for month in (october, november):
+        report = budgeting(month)
+        assert report["total_actual"] == 0 and report["uncategorized_count"] == 0
+        assert report["category_spending"]["totals"] == {}
+        assert client.get(f"/api/months/{month.id}/spending", headers=auth).json()["rows"] == []
+        rows = client.get(f"/api/bank/months/{month.id}/transactions", headers=auth).json()
+        assert rows and all(tx["outside_budget"] for tx in rows)
+    assert link(last, None).status_code == 200
+    assert pending(november)[0]["remaining"] == 5500
+    assert budgeting(november)["total_actual"] == -55

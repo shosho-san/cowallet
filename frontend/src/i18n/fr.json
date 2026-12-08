@@ -1,4 +1,16 @@
 {
+  "dashboard": {
+    "title": "Remboursements en attente",
+    "external": "À recevoir hors budget",
+    "shared": "Entre vous",
+    "empty": "Aucun remboursement en attente.",
+    "received": "Remboursement reçu",
+    "filter": "Hors budget · {{count}}",
+    "regular": "Courantes · {{count}}",
+    "label": "À rembourser",
+    "hint": "Cette avance reste hors budget. Associez le crédit reçu pour réduire le reste à recevoir.",
+    "link": "Associer ce crédit à une avance hors budget"
+  },
   "split": {
     "edit": "Modifier la répartition",
     "open": "À deux · Modifier la répartition",
@@ -268,7 +280,7 @@
     "forWhom": "Pour qui ?",
     "youOwe": "Tu dois {{amount}} à {{name}}",
     "owedToYou": "{{name}} te doit {{amount}}",
-    "notes": "Note et dépense professionnelle",
+    "notes": "Note",
     "otherActions": "Autres actions",
     "yourAccount": "Ton compte",
     "originalLabel": "Libellé bancaire original",
@@ -434,7 +446,6 @@
     "choose_paypal": "Associer le paiement PayPal",
     "link_paypal": "Associer",
     "paypal_detail": "Payé via PayPal le {{paid}} · débité sur {{bank}} le {{booked}}",
-    "professional_expense": "Dépense professionnelle",
     "apply_rules": "Classer les opérations en attente",
     "rules_result": "Opérations classées : {{total}}",
     "update_failed": "Échec de l’enregistrement. Réessaie.",

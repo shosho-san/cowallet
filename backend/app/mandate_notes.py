@@ -48,7 +48,7 @@ def catalog(db, group):
 
 
 def reference_matches(tx, reference):
-    if (tx.amount <= 0 or tx.is_card or tx.transfer_id or not tx.counts_as_spending
+    if (tx.amount <= 0 or tx.is_card or tx.transfer_id or not tx.is_expense_booking
             or (tx.bank_details or {}).get("credit_debit_indicator") == "CRDT"):
         return False
     lines = [tx.description, tx.detail, (tx.bank_details or {}).get("remittance_information")]

@@ -2,7 +2,7 @@ import secrets
 from datetime import datetime
 
 from sqlalchemy import JSON, Column, Integer, String, Float, Boolean, ForeignKey, UniqueConstraint, LargeBinary, DateTime
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import foreign, relationship, remote
 
 from .database import Base
 from .bank_categories import category_group, SUBCATEGORIES
@@ -247,8 +247,21 @@ class BankTransaction(Base):
     counterpart_account = Column(String)
 
     @property
-    def counts_as_spending(self):
+    def outside_budget(self):
+        if self.is_professional:
+            return True
+        if self.paypal_purchase_id and self.paypal_purchase and self.paypal_purchase.is_professional:
+            return True
+        return bool(self.amount < 0 and self.refund_for and self.refund_purchase
+                    and self.refund_purchase.is_professional)
+
+    @property
+    def is_expense_booking(self):
         return not self.paypal_purchase_id and not self.transfer_id and category_group(self.category) == "expense"
+
+    @property
+    def counts_as_spending(self):
+        return self.is_expense_booking and not self.outside_budget
 
     is_professional = Column(Boolean, nullable=False, default=False, server_default="0")
     # Lignes suivantes du libellé de la banque, quand elles disent quelque chose (motif, détail d'une échéance)
@@ -266,6 +279,9 @@ class BankTransaction(Base):
     expense_beneficiary_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     expense_share = Column(Integer, nullable=True)
     refund_for = Column(String, nullable=True)  # stable purchase import identifier
+
+    refund_purchase = relationship("BankTransaction", uselist=False, viewonly=True,
+                                   primaryjoin=lambda: foreign(BankTransaction.refund_for) == remote(BankTransaction.saltedge_id))
 
     source_account_key = Column(String(64))
     source_provider = Column(String)

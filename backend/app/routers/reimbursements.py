@@ -226,14 +226,21 @@ def void(payment_id: int, db: DB, group: Household, actor: Actor):
 
 
 def refund_candidates(ledger, credit):
-    if credit.amount >= 0 or credit.transfer_id or not credit.is_refund:
+    if (credit.amount >= 0 or credit.transfer_id or credit.paypal_purchase_id
+            or (transfer_matching.currency(credit) or ledger.group.currency) != ledger.group.currency):
         return []
+    amount = -cents(credit.amount)
+    external = [p for p in ledger.outstanding(exclude_credit=credit.id)
+                if p["key"] and p["date"] <= credit.date and p["period"] <= month_key(credit.month)
+                and p["remaining"] >= amount]
+    if not credit.is_refund:
+        return external
     used = {}
     for refund in ledger.refunds:
         if refund["id"] != credit.id:
             key = refund["purchase"]
             used[key] = used.get(key, 0) + refund["cents"]
-    return [p for p in ledger.purchases if p["payer"] == ledger.info[credit.id]["payer_id"]
+    return external + [p for p in ledger.purchases if p["payer"] == ledger.info[credit.id]["payer_id"]
             and p["date"] <= credit.date and p["period"] <= month_key(credit.month)
             and p["gross"] - used.get(p["key"], 0) >= -cents(credit.amount)
             and (transfer_matching.currency(credit) or ledger.group.currency) == ledger.group.currency]

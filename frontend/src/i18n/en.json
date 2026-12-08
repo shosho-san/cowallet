@@ -1,4 +1,16 @@
 {
+  "dashboard": {
+    "title": "Pending reimbursements",
+    "external": "Outside-budget advances",
+    "shared": "Between you",
+    "empty": "No reimbursements pending.",
+    "received": "Reimbursement received",
+    "filter": "Outside budget · {{count}}",
+    "regular": "Regular · {{count}}",
+    "label": "To be reimbursed",
+    "hint": "This advance stays outside the budget. Link an incoming payment to reduce the outstanding amount.",
+    "link": "Link this credit to an outside-budget advance"
+  },
   "split": {
     "edit": "Edit split",
     "open": "Together · Edit split",
@@ -268,7 +280,7 @@
     "forWhom": "Who was this for?",
     "youOwe": "You owe {{name}} {{amount}}",
     "owedToYou": "{{name}} owes you {{amount}}",
-    "notes": "Note and business expense",
+    "notes": "Note",
     "otherActions": "More actions",
     "yourAccount": "Your account",
     "originalLabel": "Original bank description",
@@ -434,7 +446,6 @@
     "choose_paypal": "Link the PayPal payment",
     "link_paypal": "Link",
     "paypal_detail": "Paid via PayPal on {{paid}} · debited from {{bank}} on {{booked}}",
-    "professional_expense": "Business expense",
     "apply_rules": "Categorize pending transactions",
     "rules_result": "Transactions categorized: {{total}}",
     "update_failed": "Could not save. Please try again.",
