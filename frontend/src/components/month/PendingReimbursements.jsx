@@ -46,6 +46,27 @@ export default function PendingReimbursements({ monthId, compact = false }) {
     ? <button className="hit underline" onClick={() => setAttempt(n => n + 1)}>{t('months.btn_retry')}</button>
     : <p role="status">…</p>
 
+  function renderRows(rows) {
+    return <ul className="divide-y">
+      {rows.map(row => (
+        <li key={row.id}>
+          <Link className="cw-ledger min-h-11" to={`/months/${monthId}?tab=pending&recipient=${selected}&case=${row.id}`}>
+            <span className="min-w-0">
+              <strong className="block break-words">
+                {transactionListLabel({ description: row.label }) || t('month_detail.missing_merchant')}
+              </strong>
+              <small>{[row.company, dayLabel(row.date, i18n.language, t('month_detail.missing_date')), row.account].filter(Boolean).join(' · ')}</small>
+              {row.next_follow_up && <small className={'block' + (isDue(row) ? ' font-semibold' : '')}>
+                {t('caseFile.next')} · {dayLabel(row.next_follow_up, i18n.language, '—')}
+              </small>}
+            </span>
+            <strong className="shrink-0 tabular-nums">{fmt(row.remaining / 100)} <span aria-hidden="true">›</span></strong>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  }
+
   if (compact) return <section className="cw-disclosure py-2">
     <Link className="cw-ledger" to={`/months/${monthId}?tab=pending`}>
       <span><strong className="cw-title block">{title}</strong>
@@ -53,7 +74,7 @@ export default function PendingReimbursements({ monthId, compact = false }) {
       <strong className="shrink-0 tabular-nums">{report && total} →</strong>
     </Link>
     {due.length > 0 && <p className="text-sm font-semibold">{t('caseFile.dueCount', { count: due.length })}</p>}
-    {!report && status}
+    {report ? (advances.length ? renderRows([...due, ...other]) : <p>{t('dashboard.empty')}</p>) : status}
   </section>
 
   return <section className="cw-overview space-y-4">
@@ -73,16 +94,7 @@ export default function PendingReimbursements({ monthId, compact = false }) {
       {[[t('caseFile.due'), due], [t('dashboard.external'), other]].map(([heading, rows]) => rows.length > 0 &&
         <section key={heading} className="cw-disclosure space-y-1 py-2">
           <h2 className="font-semibold">{heading}</h2>
-          {rows.map(row => (
-            <Link key={row.id} className="cw-ledger" to={`/months/${monthId}?tab=pending&recipient=${selected}&case=${row.id}`}>
-              <span className="min-w-0"><strong className="block break-words">
-                {transactionListLabel({ description: row.label }) || t('month_detail.missing_merchant')}
-              </strong><small>{[row.company, dayLabel(row.date, i18n.language, t('month_detail.missing_date')), row.account].filter(Boolean).join(' · ')}</small>
-                {row.next_follow_up && <small className="block">{t('caseFile.next')} · {dayLabel(row.next_follow_up, i18n.language, '—')}</small>}
-              </span>
-              <strong className="shrink-0 tabular-nums">{fmt(row.remaining / 100)}</strong>
-            </Link>
-          ))}
+          {renderRows(rows)}
         </section>)}
       {!advances.length && <p>{t('dashboard.empty')}</p>}
     </> : status}
