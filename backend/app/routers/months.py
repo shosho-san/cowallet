@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 from ..database import get_db
 from ..month_creation import create_if_missing
-from .. import models, planned_payments, schemas
+from .. import models, planned_payments, schemas, spending
 from ..auth import get_current_user, get_current_group
 from .push import send_notification
 
@@ -153,6 +153,15 @@ def get_month(month_id: int, db: Session = Depends(get_db), group: models.Group 
     if not month:
         raise HTTPException(status_code=404, detail="Month not found")
     return _to_detail(month, db)
+
+
+@router.get("/{month_id}/spending")
+def get_month_spending(month_id: int, db: Session = Depends(get_db),
+                       group: models.Group = Depends(get_current_group)):
+    month = db.query(models.Month).filter_by(id=month_id, group_id=group.id).first()
+    if month is None:
+        raise HTTPException(404, "Month not found")
+    return spending.report(db, group, month)
 
 
 @router.patch("/{month_id}/transfer", response_model=schemas.MonthDetail)

@@ -105,6 +105,7 @@ export const api = {
   },
   createMonth:     (data)       => request('/months', { method: 'POST', body: JSON.stringify(data) })
                                      .then(r => { invalidate('months', 'stats') ; return r }),
+  getMonthSpending: (id) => request(`/months/${id}/spending`),
   getMonth:        (id)         => cached(`month:${id}`, () => request(`/months/${id}`)),
   deleteMonth:     (id)         => request(`/months/${id}`, { method: 'DELETE' })
                                      .then(r => { invalidate('months', `month:${id}`, 'stats') ; return r }),
