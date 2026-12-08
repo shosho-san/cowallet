@@ -4,7 +4,7 @@ import json
 
 from fastapi import HTTPException
 
-from . import mandate_notes, merchant_aliases, schemas
+from . import axa_details, mandate_notes, merchant_aliases, schemas
 from .settlement_math import cents
 from .settlements import is_purchase
 from .transfer_matching import currency
@@ -19,17 +19,25 @@ def reference(tx):
                       ["legacy", tx.id, tx.date, tx.description, tx.amount])
 
 
-def rule(tx):
+def payment_rules(tx):
     account = tx.source_account_key
     if not account and tx.account_name:
         account = [tx.source_user_id, tx.source_provider, tx.account_name]
     mandate = mandate_notes.identity(tx)
-    if mandate:
-        return json.dumps(["mandate", account, *mandate])
+    rules = [json.dumps(["mandate", account, *mandate])] if mandate else []
+    label_mandate = axa_details.label_mandate(tx)
+    if label_mandate and account:
+        rules.append(json.dumps(["axa-mandate", account, *label_mandate]))
+    if rules:
+        return rules
     merchant = merchant_aliases.identity(tx)
     if merchant and account:
-        return json.dumps(["merchant", account, merchant, cents(tx.amount)])
-    return None
+        return [json.dumps(["merchant", account, merchant, cents(tx.amount)])]
+    return []
+
+
+def rule(tx):
+    return next(iter(payment_rules(tx)), None)
 
 
 def resolve(month, rows=None):
@@ -51,12 +59,14 @@ def resolve(month, rows=None):
             waiting[charge.payment_rule].append(charge.id)
     if waiting:
         candidates = defaultdict(list)
+        demand = defaultdict(int)
         for tx in by_ref.values():
-            key = rule(tx)
-            if key in waiting:
-                candidates[key].append(tx)
+            for key in payment_rules(tx):
+                if key in waiting:
+                    candidates[key].append(tx)
+                    demand[tx.id] += len(waiting[key])
         for key, ids in waiting.items():
-            if len(ids) == 1 and len(candidates[key]) == 1:
+            if len(ids) == 1 and len(candidates[key]) == 1 and demand[candidates[key][0].id] == 1:
                 linked[ids[0]] = candidates[key][0]
     return linked
 

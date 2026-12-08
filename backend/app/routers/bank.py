@@ -12,7 +12,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
 from . import reimbursements
-from .. import paypal_installments
+from .. import axa_details, paypal_installments
 from ..settlements import Ledger
 from ..database import get_db
 from .. import planned_payments, joint_forecast, recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
@@ -558,6 +558,7 @@ def get_month_transactions(
             "is_card":      tx.is_card,
             "detail":        tx.detail,
             "bank_details":  tx.bank_details,
+            "axa_label_mandate": axa_details.label_mandate(tx),
             "paypal_details": tx.paypal_details,
             "card_last4":    tx.card_last4,
             "card_owner":    owners.get(tx.card_last4 or ""),
