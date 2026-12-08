@@ -4,11 +4,10 @@ import { useAuth } from './context/AuthContext'
 import CurrentMonthPage from './pages/CurrentMonthPage'
 import Layout from './components/Layout'
 const LoginPage = lazy(() => import('./pages/LoginPage'))
-const MonthsPage = lazy(() => import('./pages/MonthsPage'))
 const MonthDetailPage = lazy(() => import('./pages/MonthDetailPage'))
 
 // Chargées à la demande : les graphiques (Historique, Budget) pèsent plus que tout le reste,
-// le premier écran (Mes mois, un mois) s'ouvre sans les attendre
+// le premier écran du mois s'ouvre sans les attendre
 const historyPage = () => import('./pages/HistoryPage')
 const budgetPage  = () => import('./pages/BudgetPage')
 const HistoryPage      = lazy(historyPage)
@@ -56,7 +55,7 @@ export default function App() {
       <Route path="/home" element={<PrivateRoute><CurrentMonthPage tab="overview" /></PrivateRoute>} />
       <Route path="/operations" element={<PrivateRoute><CurrentMonthPage tab="transactions" /></PrivateRoute>} />
       <Route path="/together" element={<PrivateRoute><CurrentMonthPage tab="reimbursements" /></PrivateRoute>} />
-      <Route path="/months"      element={<PrivateRoute><MonthsPage /></PrivateRoute>} />
+      <Route path="/months"      element={<Navigate to="/home" replace />} />
       <Route path="/months/:id"  element={<PrivateRoute><MonthDetailPage /></PrivateRoute>} />
       <Route path="/history"     element={<PrivateRoute><HistoryPage /></PrivateRoute>} />
       <Route path="/search"      element={<PrivateRoute><SearchPage /></PrivateRoute>} />

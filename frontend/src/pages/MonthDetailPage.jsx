@@ -43,6 +43,7 @@ function MonthDetail({ id }) {
   const [bva,   setBva]             = useState(null)
   const [uncategorized, setUncategorized] = useState(0)
   const [loading, setLoading]       = useState(true)
+  const [loadError, setLoadError]   = useState(false)
   const [transferLoading, setTL]    = useState(false)
 
   // Forms / modals
@@ -56,6 +57,7 @@ function MonthDetail({ id }) {
   const [deletingMonth, setDeletingMonth]       = useState(false)
 
   const load = useCallback(async () => {
+    setLoadError(false)
     try {
       const [data, all, bvaData] = await Promise.all([api.getMonth(id), api.getMonths(), api.getBudgetVsActual(id).catch(() => null)])
       setMonth(data)
@@ -63,7 +65,7 @@ function MonthDetail({ id }) {
       setMonths(all) // trié desc (plus récent en premier)
       setBva(bvaData)
     } catch {
-      navigate('/months', { replace: true })
+      setLoadError(true)
     } finally {
       setLoading(false)
     }
@@ -107,7 +109,7 @@ function MonthDetail({ id }) {
     setDeletingMonth(true)
     try {
       await api.deleteMonth(id)
-      navigate('/months', { replace: true })
+      navigate('/home', { replace: true })
     } finally {
       setDeletingMonth(false)
     }
@@ -157,6 +159,11 @@ function MonthDetail({ id }) {
     charges,
   }))
 
+  if (loadError) return <div className="p-6 space-y-3">
+    <p role="alert">{t('months.load_error_title')}</p>
+    <button className="hit underline" onClick={load}>{t('months.btn_retry')}</button>
+    <button className="hit underline" onClick={() => navigate('/home', { replace: true })}>{t('design.home')}</button>
+  </div>
   if (loading || !month || String(month.id) !== id) return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50">
       <div className="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin" />
@@ -169,7 +176,7 @@ function MonthDetail({ id }) {
       className="min-h-screen bg-slate-50 pb-safe page-enter"
     >
       {/* Header : sticky sur mobile */}
-      <MonthHeader month={month} prevMonth={prevMonth} nextMonth={nextMonth} />
+      <MonthHeader month={month} prevMonth={prevMonth} nextMonth={nextMonth} months={months} onMonthsChanged={load} />
 
       {/* Layout desktop 2 colonnes */}
       <div className={activeTab === 'charges' ? 'max-w-6xl mx-auto lg:px-6 lg:py-6 lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start' : 'max-w-4xl mx-auto lg:px-6 lg:py-6'}>

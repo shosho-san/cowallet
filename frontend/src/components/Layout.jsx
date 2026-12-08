@@ -76,7 +76,6 @@ export default function Layout({ children }) {
   function isActive(to) {
     if (monthPath) return to === ({ transactions: '/operations', reimbursements: '/together' }[tab] || '/home')
     if (location.pathname === '/search') return to === '/operations'
-    if (location.pathname === '/months') return to === '/home'
     return location.pathname.startsWith(to)
   }
   const navigate  = useNavigate()

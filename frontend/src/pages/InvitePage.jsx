@@ -17,7 +17,7 @@ export default function InvitePage() {
     } else if (config && !config.has_group) {
       navigate('/group-setup', { replace: true })
     } else {
-      navigate('/months', { replace: true })
+      navigate('/home', { replace: true })
     }
   }, [ready, user, config])
 

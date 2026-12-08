@@ -422,7 +422,7 @@
     "budget_detail": "Subcategory",
     "from_account": "Source account",
     "to_account": "Destination account",
-    "aria_back_months": "Back to months",
+    "choose_month": "Choose a month",
     "missing_date": "Date unavailable",
     "missing_merchant": "Merchant unavailable",
     "repair_paypal": "Complete this PayPal payment",

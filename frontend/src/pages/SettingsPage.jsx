@@ -49,7 +49,7 @@ export default function SettingsPage() {
       <div className="bg-gradient-to-r from-violet-600 to-indigo-600 safe-top px-4 pb-10 lg:pb-12">
         <div className="max-w-6xl mx-auto lg:px-6 flex items-center gap-3">
           <button
-            onClick={() => navigate(section ? '/settings' : '/months')}
+            onClick={() => navigate(section ? '/settings' : '/home')}
             aria-label={t('settings.aria_back')}
             className="lg:hidden w-10 h-10 rounded-full bg-white/20 flex items-center justify-center active:bg-white/30 transition"
           >

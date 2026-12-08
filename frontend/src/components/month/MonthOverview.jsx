@@ -41,7 +41,7 @@ export default function MonthOverview({ month, bva }) {
     </SpendingOverview> : <>{recent === null ? retry : <p role="status">…</p>}{household}</>}
 
     <div className="flex flex-wrap gap-4 text-sm underline"><Link className="hit" to="/history">{t('nav.history')}</Link>
-      <Link className="hit" to="/months">{t('nav.months')}</Link><Link className="hit" to="/settings">{t('nav.settings')}</Link></div>
+      <Link className="hit" to="/search">{t('search.title')}</Link><Link className="hit" to="/settings">{t('nav.settings')}</Link></div>
   </section>
 }
 

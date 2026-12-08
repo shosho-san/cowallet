@@ -422,7 +422,7 @@
     "budget_detail": "Sous-catégorie",
     "from_account": "Compte d’origine",
     "to_account": "Compte de destination",
-    "aria_back_months": "Retour aux mois",
+    "choose_month": "Choisir un mois",
     "missing_date": "Date non communiquée",
     "missing_merchant": "Commerçant non communiqué",
     "repair_paypal": "Compléter ce paiement PayPal",

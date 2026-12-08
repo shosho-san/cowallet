@@ -61,7 +61,7 @@ export default function SearchPage() {
       <div className="bg-gradient-to-r from-violet-600 to-indigo-600 safe-top px-4 pb-6">
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           <button
-            onClick={() => navigate('/months')}
+            onClick={() => navigate('/home')}
             aria-label={t('search.back')}
             className="lg:hidden w-10 h-10 rounded-full bg-white/20 flex items-center justify-center active:bg-white/30 transition shrink-0"
           >
