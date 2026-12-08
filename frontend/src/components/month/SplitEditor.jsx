@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api'
-import { transactionListLabel } from './transactions'
 
-export default function SplitEditor({ report, initialId, money, direction, onClose, onSaved }) {
+export default function SplitEditor({ report, initialId, money, direction, purchaseLabel, onClose, onSaved }) {
   const { t } = useTranslation()
   const items = report.editable || []
   const initial = items.find(row => row.id === initialId)
@@ -50,7 +49,7 @@ export default function SplitEditor({ report, initialId, money, direction, onClo
         <select className="block w-full min-w-0 rounded-lg border p-2" value={id} onChange={e => select(e.target.value)}>
           <option value="">{t('split.choose')}</option>
           {items.map(item => <option key={item.id} value={item.id}>
-            {item.date} · {transactionListLabel({ description: item.label })} · {money(item.gross)} · {report.members[item.payer]}
+            {item.date} · {purchaseLabel(item)} · {money(item.gross)} · {report.members[item.payer]}
           </option>)}
         </select>
       </label>

@@ -39,3 +39,9 @@ it('compacts statement metadata in the list and keeps the merchant, location and
   expect(label('VIREMENT INSTANTANE\nVIR INST M EXEMPLE\nLoyer novembre\nIPR000123')).toBe('M EXEMPLE Loyer novembre')
   expect(label('Achat 2026 édition limitée')).toBe('Achat 2026 édition limitée')
 })
+
+it('shows only the creditor for a fixed-width direct debit without a linked expense', () => {
+  const description = 'PRLV ECOLE DU PARC  SCOLARITE DECEMBRE  MANDAT-123'
+  expect(transactionListLabel({ description })).toBe('ECOLE DU PARC')
+  expect(transactionListLabel({ description, merchant_alias: 'École du quartier' })).toBe('École du quartier')
+})

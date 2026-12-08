@@ -73,3 +73,22 @@ it('describes the same balance from each signed-in member’s perspective', () =
   expect(balanceLabel(t, 19, report, fmt, -6200)).toBe('Tu dois 62 € à Sam')
   expect(balanceLabel(t, 34, report, fmt, 0)).toBe(t('repay.balanced'))
 })
+
+it('uses the linked expense name on the reimbursement and in the split editor', async () => {
+  const raw = 'PRLV ECOLE DU PARC  SCOLARITE DECEMBRE  MANDAT-123'
+  const purchase = { id: 21, month_id: 2, label: raw, date: '2026-12-04', payer: 34,
+    state: 'due', percent: 33, net: 67100, gross: 67100, remaining: 4041 }
+  vi.spyOn(api, 'reimbursements').mockResolvedValue({ members: { 19: 'Alex', 34: 'Sam' },
+    first: 19, second: 34, currency: 'EUR', balance: -4041, global_balance: -4041, opening: 0,
+    shares: [22143, 44957], advances: [0, 67100], transfers: [], payments: [], refunds: [],
+    purchases: [purchase], editable: [purchase] })
+  const label = 'Scolarité · École du Parc'
+  const month = { id: 2, year: 2026, month: 12, label: 'Décembre',
+    charges: [{ label, linked_transaction: { id: 21 } }] }
+  render(<MemoryRouter><ReimbursementsTab month={month} /></MemoryRouter>)
+  expect(await screen.findByText(label)).toBeVisible()
+  expect(screen.queryByText(/MANDAT-123/)).toBeNull()
+  fireEvent.click(screen.getAllByRole('button', { name: i18n.t('split.edit') })[0])
+  expect(screen.getByRole('option', { name: /Scolarité · École du Parc/ })).toBeInTheDocument()
+  vi.restoreAllMocks()
+})

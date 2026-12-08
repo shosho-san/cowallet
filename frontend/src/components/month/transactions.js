@@ -26,6 +26,9 @@ export function transactionListLabel(tx) {
   const debit = sepaDebit(tx)
   if (debit?.name) return debit.name
   const raw = (tx.description || '').trim()
+  // Some banks put the creditor before fixed-width remittance and mandate fields.
+  const debitFields = /^PRLV\s+(?!SEPA\b)(.+?)(?:\s{2,}|[\r\n]+)\S/i.exec(raw)
+  if (debitFields) return debitFields[1].trim()
   const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
   const flat = lines.join(' ').replace(/\s+/g, ' ')
   const date = /\b\d{2}\/\d{2}(?:\/(?:\d{4}|\d{2}))?\b/g

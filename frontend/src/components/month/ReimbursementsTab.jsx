@@ -94,6 +94,11 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
   }
   const transferLabel = tx => [tx.date, money(tx.cents), members[tx.debtor] + ' → ' + members[tx.recipient],
     tx.label, tx.account, tx.reference].filter(Boolean).join(' · ')
+  const plannedLabels = new Map()
+  for (const charge of month.charges || []) {
+    if (charge.linked_transaction) plannedLabels.set(charge.linked_transaction.id, charge.label)
+  }
+  const purchaseLabel = row => plannedLabels.get(row.id) || transactionListLabel({ description: row.label })
   const paidTotal = data.payments.reduce((s, p) => s + (p.voided ? 0 : p.cents), 0)
 
   return <section className="min-w-0 space-y-4">
@@ -120,7 +125,7 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
 
     {second && <div ref={editor}>
       {editId === null ? <button className={button} onClick={() => setEditId(0)}>{t('split.edit')}</button> :
-        <SplitEditor key={editId} report={data} initialId={editId} money={money} direction={direction}
+        <SplitEditor key={editId} purchaseLabel={purchaseLabel} report={data} initialId={editId} money={money} direction={direction}
           onClose={() => setEditId(null)} onSaved={async () => { await load(); setEditId(null) }} />}
     </div>}
     {second && <fieldset disabled={busy} className="space-y-2 min-w-0">
@@ -163,7 +168,7 @@ export default function ReimbursementsTab({ month, categoriesMap }) {
       {data.purchases.filter(p => !payerFilter || p.payer === payerFilter).map(p => <div key={p.id}><Link to={'/months/' + p.month_id + '?tab=transactions&transaction=' + p.id}
         className="block py-2 border-b last:border-0 text-sm break-words">
         <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <strong className="min-w-0">{transactionListLabel({ description: p.label }) || t('month_detail.missing_merchant')}</strong>
+          <strong className="min-w-0">{purchaseLabel(p) || t('month_detail.missing_merchant')}</strong>
           <strong className="whitespace-nowrap tabular-nums">{money(p.net)}</strong>
         </span>
         <span className="my-1 flex flex-wrap items-center gap-1">

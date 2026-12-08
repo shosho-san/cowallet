@@ -12,7 +12,7 @@ it('previews the selected booking and saves its displayed split and balance only
   const save = vi.spyOn(api, 'saveSplit').mockResolvedValue({ updated: 21 })
   const done = vi.fn()
   render(<SplitEditor report={report} initialId={21} money={n => (n / 100).toFixed(2) + ' €'}
-    direction={n => 'Solde ' + n} onSaved={done} onClose={() => {}} />)
+    purchaseLabel={row => row.label} direction={n => 'Solde ' + n} onSaved={done} onClose={() => {}} />)
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '33' } })
   expect(await screen.findByText(/Solde -3900/)).toBeInTheDocument()
   expect(screen.getByText('Lou · 67 % · 201.00 €')).toBeInTheDocument()
