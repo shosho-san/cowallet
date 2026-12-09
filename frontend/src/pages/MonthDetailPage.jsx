@@ -173,12 +173,13 @@ function MonthDetail({ id }) {
   )
 
 
+  const stationery = month.month === 12 && activeTab === 'overview'
   return (
     <div
-      className="min-h-screen bg-slate-50 pb-safe page-enter"
+      className={`min-h-screen bg-slate-50 pb-safe page-enter${stationery ? ' cw-paper' : ''}`}
     >
       {/* Header : sticky sur mobile */}
-      <MonthHeader month={month} prevMonth={prevMonth} nextMonth={nextMonth} months={months} onMonthsChanged={load} />
+      <MonthHeader stationery={stationery} month={month} prevMonth={prevMonth} nextMonth={nextMonth} months={months} onMonthsChanged={load} />
 
       {/* Layout desktop 2 colonnes */}
       <div className={activeTab === 'charges' ? 'max-w-6xl mx-auto lg:px-6 lg:py-6 lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start' : 'max-w-4xl mx-auto lg:px-6 lg:py-6'}>
@@ -234,7 +235,7 @@ function MonthDetail({ id }) {
         <div className="lg:col-span-2 px-4 lg:px-0 mt-4 lg:mt-0">
 
           {/* Onglets */}
-          {activeTab === 'overview' && <MonthOverview key={month.id} month={month} />}
+          {activeTab === 'overview' && <MonthOverview key={month.id} month={month} stationery={stationery} />}
           {activeTab === 'pending' && (searchParams.has('case') ? (
             <Suspense fallback={<p role="status">…</p>}>
               <ReimbursementCase key={searchParams.get('case')} caseId={searchParams.get('case')} monthId={month.id} />

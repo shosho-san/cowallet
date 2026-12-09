@@ -10,7 +10,7 @@ function accountScope(row) {
   return row.payer_id == null ? 'unassigned' : String(row.payer_id)
 }
 
-export default function SpendingOverview({ month, data, userId, forecast, children }) {
+export default function SpendingOverview({ month, data, userId, forecast, children, stationery = false }) {
   const { t, i18n } = useTranslation()
   const fmt = useFmt()
   const [selected, setSelected] = useState('')
@@ -37,7 +37,8 @@ export default function SpendingOverview({ month, data, userId, forecast, childr
     setDetail(value)
     setNoEffect(false)
   }
-  return <section className="space-y-3">
+  const amount = fmt((gross - credits) / 100)
+  const content = <section className="space-y-3">
     <label className="block font-semibold">{t('net.accounts')}
       <select value={scope} onChange={event => { setSelected(event.target.value); setNoEffect(false) }}
         className="ml-2 max-w-full rounded-lg border p-2">
@@ -47,9 +48,9 @@ export default function SpendingOverview({ month, data, userId, forecast, childr
         <option value="all">{t('net.household')}</option>
       </select>
     </label>
-    <div className="cw-feature">
-      <h2>{t('net.title')}</h2><p className="cw-number">{fmt((gross - credits) / 100)}</p><p>{month.label}</p>
-    </div>
+    {!stationery && <div className="cw-feature">
+      <h2>{t('net.title')}</h2><p className="cw-number">{amount}</p><p>{month.label}</p>
+    </div>}
     <dl className="cw-disclosure space-y-2">
       <div className="flex items-start justify-between gap-3"><dt>{t('net.gross')}</dt><dd>{fmt(gross / 100)}</dd></div>
       {donations > 0 && <div className="flex justify-between gap-3 pl-3 text-sm"><dt>{t('net.includingGifts')}</dt><dd>{fmt(donations / 100)}</dd></div>}
@@ -93,4 +94,13 @@ export default function SpendingOverview({ month, data, userId, forecast, childr
       </Link>
     })}
   </section>
+  if (!stationery) return content
+  return <details className="cw-paper-spending">
+    <summary>
+      <span><strong className="cw-title block">{t('net.monthlyTitle')}</strong>
+        <span className="cw-number block">{amount}</span></span>
+      <span className="cw-paper-chevron" aria-hidden="true">›</span>
+    </summary>
+    {content}
+  </details>
 }

@@ -63,6 +63,7 @@
     "creditDetail": "Money received by category"
   },
   "net": {
+    "monthlyTitle": "Monthly spending",
     "contribution": "{{name}}’s joint account contribution",
     "contributionPaid": "Received in the joint account: {{paid}} of {{planned}} planned.",
     "contributionDue": "Still to transfer: {{amount}}",

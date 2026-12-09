@@ -99,3 +99,71 @@
 .cw-primary, .cw-search { display: block; padding: .65rem .9rem; min-height: 44px; border-radius: .75rem; font-weight: 600; }
 .cw-primary { background: #174b41; color: #fff; }
 .cw-search { background: #fffffa; border: 1px solid #aebfa8; color: #174b41; }
+
+/* December stationery on the monthly home screen. */
+.cw-paper {
+  --paper: #faf9f5;
+  --pine: #084a35;
+  --rule: #a4b5a8;
+  background: var(--paper);
+  color: #242823;
+}
+.cw-paper .cw-month-header { background: var(--pine); padding-top: max(.45rem, env(safe-area-inset-top)); }
+.cw-paper .cw-month-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .1rem .5rem;
+}
+.cw-paper-brand { grid-area: 1 / 1; font-size: 1.45rem; font-weight: 750; color: white; }
+.cw-paper .cw-month-settings { grid-area: 1 / 2; justify-self: end; display: grid; place-items: center; min-width: 44px; }
+.cw-paper-stamp {
+  grid-area: 2 / 2;
+  width: clamp(3.2rem, 19vw, 6rem);
+  height: auto;
+  margin: 0 .25rem .25rem 0;
+  border-radius: .35rem;
+  transform: rotate(5deg);
+}
+.cw-paper .cw-month-controls { grid-area: 2 / 1; justify-content: flex-start; gap: 0; }
+.cw-paper .cw-month-controls h1 { font-size: clamp(1.05rem, 4.8vw, 1.85rem); line-height: 1.2; }
+.cw-paper .cw-month-controls > button { background: transparent; width: 44px; height: 44px; }
+.cw-paper .cw-title, .cw-paper .cw-number, .cw-paper .cw-feature h2 {
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.cw-paper .cw-disclosure, .cw-paper .cw-feature {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: .5rem 0;
+}
+.cw-paper .cw-pending-summary { border-bottom: 1px solid var(--rule); }
+.cw-paper .cw-pending-summary > a { display: block; border: 0; }
+.cw-paper .cw-pending-total { display: block; margin-top: .35rem; }
+.cw-paper .cw-pending-total, .cw-paper .cw-feature .cw-number {
+  color: var(--pine);
+  font-size: clamp(2.2rem, 8vw, 3.25rem);
+  line-height: 1.15;
+}
+.cw-paper .cw-pending-total span { font-size: 1rem; vertical-align: middle; }
+.cw-paper .cw-pending-due { padding: .4rem .25rem .75rem; }
+.cw-paper .cw-pending-due::before {
+  content: ''; display: inline-block; width: .55rem; height: .55rem;
+  margin-right: .55rem; border-radius: 50%; background: #c13429;
+}
+.cw-paper .cw-pending-summary li { border: 0; border-top: 1px solid var(--rule); }
+.cw-paper .cw-pending-summary li .cw-ledger { border: 0; padding-block: .9rem; }
+.cw-paper .cw-feature h2 { font-size: 1.35rem; }
+main:has(.cw-paper) ~ nav.nav-safe { background: #faf9f5; border-color: #a4b5a8; }
+main:has(.cw-paper) ~ nav.nav-safe [aria-current="page"] { color: #084a35; }
+.cw-paper-spending > summary {
+  display: flex; justify-content: space-between; align-items: center;
+  min-height: 56px; padding: .5rem .25rem; cursor: pointer; list-style: none;
+}
+.cw-paper-spending > summary::-webkit-details-marker { display: none; }
+.cw-paper-spending .cw-number { color: var(--pine); }
+.cw-paper-chevron { font-size: 1.5rem; }
+.cw-paper-spending[open] .cw-paper-chevron { transform: rotate(90deg); }

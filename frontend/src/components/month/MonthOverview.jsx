@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import SpendingOverview from './SpendingOverview'
 import PendingReimbursements from './PendingReimbursements'
 
-export default function MonthOverview({ month }) {
+export default function MonthOverview({ month, stationery = false }) {
   const { t } = useTranslation()
   const { user } = useAuth()
   const [recent, setRecent] = useState()
@@ -21,7 +21,7 @@ export default function MonthOverview({ month }) {
   const retry = <button className="hit underline" onClick={() => setAttempt(n => n + 1)}>{t('months.btn_retry')}</button>
   return <section className="cw-overview space-y-4">
     <PendingReimbursements monthId={month.id} compact />
-    {recent ? <SpendingOverview key={month.id} month={month} data={recent} userId={user?.userId} />
+    {recent ? <SpendingOverview key={month.id} month={month} data={recent} stationery={stationery} userId={user?.userId} />
       : recent === null ? retry : <p role="status">…</p>}
     <div className="flex flex-wrap gap-4 text-sm underline">
       <Link className="hit" to={link('charges')}>{t('design.openForecast')}</Link>
