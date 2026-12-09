@@ -1,236 +1,147 @@
 # Le Panier de Sous
 
 <p align="center">
-  <img src="docs/logo.png" alt="Le Panier de Sous" width="120" />
+  <img src="docs/logo.png" alt="Logo du Panier de Sous" width="120" />
 </p>
 
-**Most finance apps are built for one person. Le Panier de Sous is built for two.** You plan the month's shared expenses together, it tells each of you how much to transfer to the joint account, then your bank transactions come in on their own, already sorted, so you always know where you stand.
+Le Panier de Sous est une application de budget auto-hébergée pour deux personnes. Chaque membre peut voir combien il lui reste à verser sur le compte commun, qui a avancé un achat et quels remboursements restent à recevoir. La connexion bancaire est facultative. L’interface est disponible en français et en anglais, sur ordinateur ou comme application installée sur téléphone.
 
-*An open source, Docker-deployable expense tracker for couples. Budget planning, bank sync, and real-time notifications. Installable on iOS and Android.*
+## Se repérer dans le mois
 
-## Why Le Panier de Sous
+Après connexion, **Accueil** ouvre le mois courant sur les comptes de la personne connectée. Le sélecteur permet de consulter l’autre membre, le compte commun, les opérations à attribuer ou tout le foyer. Les flèches changent de mois. Toucher le nom du mois ouvre la liste pour en choisir, créer ou supprimer un. Les anciens favoris vers `/months` ouvrent l’accueil.
 
-- **Built around the joint account**: list the month's shared charges, get each person's transfer with your split (50/50, 60/40…). Recurring charges and instalments carry over on their own.
-- **Your bank does the data entry**: with bank sync on, new transactions arrive every morning and are categorized as they come in, learning from your past choices. Correct one, and the next payment at that merchant follows. PayPal and transfers are left for you to sort.
-- **Always know where you stand**: planned vs actual, category by category, updated after each import. Tap a category to see its transactions. An alert tells you when you go over.
-- **The context your bank leaves out**: who paid (from each card's last 4 digits), the real purchase date, loan instalment details, and your own notes on any transaction, found by search.
-- **Budgets that follow reality**: when you start a new month, categories you keep going over are flagged with what you actually spent. You set the new amount.
-- **Your data stays with you**: self-hosted, one container, SQLite. No telemetry, no account with us (see [Privacy](#privacy)).
+| Écran | Ce qu’on y fait |
+| --- | --- |
+| **Accueil** | Déplier les dépenses nettes, consulter les remboursements en attente et ouvrir leur dossier, y compris pour une avance d’un mois précédent. **Voir les dépenses prévues** ouvre le prévisionnel du foyer. |
+| **Opérations** | Filtrer les écritures du mois, ouvrir leur fiche et comparer les dépenses nettes des deux membres par catégorie. Les montants communs et ceux sans titulaire apparaissent séparément. |
+| **À deux** | Indiquer pour qui un achat a été payé, ajuster sa répartition et enregistrer les règlements entre membres. Le solde tient compte des mois précédents. |
+| **Budget perso** | Estimer son disponible à partir de ses revenus, de sa part du foyer, de ses dépenses personnelles et de ses investissements. Chaque montant ouvre son détail. Ce budget est privé. |
 
-## Features
+La **recherche** parcourt tous les mois. On peut retrouver une opération par son commerçant, son libellé ou une note, affiner par type, catégorie ou montant, puis ouvrir directement la fiche. L’**historique** permet de comparer le prévu et le réalisé par mois, de détailler une catégorie par commerçant et d’exporter les données au format CSV.
 
-### Budget & Expenses
-- **Monthly tracking** - each household’s sheet opens on the 1st at 06:55 (Europe/Paris), including when bank sync is disabled. You can prepare it early. Existing sheets keep their settings and charges. If the scheduled run is missed, the next morning job opens the current month before importing transactions.
-- **Configurable split** - 50/50, 60/40, or any ratio you want
-- **Recurring charges** - automatically copied to the next month
-- **Installment payments** - split a purchase over N months, auto-carried forward
-- **Actual vs planned** - enter real amounts alongside budgeted ones, see the delta
-- **Bulk delete** - select and delete multiple months at once
+<details>
+<summary>Aperçu de l’historique et du détail par catégorie</summary>
 
-### Categories & Organization
-- **Charge suggestions** - autocomplete based on past entries
-- **Custom categories** - create categories with icon and color
-- **Custom payment methods** - add your own payment methods
-- **Search** - find any charge or bank transaction across all months
-
-### Bank Sync (optional)
-- **Connect your bank** - link a joint account via Enable Banking (supports 2000+ banks across Europe)
-- **Automatic import** - booked debits and credits arrive every morning (7:00, Europe/Paris), retried once at noon if the bank is unreachable
-- **Manual import** - import transactions month by month, with debit filter and duplicate detection
-- **Auto-categorization** - transactions are categorized from past imports, recognizing the same merchant across stores (never for PayPal or bank transfers, where each payment can be for something different)
-- **Full bank label** - payment reason, loan instalment breakdown, real purchase date, and who paid (from each person's card's last 4 digits)
-- **Budget vs actual** - compare planned charges against real spending, category by category
-- **Filter by category** - in a month's transactions, tap a category to see only its transactions, with their total against the plan
-- **Budgets to adjust** - when a new month is created, categories that went over budget in at least 2 of the last 3 months are flagged with their average spending; you pick the new amount yourself
-- **Transaction notes** - add a note to any bank transaction for what the bank label does not say (who a PayPal debit went to, which instalment), found by search
-- **Access reminder** - banks cut the access after 90 to 180 days: you are reminded before it expires
-
-### History & Analytics
-- **History & charts** - monthly evolution (planned or actual), and planned vs actual by category over the months with bank statements; open a category to see where the money went, merchant by merchant
-- **Personal budget** - each person plans their own income, personal expenses and investments, visible only to them
-- **Sankey diagram** - visualize income, shared expenses, personal spending and investments
-- **CSV export** - keep a backup of all your data
-
-### Collaboration
-- **Multi-user** - invite your partner via a private invite link
-- **Push notifications** - your partner's changes, new bank transactions, over-budget alerts and a monthly reminder, each one switchable per person (iOS & Android)
-- **Group isolation** - each couple's data is fully isolated
-
-### App & Security
-- **PWA** - installable on iOS (Safari) and Android home screen
-- **English & French** - interface language switchable in settings
-- **Rate-limited login** - brute-force protection on the auth endpoint
-- **Password policy** - minimum 12 characters
-- **First-run setup** - two one-time registration codes issued on the host
-
-## Screenshots
-
-<p align="center">
-  <img src="docs/cowallet-homepage.png" alt="My months" width="32%" />
-  <img src="docs/cowallet-monthly-page.png" alt="Month detail" width="32%" />
-  <img src="docs/cowallet-transactions.png" alt="Bank transactions: categorized, who paid, notes" width="32%" />
+<p>
+  <img src="docs/cowallet-history.png" alt="Évolution du budget dans l’historique" width="38%" />
+  <img src="docs/cowallet-categories.png" alt="Détail des dépenses par catégorie" width="38%" />
 </p>
-<p align="center">
-  <img src="docs/cowallet-budgets.png" alt="Budgets to adjust" width="32%" />
-  <img src="docs/cowallet-history.png" alt="History" width="32%" />
-  <img src="docs/cowallet-categories.png" alt="History by category" width="32%" />
-</p>
+</details>
 
-## Quick Start
+## Préparer le compte commun
 
-### 1. Create a `docker-compose.yml`
+1. Dans **Dépenses prévues**, saisir les charges du mois et la répartition du foyer. Une dépense peut se répéter chaque mois ou être échelonnée. La contribution attendue de chaque membre reste ajustable au centime pour le mois.
+2. À réception d’un virement sur le compte commun, vérifier le membre auquel le crédit est attribué. Si nécessaire, le choisir dans la fiche. Le prévisionnel indique la cible, les versements reçus et le reste à verser, même en cas de versement partiel.
+3. Associer une dépense prévue au débit réellement payé. Pour les échéances suivantes, l’application peut reconnaître le même mandat ou le même commerçant au même montant sur le même compte. Si plusieurs paiements conviennent, le choix reste manuel.
 
-A `docker-compose.example.yml` is provided as a starting point. Copy it and adjust to your setup:
+La fiche du nouveau mois est préparée le 1er à **6 h 55, heure de Paris**, même si la synchronisation bancaire est désactivée. Les charges récurrentes et les échéances en cours sont reprises. On peut préparer le mois en avance et conserver ses réglages. Le traitement du matin rattrape une création manquée. Lorsqu’une catégorie a dépassé son budget au moins deux mois sur les trois précédents, sa dépense moyenne aide à fixer le prochain montant.
+
+Le calculateur du **Budget perso** accepte les dépenses hebdomadaires, mensuelles, trimestrielles, annuelles, ponctuelles ou en quatre fois. Le disponible et le diagramme des flux tiennent compte du rythme choisi pour le mois consulté.
+
+## Suivre un remboursement
+
+| Situation | Dans l’application |
+| --- | --- |
+| Un membre paie les courses du foyer avec son compte personnel | Dans la fiche de l’achat, choisir **Commun**. Pour 60 € partagés à 50/50, l’autre membre doit 30 €. La répartition peut être ajustée pour cet achat. |
+| Un membre avance 60 € pour l’autre | Choisir le nom du bénéficiaire. Les 60 € lui sont imputés. **À deux** tient compte des créances réciproques et des règlements déjà enregistrés. Un achat payé depuis le compte commun ne crée aucune dette entre membres. |
+| Une entreprise doit rembourser une avance | Marquer le débit **À rembourser**. Il apparaît dans **Opérations → Hors budget**. Associer chaque crédit reçu à l’avance. Pour 100 € avancés et 40 € reçus, la fiche indique encore 60 € à récupérer. Le débit et les crédits associés sont exclus des dépenses courantes. |
+
+Depuis **Accueil → Remboursements en attente**, ouvrir le dossier d’une avance pour retrouver l’opération d’origine, l’entreprise, le contact, la référence et l’historique. Une date de prochaine relance alimente **Relances à faire**. Après avoir contacté l’entreprise, choisir **Consigner une relance** pour enregistrer la date, le moyen de contact, la réponse et la prochaine échéance éventuelle.
+
+## Importer et rapprocher les opérations
+
+Dans **Paramètres → Banques et comptes**, connecter les établissements disponibles via Enable Banking, renommer les connexions et attribuer un profil à chaque compte (un membre ou **Commun**). Deux comptes ou portefeuilles du même établissement peuvent ainsi être distingués. Les débits et crédits comptabilisés des comptes activés sont importés à **7 h, heure de Paris**, avec une nouvelle tentative à midi en cas d’échec. L’import manuel par mois permet aussi de sélectionner les écritures, avec détection des doublons.
+
+| Écritures à rapprocher | Fonctionnement |
+| --- | --- |
+| Achat PayPal et prélèvement bancaire | Associer le portefeuille PayPal au compte effectivement débité. La règle traite les écritures déjà importées et les imports suivants. Pour un trajet Uber réglé par PayPal, l’achat rapproché affiche Uber. Un libellé saisi manuellement reste prioritaire. |
+| Virement entre deux comptes du foyer | Relier les deux comptes dans les paramètres. Un débit et un crédit compatibles sont rapprochés pour suivre le transfert sans le compter comme dépense. Les correspondances ambiguës restent à vérifier dans la fiche. |
+| Achat PayPal en quatre fois | Depuis la fiche de l’achat ou d’une échéance, confirmer leur association. La fiche présente le prix marchand, les échéances et les débits associés. Une échéance confirmée ne compte pas une seconde fois dans la catégorie de l’achat. |
+
+La fiche conserve le libellé bancaire d’origine et les détails transmis par l’établissement. Chaque membre peut modifier le libellé d’une opération et, pour un commerçant reconnu, appliquer ce nom à ses achats passés et futurs. Une note peut être propre à l’opération ou suivre un mandat SEPA. Les catégories et moyens de paiement sont personnalisables. La catégorisation peut reprendre les choix précédents pour un commerçant reconnu.
+
+## Installer avec Docker
+
+Depuis une copie du dépôt, partir du [fichier Compose fourni](docker-compose.example.yml).
 
 ```bash
 cp docker-compose.example.yml docker-compose.yml
 ```
 
-Replace `<host_folder_data>` with the folder on your host where data will be stored (e.g. `/home/user/cowallet/data`).
+Dans la copie, remplacer `<host_folder_data>` par le dossier persistant destiné à `/data`. Régler `PUID` et `PGID` sur les identifiants numériques du compte de service et lui donner les droits de lecture et d’écriture sur le dossier et les fichiers SQLite existants. Pour créer les catégories et moyens de paiement initiaux en français, choisir `APP_LANG=fr` avant la première configuration.
 
-```yaml
-services:
-  cowallet:
-    image: ghcr.io/shosho-san/cowallet:latest
-    container_name: cowallet
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8000:8000"
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - APP_LANG=en  # Default language for seeded data: en or fr
-    volumes:
-      - <host_folder_data>:/data
+```bash
+docker compose up -d
 ```
 
-Set PUID and PGID to the numeric IDs of your service account. Give that account read/write access to the data folder and existing SQLite files before starting. Back up the database before upgrading an existing deployment. Then start with `docker compose up -d`. The app is available at `http://localhost:8000`. Point your reverse proxy (Traefik, nginx, Caddy…) to port 8000 of the `cowallet` container.
+L’image est `ghcr.io/shosho-san/cowallet:latest`. Le fichier Compose expose le service sur `127.0.0.1:8000`. Sur l’hôte, ouvrir `http://localhost:8000`. Pour un accès distant, configurer le reverse proxy HTTPS et les paramètres WebAuthn pour l’adresse publique choisie. [Guide de déploiement et de sécurité](docs/security-hardening.md).
 
-### 2. First run
+### Créer les deux comptes
 
-The instance accepts two accounts in total. With the container running, generate the codes for the remaining places from the Docker host. Replace the example UID and GID with the service account's actual IDs.
+Sur l’hôte Docker, générer les codes d’inscription en utilisant les mêmes UID et GID que dans Compose. Exemple pour `1000:1000` :
 
 ```bash
 docker compose exec --user 1000:1000 cowallet python -m app.registration
 ```
 
-Give one code to each person for individual registration, or enter both codes in the two-person wizard at `/setup`. Running the command again replaces unused codes. The second successful registration closes enrollment automatically. Deleting a user does not reopen a place. On upgrade, existing accounts count toward the two places. An instance that previously completed the two-person wizard is already closed.
+Chaque personne utilise son code pour s’inscrire. L’assistant `/setup` permet aussi de créer les deux comptes en une fois. Le lien d’invitation sert à rejoindre le foyer et la création d’un compte demande son code d’inscription. Relancer la commande remplace les codes inutilisés. La deuxième inscription ferme les inscriptions. Les comptes existants comptent dans la limite de deux et supprimer un compte ne libère pas de place.
 
-## Bank Sync
+### Activer la connexion bancaire
 
-Bank sync is **optional**. The app works fully without it - it only adds the ability to import real transactions from your bank and compare them to your planned budget.
+1. Générer la paire de clés. Conserver la clé privée sur l’hôte et transmettre uniquement la clé publique à Enable Banking.
 
-It uses [Enable Banking](https://enablebanking.com), an open banking aggregator supporting 2000+ banks across Europe (France, Belgium, Spain, Germany, Italy, Netherlands…). A free tier is available and is sufficient for personal use.
+   ```bash
+   openssl genpkey -algorithm RSA -out enablebanking.pem -pkeyopt rsa_keygen_bits:4096
+   openssl rsa -in enablebanking.pem -pubout -out enablebanking_pub.pem
+   ```
 
-### 1. Generate an RSA key pair
+2. Créer une application dans la console [Enable Banking](https://enablebanking.com), y déposer `enablebanking_pub.pem` et relever l’App ID. Enregistrer l’URL publique exacte de retour, par exemple `https://budget.example.org/bank/callback`.
+3. Déposer la clé privée dans un dossier de secrets lisible par le compte de service. Compléter les listes `environment` et `volumes` **existantes** du service `cowallet` avec les entrées suivantes, en conservant le montage `/data`.
+
+   ```yaml
+   environment:
+     - ENABLEBANKING_APP_ID=<app-id>
+     - ENABLEBANKING_PRIVATE_KEY_PATH=/backend/secrets/enablebanking.pem
+   volumes:
+     - <dossier_secrets>/enablebanking.pem:/backend/secrets/enablebanking.pem:ro
+   ```
+
+4. Appliquer les changements avec `docker compose up -d`, puis ouvrir **Paramètres → Banques et comptes** pour autoriser l’accès auprès de la banque et choisir les comptes. Un rappel prévient de l’expiration prochaine du consentement.
+
+### Configurer l’instance
+
+| Variable | Effet |
+| --- | --- |
+| `PUID`, `PGID` | Identifiants du processus dans le conteneur. Valeur par défaut pour chacun : `1000`. |
+| `APP_LANG` | Langue des données initiales, `en` par défaut ou `fr`. La langue de l’interface se choisit séparément dans l’application. |
+| `SECRET_KEY` | Clé de signature des jetons. Générée et conservée au premier démarrage si elle est omise. |
+| `ALLOW_REGISTRATION`, `MAX_GROUPS` | `ALLOW_REGISTRATION=0` ferme les inscriptions avant la deuxième place. `MAX_GROUPS` limite le nombre de foyers (un par défaut). |
+| `AUTO_IMPORT` | `0` désactive l’import bancaire planifié. La création mensuelle reste active. |
+| `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN`, `WEBAUTHN_RP_NAME` | Pour les passkeys, adapter les valeurs de Compose à son domaine. Pour `https://budget.example.org:8443`, utiliser `budget.example.org` comme RP ID et l’URL HTTPS complète avec le port comme origine. Le nom affiché peut rester `Le Panier de Sous`. |
+
+Chaque membre peut ajouter une passkey dans les paramètres de son compte. Après enregistrement, les nouvelles connexions à ce compte demandent le mot de passe puis la passkey. Enregistrer une deuxième clé sur un autre appareil permet de conserver un accès de secours.
+
+### Mettre à jour
+
+Sauvegarder la base SQLite avant la mise à jour, soit conteneur arrêté, soit avec l’API de sauvegarde SQLite. Depuis le répertoire du projet Compose :
 
 ```bash
-openssl genpkey -algorithm RSA -out enablebanking.pem -pkeyopt rsa_keygen_bits:4096
-openssl rsa -in enablebanking.pem -pubout -out enablebanking_pub.pem
+docker compose pull
+docker compose up -d
 ```
 
-Keep `enablebanking.pem` private - you will mount it into the container.  
-You will upload `enablebanking_pub.pem` to the Enable Banking dashboard in the next step.
+## Application mobile et notifications
 
-### 2. Create an Enable Banking account
+Ajouter l’application à l’écran d’accueil depuis Safari sur iOS ou un navigateur compatible sur Android. Dans **Paramètres → Notifications**, activer l’appareil, puis choisir les alertes souhaitées : modifications du partenaire, import bancaire et expiration d’accès, premier dépassement de budget du mois ou rappel du 28 si le mois suivant reste à préparer.
 
-1. Go to [enablebanking.com](https://enablebanking.com) and sign up
-2. Create a new application in the dashboard
-3. Upload `enablebanking_pub.pem` as the public key for your application
-4. Note your **App ID**
+<a id="privacy"></a>
 
-### 3. Register your callback URL
+## Confidentialité
 
-In your Enable Banking application settings, add the following redirect URI:
+Les données du foyer sont conservées sur l’instance dans le volume `/data`. L’application ne collecte pas de télémétrie. La synchronisation bancaire échange avec Enable Banking lorsqu’elle est activée. Le sélecteur de banques peut charger les logos des établissements. Les notifications activées transitent par le service push du navigateur. [Conditions d’utilisation](CONDITIONS.md).
 
-```
-https://your-domain.com/bank/callback
-```
+## Projet et licence
 
-### 4. Update your `docker-compose.yml`
+Le Panier de Sous est un fork de CoWallet. Le frontend utilise React, Vite et Tailwind CSS, avec Recharts pour les graphiques. FastAPI sert l’API et le frontend compilé depuis le même conteneur. Les données sont stockées dans SQLite via SQLAlchemy.
 
-Add the following environment variables and volume to the `cowallet` service. Replace `<host_folder_secrets>` with the folder containing your `enablebanking.pem` file (e.g. `/home/user/cowallet/secrets`).
-
-```yaml
-    environment:
-      - ENABLEBANKING_APP_ID=your-app-id
-      - ENABLEBANKING_PRIVATE_KEY_PATH=/backend/secrets/enablebanking.pem
-    volumes:
-      - <host_folder_secrets>:/backend/secrets
-```
-
-Once configured, a **Bank connection** section appears in the app settings where you can connect your bank account.
-
-## Push Notifications
-
-Push notifications are supported on mobile (iOS and Android). To receive them, install the app on your phone first (Chrome or Safari: use "Add to Home Screen"), then open the app and go to **Settings › Notifications**. No server configuration needed.
-
-"On this device" turns notifications on for the phone or computer you are using. Each person then chooses what they receive, on all their devices:
-
-| Notification | When |
-|--------------|------|
-| **Your partner's changes** | Month created, charge added, edited or deleted, transfer done. Charges added in a row are grouped into one notification, sent 2 minutes after the last one. |
-| **Bank** | New transactions after the morning import, failed import, bank access about to expire |
-| **Over budget** | The first time in a month that actual spending goes over the plan, in total or in a category (checked after each import) |
-| **Reminder on the 28th** | Next month doesn't exist yet |
-
-## Privacy
-
-Le Panier de Sous sends no telemetry and needs no account outside your own server. All data stays in the `/data` volume. The only outside services are:
-
-| Service | Used for | When |
-|---------|----------|------|
-| [Enable Banking](https://enablebanking.com) | Reading your bank transactions | Only if you turn on bank sync |
-| Browser push services (Apple, Google, Mozilla) | Delivering notifications | Only on devices where notifications are on |
-| Google Fonts | Loading the interface font | Each time the app is opened |
-
-## Configuration
-
-All variables are optional. The app runs without any of them.
-
-| Variable | Description |
-|----------|-------------|
-| `SECRET_KEY` | JWT signing key - auto-generated and persisted on first run if not set |
-| `PUID` | User ID to run the backend process as (default: 1000) |
-| `PGID` | Group ID to run the backend process as (default: 1000) |
-| `APP_LANG` | Default language for seeded data: `en` (default) or `fr`. Sets the language of default categories and payment methods on first setup. |
-| `ALLOW_REGISTRATION` | Set to `0` to close registration early. Both individual registration and setup honor this setting. |
-| `MAX_GROUPS` | Maximum number of groups. Defaults to `1`. Registration is limited to two lifetime places independently of this setting. |
-| `ENABLEBANKING_APP_ID` | Enable Banking app ID - required for bank sync |
-| `ENABLEBANKING_PRIVATE_KEY_PATH` | Path to the RSA private key inside the container - required for bank sync |
-| `AUTO_IMPORT` | Set to `0` to disable the automatic morning import (e.g. on a test instance sharing the bank connection: banks limit reads to about 4 per day) |
-
-## Passkey MFA
-
-Each account can enable MFA independently from **Settings → My account → Passkeys**. Cowallet keeps the password as the first factor and requires a WebAuthn passkey after it on every new sign-in once one is registered. Passkeys are stored per account in the SQLite database.
-
-For this deployment, keep the relying-party domain and exact HTTPS origin set to:
-
-    WEBAUTHN_RP_ID=panier.shosho.ovh
-    WEBAUTHN_ORIGIN=https://panier.shosho.ovh:54567
-    WEBAUTHN_RP_NAME=Le Panier de Sous
-
-The defaults match this domain. Change them if the public hostname changes. Registration and sign-in require HTTPS and a browser/authenticator that supports passkeys. Register a second passkey on another device before removing the only one.
-
-## Tech Stack
-
-- **Frontend** - React, Vite, Tailwind CSS, Recharts, PWA
-- **Backend** - FastAPI, SQLAlchemy, SQLite
-- **Auth** - JWT (PyJWT), bcrypt
-- **Push** - Web Push API, VAPID (pywebpush), compatible iOS 16.4+ and Android
-- **Proxy** - nginx
-
-## Stay updated & get involved
-
-- **Get notified of new versions**: click **Watch › Custom › Releases** at the top of this page. Using the `ghcr.io/shosho-san/cowallet` image from the Quick Start, you get each update with a simple `docker compose pull && docker compose up -d`.
-- **Found a bug or have an idea?** Open an [issue](https://github.com/ninidas/cowallet/issues): it helps everyone, rather than a change that stays on your own copy.
-- **Questions, setups, feedback**: share them in [Discussions](https://github.com/ninidas/cowallet/discussions).
-- **Using Le Panier de Sous?** A ⭐ helps other couples find it.
-
-## Name and logo
-
-Forks are welcome under the AGPL. If you distribute a modified version, please give it a different name and logo, so people can tell it apart from the original Le Panier de Sous. The license covers the code, not the CoWallet name or logo.
-
-## License
-
-AGPL-3.0 - see [LICENSE](LICENSE)
+Le projet CoWallet d’origine accueille les [signalements](https://github.com/ninidas/cowallet/issues) et les [discussions](https://github.com/ninidas/cowallet/discussions). Le code est distribué sous [licence AGPL-3.0](LICENSE). Pour distribuer une version modifiée, choisir un nom et un logo distincts. La licence du code ne couvre pas le nom ni le logo CoWallet.
