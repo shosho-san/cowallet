@@ -63,6 +63,7 @@
     "creditDetail": "Détail des sommes reçues par catégorie"
   },
   "net": {
+    "monthlyTitle": "Dépenses du mois",
     "contribution": "Versement de {{name}} au compte commun",
     "contributionPaid": "Reçu sur le compte commun : {{paid}} sur {{planned}} prévus.",
     "contributionDue": "Reste à verser : {{amount}}",

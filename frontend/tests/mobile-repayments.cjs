@@ -65,6 +65,22 @@ async function testPhone() {
     await page.goto('http://127.0.0.1:8000/months/' + monthId + '?tab=reimbursements')
     await page.getByText(/Reste à rembourser en fin de mois.*250,00/).waitFor()
     await page.getByText('Pour mobile-b', { exact: true }).waitFor()
+    checkpoint('december-stationery')
+    await page.route('**/api/months/' + monthId, async route => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...await response.json(), month: 12, label: 'Décembre 2026' } })
+    })
+    await page.goto('http://127.0.0.1:8000/months/' + monthId + '?tab=overview')
+    const stamp = page.locator('.cw-paper-stamp')
+    await stamp.waitFor()
+    await stamp.evaluate(img => img.decode())
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    checkpoint('open-monthly-spending')
+    await page.getByText('Dépenses du mois', { exact: true }).click()
+    await page.getByLabel('Afficher les comptes de').waitFor()
+    checkpoint('open-december-picker')
+    await page.getByRole('button', { name: /Choisir un mois/ }).click()
+    await page.getByRole('heading', { name: 'Choisir un mois', exact: true }).waitFor()
   } catch (error) {
     const page = browser.contexts()[0]?.pages()[0]
     if (page) {

@@ -67,13 +67,13 @@ export default function PendingReimbursements({ monthId, compact = false }) {
     </ul>
   }
 
-  if (compact) return <section className="cw-disclosure py-2">
+  if (compact) return <section className="cw-pending-summary cw-disclosure py-2">
     <Link className="cw-ledger" to={`/months/${monthId}?tab=pending`}>
       <span><strong className="cw-title block">{title}</strong>
         <small>{names.has(selected) ? t('dashboard.dueTo', { name: names.get(selected) }) : t('dashboard.openSheet')}</small></span>
-      <strong className="shrink-0 tabular-nums">{report && total} →</strong>
+      <strong className="cw-pending-total shrink-0 tabular-nums">{report && total} <span aria-hidden="true">→</span></strong>
     </Link>
-    {due.length > 0 && <p className="text-sm font-semibold">{t('caseFile.dueCount', { count: due.length })}</p>}
+    {due.length > 0 && <p className="cw-pending-due text-sm font-semibold">{t('caseFile.dueCount', { count: due.length })}</p>}
     {report ? (advances.length ? renderRows([...due, ...other]) : <p>{t('dashboard.empty')}</p>) : status}
   </section>
 
