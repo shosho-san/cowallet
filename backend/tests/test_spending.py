@@ -131,3 +131,34 @@ def test_company_case_details_manual_follow_up_and_history(client, db):
     assert client.post(url + "/follow-ups", headers=auth, json={
         **entry, "version": 3, "request_key": str(uuid4()),
     }).status_code == 409
+
+
+def test_matched_paypal_payee_is_shared_by_list_search_and_dashboard(client, db):
+    token, _, _, month = _couple(client, db)
+    bank = {"creditor.name": "PayPal Europe", "remittance_information": "PRLV SEPA PayPal Europe ICS.FR12ZZZ123456 .RUM.TEST"}
+    def purchase(key, payee):
+        return models.BankTransaction(month=month, saltedge_id=key, description=payee, date="2026-12-08",
+                                      amount=26.96, source_provider="LCL", bank_details=bank, paypal_id="wallet-" + key,
+                                      paypal_details={"creditor.name": payee}, paypal_date="2026-12-04")
+    trip = purchase("trip", "Uber Payments BV")
+    shop = purchase("shop", "Boutique exemple")
+    older = purchase("legacy", "Librairie exemple")
+    older.paypal_details = None
+    db.add_all([trip, shop, older])
+    db.commit()
+    auth = headers(token)
+    def rows():
+        return {r["id"]: r for r in client.get(f"/api/bank/months/{month.id}/transactions", headers=auth).json()}
+    listed = rows()
+    assert listed[trip.id]["paypal_merchant"] == "Uber"
+    assert listed[trip.id]["description"] == "Uber Payments BV"
+    assert listed[trip.id]["bank_details"] == bank
+    assert listed[older.id]["paypal_merchant"] == "Librairie exemple"
+    search = client.get("/api/search", headers=auth, params={"q": "Uber"}).json()["transactions"]
+    assert [(r["id"], r["paypal_merchant"]) for r in search] == [(trip.id, "Uber")]
+    dashboard = client.get(f"/api/months/{month.id}/spending", headers=auth).json()["rows"]
+    assert next(r for r in dashboard if r["id"] == trip.id)["paypal_merchant"] == "Uber"
+    assert client.patch(f"/api/bank/transactions/{trip.id}", headers=auth, json={"merchant_alias": "Mes courses"}).status_code == 200
+    updated = rows()
+    assert updated[trip.id]["merchant_alias"] == "Mes courses"
+    assert updated[shop.id]["merchant_alias"] is None

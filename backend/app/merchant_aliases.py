@@ -11,7 +11,35 @@ _CARD = re.compile(r"^(?:CARTE\s+\d+\s+)?CB\s+")
 _DATE = re.compile(r"\s+\d{2}/\d{2}(?:/\d{2,4})?\s*$")
 
 
+def paypal_payee(tx):
+    """The wallet side of a reconciled purchase, independent of the bank's funding mandate."""
+    if not tx.paypal_id:
+        return None
+    details = tx.paypal_details or {}
+    if details.get("bank_transaction_code.sub_code") == "LOAN":
+        return None
+    for candidate in (details.get("creditor.name"), tx.description):
+        if not isinstance(candidate, str):
+            continue
+        name = " ".join(candidate.split())
+        raw = statement_text(name)
+        if (name and any(c.isalpha() for c in name) and not INTERMEDIARY.match(raw)
+                and not re.match(r"^(?:PRLV|PRELVT|PR[ÉE]L[ÈE]VEMENT|SEPA|VIREMENT|PAYMENT|LOAN)\b", raw)):
+            return name
+    return None
+
+
+def paypal_display_name(tx):
+    name = paypal_payee(tx)
+    if name and re.fullmatch(r"Uber Payments B\.?V\.?", name, re.I):
+        return "Uber"
+    return name
+
+
 def identity(tx):
+    if tx.paypal_id:
+        payee = paypal_payee(tx)
+        return statement_text(payee) if payee else None
     raw = statement_text(tx.description)
     if not raw or tx.transfer_id or TRANSFER.match(raw) or raw.startswith(("RETRAIT", "CB RETRAIT")):
         return None

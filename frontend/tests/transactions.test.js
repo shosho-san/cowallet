@@ -45,3 +45,13 @@ it('shows only the creditor for a fixed-width direct debit without a linked expe
   expect(transactionListLabel({ description })).toBe('ECOLE DU PARC')
   expect(transactionListLabel({ description, merchant_alias: 'École du quartier' })).toBe('École du quartier')
 })
+
+it('shows the linked wallet merchant while retaining the bank debit type and explicit labels', () => {
+  const tx = { description: 'Uber Payments BV', paypal_merchant: 'Uber', amount: 26.96,
+    bank_details: { 'creditor.name': 'PayPal Europe', remittance_information: 'PRLV SEPA PayPal Europe' } }
+  expect(transactionListLabel(tx)).toBe('Uber')
+  expect(txKind(tx)).toBe('debit')
+  expect(transactionListLabel({ ...tx, merchant_alias: 'Chauffeur' })).toBe('Chauffeur')
+  expect(transactionListLabel({ ...tx, transaction_label: 'Trajet gare' })).toBe('Trajet gare')
+  expect(transactionListLabel({ ...tx, paypal_merchant: null })).toBe('PayPal Europe')
+})

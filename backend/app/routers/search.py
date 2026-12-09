@@ -108,6 +108,7 @@ def search(
         "transactions": [{
             "id": tx.id, "description": tx.description, "amount": tx.amount, "date": tx.date,
             "category": tx.category, "note": tx.note, "month_id": tx.month_id,
+            "paypal_merchant": info[tx.id]["paypal_merchant"],
             "transaction_label": tx.transaction_label,
             "merchant_alias": info[tx.id]["merchant_alias"],
             "mandate_note": info[tx.id]["mandate_note"],

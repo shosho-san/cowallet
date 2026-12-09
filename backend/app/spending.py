@@ -77,6 +77,7 @@ def report(db, group, month):
         reason, impact = effect(tx, funding, group.currency)
         details = tx.bank_details or {}
         rows.append(dict(id=tx.id, date=tx.date, purchase_date=tx.purchase_date, amount=tx.amount,
+                         paypal_merchant=merchant_aliases.paypal_display_name(tx),
                          description=tx.description, category=tx.category, detail=tx.detail,
                          budget_detail=tx.budget_detail, note=tx.note, is_card=tx.is_card,
                          transfer=bool(tx.transfer_id), bank_details={k: details[k] for k in
