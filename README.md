@@ -223,6 +223,7 @@ The defaults match this domain. Change them if the public hostname changes. Regi
 ## Stay updated & get involved
 
 - **Get notified of new versions**: click **Watch › Custom › Releases** at the top of this page. Using the `ghcr.io/shosho-san/cowallet` image from the Quick Start, you get each update with a simple `docker compose pull && docker compose up -d`.
+- On Synology DSM, you can get an email when the running container falls behind a published image. [Set up the GitHub webhook](deploy/synology-webhook/README.md).
 - **Found a bug or have an idea?** Open an [issue](https://github.com/ninidas/cowallet/issues): it helps everyone, rather than a change that stays on your own copy.
 - **Questions, setups, feedback**: share them in [Discussions](https://github.com/ninidas/cowallet/discussions).
 - **Using Le Panier de Sous?** A ⭐ helps other couples find it.

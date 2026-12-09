@@ -1,0 +1,16 @@
+services:
+  receiver:
+    image: ghcr.io/shosho-san/cowallet:latest
+    entrypoint: ["python", "-m", "uvicorn"]
+    command: ["receiver:create_app", "--factory", "--app-dir", "/hook", "--host", "0.0.0.0", "--port", "8080", "--no-proxy-headers", "--limit-concurrency", "16"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18087:8080"
+    volumes:
+      - ./receiver.py:/hook/receiver.py:ro
+      - ./github.secret:/run/secrets/github_hook:ro
+      - ./queue:/queue
