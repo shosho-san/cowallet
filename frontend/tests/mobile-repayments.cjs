@@ -75,10 +75,12 @@ async function testPhone() {
     await stamp.waitFor()
     await stamp.evaluate(img => img.decode())
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    checkpoint('open-monthly-spending')
     await page.getByText('Dépenses du mois', { exact: true }).click()
     await page.getByLabel('Afficher les comptes de').waitFor()
+    checkpoint('open-december-picker')
     await page.getByRole('button', { name: /Choisir un mois/ }).click()
-    await page.getByRole('dialog').waitFor()
+    await page.getByRole('heading', { name: 'Choisir un mois', exact: true }).waitFor()
   } catch (error) {
     const page = browser.contexts()[0]?.pages()[0]
     if (page) {
