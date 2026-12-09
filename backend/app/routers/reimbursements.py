@@ -91,7 +91,7 @@ def monthly(month_id: int, db: DB, group: Household):
     ledger = Ledger(db, group, month_id=month_id)
     report = ledger.report(month)
     report["editable"] = [
-        dict(id=row.id, label=row.transaction_label or info["merchant_alias"] or row.description, payer=info["payer_id"],
+        dict(id=row.id, label=row.transaction_label or info["merchant_alias"] or info["paypal_merchant"] or row.description, payer=info["payer_id"],
              date=row.date, gross=cents(row.amount), percent=row.expense_share if row.expense_share is not None else month.user1_share)
         for row in sorted(month.bank_transactions, key=lambda tx: (tx.date, tx.id), reverse=True)
         if (info := ledger.info[row.id])["eligible"] and not row.paypal_purchase_id

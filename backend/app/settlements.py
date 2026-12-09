@@ -77,14 +77,16 @@ class Ledger:
                 percent = 100 if beneficiary == group.user1_id else 0
             merchant_key = merchant_aliases.identity(tx)
             alias = aliases.get(merchant_key)
-            self.info[tx.id] = dict(transaction_label=tx.transaction_label, merchant_alias=alias, can_rename_merchant=bool(merchant_key),
+            paypal_merchant = merchant_aliases.paypal_display_name(tx)
+            self.info[tx.id] = dict(paypal_merchant=paypal_merchant, transaction_label=tx.transaction_label,
+                                    merchant_alias=alias, can_rename_merchant=bool(merchant_key),
                                     expense_beneficiary_id=beneficiary, beneficiary_name=self.members.get(beneficiary),
                                     expense_type=tx.expense_type, effective_type=kind, payer_id=payer,
                                     payer_name=self.members.get(payer), expense_share=tx.expense_share,
                                     user1_name=self.members.get(group.user1_id), month_share=tx.month.user1_share,
                                     purchase=bool(purchase), eligible=eligible, refund_for=tx.refund_for)
             # Expense reports use the full merchant price. Personal advances accrue on each booked instalment.
-            label = tx.transaction_label or alias or tx.description
+            label = tx.transaction_label or alias or paypal_merchant or tx.description
             parent = tx.paypal_purchase
             if parent:
                 kind = parent.expense_type or ("shared" if profile(parent)["is_joint_account"] else "personal")
@@ -92,7 +94,8 @@ class Ledger:
                 percent = parent.expense_share if parent.expense_share is not None else parent.month.user1_share
                 if beneficiary is not None:
                     percent = 100 if beneficiary == group.user1_id else 0
-                label = tx.transaction_label or parent.transaction_label or aliases.get(merchant_aliases.identity(parent)) or parent.description
+                label = (tx.transaction_label or parent.transaction_label or aliases.get(merchant_aliases.identity(parent))
+                         or merchant_aliases.paypal_display_name(parent) or parent.description)
                 eligible = bool(payer and group.user2_id and unit == group.currency and is_purchase(parent))
             if split_preview and (parent or tx).id == split_preview[0]:
                 kind, percent, beneficiary = "shared", split_preview[1], None
