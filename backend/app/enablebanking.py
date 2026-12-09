@@ -136,20 +136,6 @@ def consent_info(session_id: str, max_age: int = 600) -> dict | None:
     return info
 
 
-def get_accounts(session_id: str) -> list:
-    """Liste les comptes d'une session."""
-    resp = httpx.get(
-        f"{BASE_URL}/accounts",
-        headers=_headers(),
-        params={"session_id": session_id},
-        timeout=15,
-    )
-    if not resp.is_success:
-        raise Exception(f"HTTP {resp.status_code}: {resp.text}")
-    data = resp.json()
-    return data if isinstance(data, list) else data.get("accounts", data.get("data", []))
-
-
 # Une banque ne sert qu'environ 4 lectures par compte et par jour quand l'utilisateur n'est pas là
 # (DSP2) ; chaque page compte. Les en-têtes PSU (adresse IP, navigateur de l'utilisateur) signalent
 # une lecture qu'il a lui-même demandée : elle n'est pas comptée.

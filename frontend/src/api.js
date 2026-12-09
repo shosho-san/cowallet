@@ -75,7 +75,6 @@ async function request(path, options = {}) {
 
 export const api = {
   getConfig:       ()           => request('/config'),
-  setupStatus:          ()      => request('/setup/status'),
   registrationStatus:   ()      => request('/setup/registration-status'),
   setup:                (data)  => request('/setup', { method: 'POST', body: JSON.stringify(data) }),
   login:           (u, p)       => request('/auth/login', { method: 'POST', body: JSON.stringify({ username: u, password: p }) }),
@@ -88,7 +87,6 @@ export const api = {
   register:        (u, p, registration_code) => request('/users/register', { method: 'POST', body: JSON.stringify({ username: u, password: p, registration_code }) }),
   deleteAccount:   (password)   => request('/users/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
 
-  getMyGroup:      ()           => request('/groups/me'),
   createGroup:     (data)       => request('/groups', { method: 'POST', body: JSON.stringify(data) }),
   joinGroup:       (code)       => request('/groups/join', { method: 'POST', body: JSON.stringify({ invite_code: code }) }),
   renameGroup:     (name)       => request('/groups/me/name',     { method: 'PATCH', body: JSON.stringify({ name }) }),
@@ -113,8 +111,6 @@ export const api = {
                                      .then(r => { invalidate('months', 'stats') ; return r }),
   updateTransfer:  (id, data)   => request(`/months/${id}/transfer`, { method: 'PATCH', body: JSON.stringify(data) })
                                      .then(r => { invalidate('months', `month:${id}`) ; return r }),
-  updateShare:     (id, data)   => request(`/months/${id}/share`, { method: 'PATCH', body: JSON.stringify(data) })
-                                     .then(r => { invalidate('months', `month:${id}`, 'stats') ; return r }),
 
   exportCsv: async () => {
     const res = await fetch('/api/export/csv', {
@@ -199,7 +195,6 @@ export const api = {
   importRecurringRules: data => request('/bank/recurring-rules/import', { method: 'POST', body: JSON.stringify(data) })
     .then(r => { invalidate('months', 'month:*', 'stats'); return r }),
   getMonthTransactions: (mid)         => request(`/bank/months/${mid}/transactions`),
-  categorizeTransaction:(id, cat)     => api.updateTransaction(id, { category: cat }),
   // Seuls les champs envoyés changent : { category }, { note } ou les deux
   updateTransaction:    (id, fields)  => request(`/bank/transactions/${id}`, { method: 'PATCH', body: JSON.stringify(fields) })
                                           .then(r => { invalidate('months', 'month:*', 'stats') ; return r }),
