@@ -69,7 +69,9 @@ def get_stats(
                 continue
             key, name, kind = merchant_group(tx.description, tx.is_card, tx.detail)
             alias_key = merchant_aliases.identity(tx)
-            if alias_key in aliases:
+            if tx.transaction_label:
+                key, name = f"transaction:{tx.id}", tx.transaction_label
+            elif alias_key in aliases:
                 key, name = "alias:" + alias_key, aliases[alias_key]
             # PayPal ne dit pas chez qui : un achat différent à chaque fois, donc une ligne par prélèvement, datée
             date = tx.purchase_date or tx.date if key == "PAYPAL" else None

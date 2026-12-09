@@ -54,7 +54,8 @@ export default function TransactionSheet({ tx, monthId, categories, onRefundLink
   const [choice, setChoice] = useState(savedChoice)
   const [share, setShare] = useState('')
   const [note, setNote] = useState('')
-  const [alias, setAlias] = useState('')
+  const [labelDraft, setLabelDraft] = useState(null)
+  const [allMerchantPurchases, setAllMerchantPurchases] = useState(false)
   const [mandateNote, setMandateNote] = useState('')
   const [professional, setProfessional] = useState(false)
   const [refund, setRefund] = useState(false)
@@ -69,10 +70,11 @@ export default function TransactionSheet({ tx, monthId, categories, onRefundLink
     setDetail(tx?.budget_detail ?? '')
     setCounterpart(tx?.counterpart_account ?? '')
     setNote(tx?.note ?? '')
-    setAlias(tx?.merchant_alias ?? '')
+    setLabelDraft(null)
+    setAllMerchantPurchases(false)
     setMandateNote(tx?.mandate_note ?? '')
     setProfessional(Boolean(tx?.is_professional))
-  }, [tx?.id, tx?.contribution_user_id, savedChoice, tx?.expense_share, tx?.note, tx?.mandate_note, tx?.merchant_alias, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
+  }, [tx?.id, tx?.contribution_user_id, savedChoice, tx?.expense_share, tx?.note, tx?.mandate_note, tx?.transaction_label, tx?.merchant_alias, tx?.is_professional, tx?.is_refund, tx?.budget_detail, tx?.counterpart_account])
   if (!tx) return <BottomSheet open={false} onClose={onClose} />
   const transferOptions = tx.transfer_candidates?.length > 0
   const options = transferOptions ? tx.transfer_candidates : tx.paypal_candidates
@@ -88,7 +90,14 @@ export default function TransactionSheet({ tx, monthId, categories, onRefundLink
   }
   if (share !== String(tx.expense_share ?? '')) edits.expense_share = share === '' ? null : Number(share)
   if (noteChanged) edits.note = note.trim() || null
-  if (tx.can_rename_merchant && alias.trim() !== (tx.merchant_alias ?? '')) edits.merchant_alias = alias.trim() || null
+  const merchantScope = tx.can_rename_merchant && allMerchantPurchases
+  const labelValue = labelDraft ?? tx.transaction_label ?? (merchantScope ? tx.merchant_alias : '') ?? ''
+  if (merchantScope) {
+    if (labelValue.trim() !== (tx.merchant_alias ?? '')) edits.merchant_alias = labelValue.trim() || null
+    if (tx.transaction_label) edits.transaction_label = null
+  } else if (labelValue.trim() !== (tx.transaction_label ?? '')) {
+    edits.transaction_label = labelValue.trim() || null
+  }
   if ((tx.has_mandate || tx.recurring_reference) && mandateNote.trim() !== (tx.mandate_note ?? '')) edits.mandate_note = mandateNote.trim() || null
   if (professional !== Boolean(tx.is_professional)) edits.is_professional = professional
   const selected = categories.find(c => c.name === tx.category)
@@ -144,6 +153,18 @@ export default function TransactionSheet({ tx, monthId, categories, onRefundLink
             {tx.amount < 0 ? `+${fmt(-tx.amount)}` : fmt(tx.transfer?.amount ?? tx.amount)}
           </p>
         </div>
+        <details className="cw-disclosure compact" key={'label-' + tx.id}>
+          <summary>{t('sepa.editLabel')}</summary>
+          <label className="block text-sm">{t(merchantScope ? 'sepa.aliasScope' : 'sepa.labelScope')}
+            <input maxLength={100} value={labelValue} onChange={event => setLabelDraft(event.target.value)}
+              placeholder={transactionListLabel({ ...tx, transaction_label: null, merchant_alias: merchantScope ? null : tx.merchant_alias })}
+              className="mt-1 block w-full rounded-xl border p-2" />
+          </label>
+          {tx.can_rename_merchant && <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={allMerchantPurchases} onChange={event => setAllMerchantPurchases(event.target.checked)} />
+            {t('sepa.allPurchases')}
+          </label>}
+        </details>
         {onRefundLinked && <PaypalPlan key={tx.id} tx={tx} t={t} disabled={Object.keys(edits).length > 0} onChanged={onRefundLinked} />}
         {tx.can_assign_contribution && <fieldset className="space-y-2 rounded-xl border p-3">
           <legend className="px-1 font-semibold">{t('joint.assignReceipt')}</legend>
@@ -160,14 +181,6 @@ export default function TransactionSheet({ tx, monthId, categories, onRefundLink
         {tx.amount < 0 && !tx.is_joint_account && !tx.can_assign_contribution &&
           categories.some(c => c.name === tx.category && c.budget_group === 'transfer') &&
           <p className="text-sm">{t('joint.checkDestination')} <a className="underline" href="/settings/bank">{t('settings.account_profiles')}</a></p>}
-        {tx.can_rename_merchant && <details className="cw-disclosure compact" key={'alias-' + tx.id}>
-          <summary>{t('sepa.rename')}</summary>
-          <label className="block text-sm">{t('sepa.aliasScope')}
-            <input maxLength={100} value={alias} onChange={event => setAlias(event.target.value)}
-              placeholder={transactionListLabel({ ...tx, merchant_alias: null })}
-              className="mt-1 block w-full rounded-xl border p-2" />
-          </label>
-        </details>}
         {(tx.has_mandate || tx.recurring_reference) && <details className="cw-disclosure compact" key={'mandate-' + tx.id}>
           <summary>{t(tx.recurring_reference ? 'sepa.referenceNote' : 'sepa.note')}{tx.mandate_note && ' · ' + tx.mandate_note}</summary>
           <label htmlFor="mandate-note" className="block text-sm">{t(tx.recurring_reference ? 'sepa.referenceScope' : 'sepa.noteScope', { ref: tx.recurring_reference })}</label>

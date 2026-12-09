@@ -22,6 +22,7 @@ export function dayLabel(iso, language, unknown) {
 }
 
 export function transactionListLabel(tx) {
+  if (tx.transaction_label) return tx.transaction_label
   if (tx.merchant_alias) return tx.merchant_alias
   const debit = sepaDebit(tx)
   if (debit?.name) return debit.name

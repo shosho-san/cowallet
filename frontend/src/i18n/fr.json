@@ -223,7 +223,9 @@
   },
   "sepa": {
     "note": "Note du mandat",
-    "rename": "Renommer le commerçant",
+    "allPurchases": "Appliquer aux achats passés et futurs de ce commerçant",
+    "editLabel": "Modifier le libellé",
+    "labelScope": "Libellé pour cette opération uniquement",
     "aliasScope": "Intitulé pour les achats passés et futurs de ce commerçant",
     "importFile": "Fichier de règles Cowallet (.json)",
     "importHelp": "Choisissez un fichier de règles Cowallet. Les correspondances uniques s’appliquent aux opérations passées et futures. Les notes et intitulés déjà saisis sont conservés.",

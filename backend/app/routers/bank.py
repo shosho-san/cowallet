@@ -94,6 +94,7 @@ class ImportTransactionsRequest(BaseModel):
 
 class CategorizeRequest(reimbursements.ExpenseEdit):
     contribution_user_id: Optional[Annotated[int, Field(strict=True, gt=0)]] = None
+    transaction_label: Optional[Annotated[str, Field(max_length=100)]] = None
     merchant_alias: Optional[Annotated[str, Field(max_length=100)]] = None
     mandate_note: Optional[Annotated[str, Field(max_length=300)]] = None
     is_refund: bool = False
@@ -778,6 +779,8 @@ def categorize_transaction(
     if fields:
         reimbursements.edit(db, group, actor, tx, fields)
     sent = body.model_fields_set
+    if "transaction_label" in sent:
+        tx.transaction_label = (body.transaction_label or "").strip() or None
     if "merchant_alias" in sent:
         merchant_aliases.save(db, group, tx, body.merchant_alias)
     if "mandate_note" in sent:
@@ -791,7 +794,7 @@ def categorize_transaction(
                     or body.is_refund or not joint_forecast.receipt_amount(tx, group.currency, account_profiles.member_profile(db, group))):
                 raise HTTPException(422, "Choose an incoming transfer on the joint account")
         tx.contribution_user_id = uid
-    if sent and sent <= {"merchant_alias", "mandate_note", "contribution_user_id"}:
+    if sent and sent <= {"transaction_label", "merchant_alias", "mandate_note", "contribution_user_id"}:
         db.commit()
         return {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": 0}
     category = body.category if "category" in sent else tx.category
