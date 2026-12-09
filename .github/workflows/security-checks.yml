@@ -5,6 +5,9 @@ on:
   push:
     branches: [main, develop, 'security/**']
     tags: ['v*']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -40,6 +43,11 @@ jobs:
       - name: Build, scan and test Trixie
         id: release_image
         run: bash .github/scripts/check-image.sh trixie release
+      - name: Run Lighthouse and Android checks on the Trixie image
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/lighthouse
+        with:
+          image: cowallet-smoke:trixie
       - name: Compare Bookworm with the same vulnerability database
         id: comparison_image
         if: >-

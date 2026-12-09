@@ -1,0 +1,54 @@
+name: Test Cowallet with Lighthouse
+description: Run the browser and mobile checks against a locally built image
+inputs:
+  image:
+    description: Local Docker image to test
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Start Lighthouse test server
+      env:
+        TEST_IMAGE: ${{ inputs.image }}
+      shell: bash
+      run: docker run --pull=never -d --name cowallet-lighthouse -p 127.0.0.1:8000:8000 "$TEST_IMAGE"
+    - name: Wait for test server
+      shell: bash
+      run: |
+        for i in $(seq 1 60); do
+          if curl -fsS http://127.0.0.1:8000/health; then exit 0; fi
+          sleep 2
+        done
+        docker logs cowallet-lighthouse
+        exit 1
+    - name: Verify static resources and bank deep links
+      shell: bash
+      run: |
+        curl -fsS http://127.0.0.1:8000/robots.txt | grep 'Disallow: /'
+        curl -fsS http://127.0.0.1:8000/manifest.webmanifest | python -m json.tool
+        curl -fsS http://127.0.0.1:8000/sw.js | grep notificationclick
+        curl -fsS http://127.0.0.1:8000/bank/callback | grep 'id="root"'
+        test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/missing.js)" = 404
+    - shell: bash
+      run: npx --yes --package=@lhci/cli@0.15.1 lhci autorun
+    - name: Exercise personal repayments on a narrow Android viewport
+      id: mobile
+      shell: bash
+      run: |
+        echo "stage=install-browser-driver" >> "$GITHUB_OUTPUT"
+        npm install --prefix "$RUNNER_TEMP/mobile-tests" --no-audit --no-fund playwright-core@1.58.2
+        echo "stage=seed-database" >> "$GITHUB_OUTPUT"
+        docker exec -i cowallet-lighthouse python - < .github/scripts/seed-repayment-smoke.py > "$RUNNER_TEMP/mobile-session.json"
+        NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node frontend/tests/mobile-repayments.cjs "$RUNNER_TEMP/mobile-session.json"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: lighthouse-report${{ steps.mobile.outcome == 'failure' && format('-{0}', steps.mobile.outputs.stage) || '' }}
+        path: .lighthouseci/
+        include-hidden-files: true
+    - if: always()
+      shell: bash
+      run: docker rm -f cowallet-lighthouse || true
