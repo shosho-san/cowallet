@@ -35,12 +35,13 @@ def test_month_separates_income_transfers_and_refunds(client, db):
     transfer = _tx(db, month, "savings", "Virement", amount=400, category="Virements internes")
     def patch(tx, **fields):
         return client.patch(f"/api/bank/transactions/{tx.id}", json=fields, headers=auth)
-    assert patch(refund, is_refund=True, budget_detail="Assurance habitation", is_professional=True).status_code == 200
+    assert patch(refund, is_professional=True).status_code == 422
+    assert patch(refund, is_refund=True, budget_detail="Assurance habitation").status_code == 200
     assert patch(transfer, budget_detail="Mise en épargne", counterpart_account="Livret").status_code == 200
     assert patch(transfer, is_refund=True).status_code == 400
     result = client.get(f"/api/bank/months/{month.id}/budget-vs-actual", headers=auth).json()
     assert result["total_actual"] == 70
     assert result["income"] == 1000
     db.expire_all()
-    assert refund.is_refund and refund.is_professional
+    assert refund.is_refund and not refund.is_professional
     assert transfer.counterpart_account == "Livret" and transfer.amount == 400

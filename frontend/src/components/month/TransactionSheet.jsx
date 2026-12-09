@@ -234,7 +234,7 @@ export default function TransactionSheet({ tx, monthId, categories, onRefundLink
         {!tx.category && <p className="text-sm text-slate-600 bg-violet-50 rounded-xl px-3 py-2.5">{t('month_detail.same_merchant_hint')}</p>}
           </div>
         </details>
-        {tx.is_refund && onRefundLinked && <RefundPurchase key={tx.id} tx={tx} t={t}
+        {tx.amount < 0 && !tx.transfer && onRefundLinked && <RefundPurchase key={tx.id} tx={tx} t={t}
           disabled={Object.keys(edits).length > 0} onLinked={onRefundLinked} />}
         {!sepa && (tx.description || tx.detail) && <details className="cw-disclosure compact"><summary>{t('design.originalLabel')}</summary>
           {tx.purchase_date && tx.purchase_date !== tx.date && <p>{t('month_detail.payment_date')} · {dayLabel(txDay(tx), i18n.language, t('month_detail.missing_date'))}</p>}
@@ -282,12 +282,15 @@ export default function TransactionSheet({ tx, monthId, categories, onRefundLink
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); close() } }}
             className="w-full h-12 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent text-sm" />
         </div>
-        <label className="flex items-center gap-3 min-h-11 text-sm font-medium text-slate-800">
-          <input type="checkbox" checked={professional} onChange={event => setProfessional(event.target.checked)}
-            className="w-5 h-5 accent-violet-600" />
-          {t('month_detail.professional_expense')}
-        </label>
         </details>
+        {(tx.is_professional || (tx.amount > 0 && role === 'expense' && !tx.transfer && !tx.paypal_plan?.purchase)) &&
+          <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-slate-800">
+            <input type="checkbox" checked={professional} onChange={event => setProfessional(event.target.checked)}
+              className="w-5 h-5 accent-violet-600" />
+            <span>{t('dashboard.label')}{professional && <small className="block">{t('dashboard.hint')}</small>}</span>
+          </label>}
+        {tx.is_professional && tx.amount > 0 && !tx.transfer && monthId && !Object.keys(edits).length &&
+          <Link className="hit text-sm underline" to={`/months/${monthId}?tab=pending&case=${tx.id}`}>{t('caseFile.open')}</Link>}
         {tx.amount < 0 && role === 'expense' && (
           <label className="flex items-center gap-3 min-h-11 text-sm font-medium">
             <input type="checkbox" checked={refund} onChange={e => setRefund(e.target.checked)} />

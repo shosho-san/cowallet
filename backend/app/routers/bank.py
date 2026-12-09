@@ -621,6 +621,7 @@ def get_month_transactions(
             "amount":       tx.amount,
             "category":     tx.category,
             "is_professional": tx.is_professional,
+            "outside_budget": tx.outside_budget,
             "is_refund": tx.is_refund,
             "budget_detail": tx.budget_detail,
             "counterpart_account": tx.counterpart_account,
@@ -765,7 +766,7 @@ def categorize_transaction(
     actor: models.User = Depends(get_current_user),
 ):
     fields = body.model_dump(include={"expense_type", "expense_share", "expense_beneficiary_id"}, exclude_unset=True)
-    if fields or "contribution_user_id" in body.model_fields_set:
+    if fields or {"contribution_user_id", "is_professional"} & body.model_fields_set:
         reimbursements.lock(db, group)
     group_month_ids = db.query(models.Month.id).filter_by(group_id=group.id).subquery()
     tx = db.query(models.BankTransaction).filter(
@@ -810,6 +811,10 @@ def categorize_transaction(
     if "is_refund" in sent or role != "expense":
         tx.is_refund = body.is_refund
     if "is_professional" in sent:
+        if body.is_professional and not tx.is_professional and (
+                tx.amount <= 0 or tx.transfer_id or tx.paypal_purchase_id or role != "expense"
+                or (transfer_matching.currency(tx) or group.currency) != group.currency):
+            raise HTTPException(422, "Choose a booked expense in the household currency")
         tx.is_professional = body.is_professional
     if "note" in sent:
         tx.note = (body.note or "").strip() or None
@@ -918,17 +923,17 @@ def budget_vs_actual(
             "delta":    round(a - b, 2),
         })
 
-    uncategorized = round(sum(tx.amount for tx in txs if not tx.category and not tx.paypal_purchase_id and tx.id not in funding_ids), 2)
+    uncategorized = round(sum(tx.amount for tx in txs if not tx.outside_budget and not tx.category and not tx.paypal_purchase_id and tx.id not in funding_ids), 2)
     return {
         "joint_forecast": forecast,
         "category_spending": spending.by_category(db, group, month, txs, funding_ids, cat_map),
         "rows":          result,
-        "income": round(-sum(tx.amount for tx in txs if not tx.paypal_purchase_id and category_group(tx.category) == "income"), 2),
+        "income": round(-sum(tx.amount for tx in txs if not tx.outside_budget and not tx.paypal_purchase_id and category_group(tx.category) == "income"), 2),
         "total_budget":  round(sum(r["budget"] for r in result), 2),
         # Le réel compte aussi ce qui n'est pas encore catégorisé : sinon le total paraît sous le budget
         "total_actual":  round(sum(r["actual"] for r in result) + uncategorized, 2),
         "uncategorized": uncategorized,
-        "uncategorized_count": sum(1 for tx in txs if not tx.category and not tx.paypal_purchase_id),
+        "uncategorized_count": sum(1 for tx in txs if not tx.outside_budget and not tx.category and not tx.paypal_purchase_id),
         "has_transactions": bool(txs),
         "first_date": min((tx.date for tx in txs), default=None),
         "last_date": max((tx.date for tx in txs), default=None),

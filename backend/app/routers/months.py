@@ -56,7 +56,7 @@ def compute_totals(month: models.Month) -> dict:
 
 
 def _uncategorized(m: models.Month) -> int:
-    return sum(1 for t in m.bank_transactions if not t.category and not t.paypal_purchase_id)
+    return sum(1 for t in m.bank_transactions if not t.outside_budget and not t.category and not t.paypal_purchase_id)
 
 
 def _to_summary(m: models.Month) -> schemas.MonthSummary:

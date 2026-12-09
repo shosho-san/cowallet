@@ -8,6 +8,8 @@ from .transfer_matching import currency
 
 
 def effect(tx, funding_ids, unit):
+    if tx.outside_budget:
+        return "outside_budget", 0
     if tx.paypal_purchase_id:
         return "instalment", 0
     if tx.transfer_id or category_group(tx.category) == "transfer" or (not tx.category and tx.id in funding_ids):
@@ -69,6 +71,8 @@ def report(db, group, month):
                                                    models.BankTransaction.id.in_(parents)).all())
     rows = []
     for tx in transactions:
+        if tx.outside_budget:
+            continue
         account = profile(tx)
         reason, impact = effect(tx, funding, group.currency)
         details = tx.bank_details or {}

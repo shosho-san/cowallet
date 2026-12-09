@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -226,14 +227,21 @@ def void(payment_id: int, db: DB, group: Household, actor: Actor):
 
 
 def refund_candidates(ledger, credit):
-    if credit.amount >= 0 or credit.transfer_id or not credit.is_refund:
+    if (credit.amount >= 0 or credit.transfer_id or credit.paypal_purchase_id
+            or (transfer_matching.currency(credit) or ledger.group.currency) != ledger.group.currency):
         return []
+    amount = -cents(credit.amount)
+    external = [p for p in ledger.outstanding(exclude_credit=credit.id)
+                if p["key"] and p["date"] <= credit.date and p["period"] <= month_key(credit.month)
+                and p["remaining"] >= amount]
+    if not credit.is_refund:
+        return external
     used = {}
     for refund in ledger.refunds:
         if refund["id"] != credit.id:
             key = refund["purchase"]
             used[key] = used.get(key, 0) + refund["cents"]
-    return [p for p in ledger.purchases if p["payer"] == ledger.info[credit.id]["payer_id"]
+    return external + [p for p in ledger.purchases if p["payer"] == ledger.info[credit.id]["payer_id"]
             and p["date"] <= credit.date and p["period"] <= month_key(credit.month)
             and p["gross"] - used.get(p["key"], 0) >= -cents(credit.amount)
             and (transfer_matching.currency(credit) or ledger.group.currency) == ledger.group.currency]
@@ -263,6 +271,87 @@ def refund(credit_id: int, body: Association, db: DB, group: Household, actor: A
     edit(db, group, actor, credit, {"refund_for": key})
     db.commit()
     return {"id": credit.id}
+
+
+class CaseFields(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    version: Annotated[int, Field(ge=0)]
+    company: Annotated[str, Field(max_length=120)] = ""
+    contact: Annotated[str, Field(max_length=200)] = ""
+    reference: Annotated[str, Field(max_length=120)] = ""
+    notes: Annotated[str, Field(max_length=2000)] = ""
+    next_follow_up: date | None = None
+
+
+class FollowUp(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    version: Annotated[int, Field(ge=0)]
+    request_key: UUID
+    date_done: date
+    method: Literal["email", "phone", "portal", "other"]
+    note: Annotated[str, Field(min_length=1, max_length=1000)]
+    next_follow_up: date | None = None
+
+
+def company_case(db, group, tx_id):
+    ledger = Ledger(db, group, transaction_id=tx_id)
+    row = ledger.rows.get(tx_id)
+    purchase = next((p for p in ledger.outstanding(include_settled=True) if p["id"] == tx_id), None)
+    if not row or not purchase:
+        raise HTTPException(404, "Reimbursement case not found")
+    return row, purchase
+
+
+def case_result(row, purchase):
+    return {**purchase, "version": 0, "history": [], **(row.reimbursement_case or {})}
+
+
+@router.get("/cases/{tx_id}")
+def get_case(tx_id: int, db: DB, group: Household):
+    return case_result(*company_case(db, group, tx_id))
+
+
+def check_version(case, version):
+    if case.get("version", 0) != version:
+        raise HTTPException(409, "Case changed; reload before saving")
+
+
+@router.patch("/cases/{tx_id}")
+def set_case(tx_id: int, body: CaseFields, db: DB, group: Household):
+    lock(db, group)
+    row, purchase = company_case(db, group, tx_id)
+    case = row.reimbursement_case or {}
+    check_version(case, body.version)
+    fields = body.model_dump(mode="json", exclude={"version"}, exclude_unset=True)
+    if not purchase["remaining"] and fields.get("next_follow_up"):
+        raise HTTPException(409, "Reimbursement already received")
+    row.reimbursement_case = {**case, **fields, "version": body.version + 1}
+    db.commit()
+    return case_result(row, purchase)
+
+
+@router.post("/cases/{tx_id}/follow-ups")
+def record_follow_up(tx_id: int, body: FollowUp, db: DB, group: Household, actor: Actor):
+    lock(db, group)
+    row, purchase = company_case(db, group, tx_id)
+    case = row.reimbursement_case or {}
+    history = case.get("history", [])
+    key = str(body.request_key)
+    if any(entry["id"] == key for entry in history):
+        return case_result(row, purchase)
+    check_version(case, body.version)
+    if not purchase["remaining"]:
+        raise HTTPException(409, "Reimbursement already received")
+    if body.date_done > datetime.now(ZoneInfo("Europe/Paris")).date() or (body.next_follow_up and body.next_follow_up < body.date_done):
+        raise HTTPException(422, "Invalid follow-up dates")
+    entry = dict(id=key, date=body.date_done.isoformat(), method=body.method, note=body.note,
+                 actor=actor.get_display_name())
+    row.reimbursement_case = {**case, "history": [*history, entry], "version": body.version + 1,
+                              "next_follow_up": body.next_follow_up.isoformat() if body.next_follow_up else None}
+    db.commit()
+    return case_result(row, purchase)
 
 
 @router.get("/history")

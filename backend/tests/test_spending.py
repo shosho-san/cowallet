@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from app import models
 from .conftest import headers
 from .test_lot1 import _couple
@@ -51,3 +53,81 @@ def test_scoped_spending_uses_account_owner_and_signed_amounts(client, db):
         "Logement": {"joint": 70000}, None: {"unassigned": 1300},
     }
     assert breakdown["totals"] == {first: 10000, second: 2500, "joint": 70000, "unassigned": 1300}
+
+
+def test_reimbursable_expense_and_partial_receipts_across_months(client, db):
+    token, _, group, october = _couple(client, db)
+    auth = headers(token)
+    november = models.Month(group_id=group.id, label="Novembre", year=2026, month=11, user1_share=50)
+    db.add(november)
+    def row(month, date, label, amount):
+        tx = models.BankTransaction(month=month, saltedge_id=label, description=label, date=date,
+                                    amount=amount, account_name="Compte joint")
+        db.add(tx)
+        db.flush()
+        return tx
+    purchase = row(october, "2026-10-30", "Train", 75)
+    first = row(october, "2026-10-31", "First receipt", -20)
+    last = row(november, "2026-11-02", "Remaining receipt", -55)
+    db.commit()
+
+    def pending(month):
+        return client.get(f"/api/reimbursements/months/{month.id}", headers=auth).json()["outstanding"]
+    def link(credit, target):
+        return client.put(f"/api/reimbursements/refunds/{credit.id}", headers=auth, json={"transaction_id": target})
+    def budgeting(month):
+        return client.get(f"/api/bank/months/{month.id}/budget-vs-actual", headers=auth).json()
+
+    assert client.patch(f"/api/bank/transactions/{purchase.id}", json={"is_professional": True}, headers=auth).status_code == 200
+    assert pending(october)[0]["remaining"] == 7500
+    assert link(first, purchase.id).status_code == 200
+    assert pending(november)[0]["remaining"] == 5500
+    assert link(last, purchase.id).status_code == 200
+    assert pending(november) == []
+    assert pending(october)[0]["remaining"] == 5500
+    for month in (october, november):
+        report = budgeting(month)
+        assert report["total_actual"] == 0 and report["uncategorized_count"] == 0
+        assert report["category_spending"]["totals"] == {}
+        assert client.get(f"/api/months/{month.id}/spending", headers=auth).json()["rows"] == []
+        rows = client.get(f"/api/bank/months/{month.id}/transactions", headers=auth).json()
+        assert rows and all(tx["outside_budget"] for tx in rows)
+    assert link(last, None).status_code == 200
+    assert pending(november)[0]["remaining"] == 5500
+    assert budgeting(november)["total_actual"] == -55
+
+
+def test_company_case_details_manual_follow_up_and_history(client, db):
+    token, _, group, month = _couple(client, db)
+    auth = headers(token)
+    tx = models.BankTransaction(month=month, saltedge_id="ticket", description="Train", amount=75,
+                                date="2020-10-10", is_professional=True)
+    db.add(tx)
+    db.commit()
+    url = f"/api/reimbursements/cases/{tx.id}"
+    assert client.get(url, headers=auth).json()["history"] == []
+    fields = dict(version=0, company="Acme", contact="Service comptable", reference="TR-42",
+                  next_follow_up="2020-11-02", notes="Facture remise")
+    case = client.patch(url, headers=auth, json=fields).json()
+    assert case["version"] == 1 and case["remaining"] == 7500 and case["reference"] == "TR-42"
+    assert client.patch(url, headers=auth, json=fields).status_code == 409
+    report = client.get(f"/api/reimbursements/months/{month.id}", headers=auth).json()
+    assert report["outstanding"][0]["next_follow_up"] == "2020-11-02"
+    entry = dict(version=1, request_key=str(uuid4()), date_done="2020-11-02",
+                 method="phone", note="Rappel au service comptable", next_follow_up="2020-11-09")
+    for _ in range(2):
+        result = client.post(url + "/follow-ups", headers=auth, json=entry).json()
+        assert len(result["history"]) == 1 and result["version"] == 2
+    assert result["history"][0]["actor"] == group.user1.get_display_name()
+    assert result["next_follow_up"] == "2020-11-09"
+    entry.update(version=2, request_key=str(uuid4()), next_follow_up=None)
+    assert client.post(url + "/follow-ups", headers=auth, json=entry).json()["next_follow_up"] is None
+    credit = models.BankTransaction(month=month, saltedge_id="receipt", description="Acme", amount=-75,
+                                    date="2020-11-15", refund_for=tx.saltedge_id)
+    db.add(credit)
+    db.commit()
+    case = client.get(url, headers=auth).json()
+    assert case["remaining"] == 0 and len(case["history"]) == 2
+    assert client.post(url + "/follow-ups", headers=auth, json={
+        **entry, "version": 3, "request_key": str(uuid4()),
+    }).status_code == 409

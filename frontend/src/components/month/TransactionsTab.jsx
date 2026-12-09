@@ -50,7 +50,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
       ])
       setTx(txs)
       onBvaChange(bvaData)
-      onUncategorizedChange?.(txs.filter(tx => !tx.category && !(tx.paypal_plan?.loan && tx.paypal_plan.purchase)).length)
+      onUncategorizedChange?.(txs.filter(tx => !tx.outside_budget && !tx.category && !(tx.paypal_plan?.loan && tx.paypal_plan.purchase)).length)
       setLoadError(false)
     } catch {
       setLoadError(true)
@@ -145,9 +145,12 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
     </div>
   )
 
-  const todo = transactions.filter(tx => !tx.category && !(tx.paypal_plan?.loan && tx.paypal_plan.purchase)).length
-  const baseRows = cat ? transactions.filter(tx => tx.category === cat)
-    : filter === 'todo' ? transactions.filter(tx => !tx.category && !(tx.paypal_plan?.loan && tx.paypal_plan.purchase)) : transactions
+  const regular = transactions.filter(tx => !tx.outside_budget)
+  const outside = transactions.filter(tx => tx.outside_budget)
+  const unclassified = regular.filter(tx => !tx.category && !(tx.paypal_plan?.loan && tx.paypal_plan.purchase))
+  const todo = unclassified.length
+  const baseRows = cat ? regular.filter(tx => tx.category === cat)
+    : filter === 'outside' ? outside : filter === 'todo' ? unclassified : regular
   const normalize = value => String(value ?? '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean)
   const matchingRows = !terms.length ? baseRows : baseRows.filter(tx => {
@@ -232,8 +235,15 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
         <div role="group" aria-label={t('month_detail.filter')} className="flex-1 flex flex-wrap gap-2 min-w-0">
           <button onClick={() => { setFilter('all'); selectCat(null) }} aria-pressed={filter === 'all' && !cat}
             className={`h-10 px-3.5 rounded-full text-sm font-semibold whitespace-nowrap transition ${filter === 'all' && !cat ? 'bg-slate-800 text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>
-            {t('month_detail.filter_all', { count: transactions.length })}
+            {t('dashboard.regular', { count: regular.length })}
           </button>
+          {(outside.length > 0 || filter === 'outside') && (
+            <button type="button" onClick={() => { setFilter('outside'); setSelection(null); selectCat(null) }}
+              aria-pressed={filter === 'outside' && !cat}
+              className="h-10 rounded-full border border-slate-200 px-3 text-sm font-semibold aria-pressed:bg-slate-800 aria-pressed:text-white">
+              {t('dashboard.filter', { count: outside.length })}
+            </button>
+          )}
           {todo > 0 && (
             <button onClick={() => { setFilter(filter === 'todo' ? 'all' : 'todo'); selectCat(null) }} aria-pressed={filter === 'todo' && !cat}
               className={`h-10 px-3.5 rounded-full text-sm font-semibold whitespace-nowrap transition ${filter === 'todo' && !cat ? 'bg-amber-500 text-white' : 'bg-amber-50 border border-amber-300 text-amber-800'}`}>
@@ -332,7 +342,7 @@ export default function TransactionsTab({ monthId, month, bva, onBvaChange, onUn
                       {tx.paypal_candidates?.length > 0 && <span className="block text-xs font-medium text-violet-700">{t('month_detail.choose_paypal')}</span>}
                       {tx.budget_detail && tx.budget_detail !== title && <span className="block text-xs text-slate-600">{tx.budget_detail}</span>}
                       {tx.is_refund && <span className="block text-xs text-emerald-700">{t('month_detail.refund')}</span>}
-                      {tx.is_professional && <span className="text-xs text-violet-700">{t('month_detail.professional_expense')}</span>}
+                      {tx.outside_budget && !isPart(tx) && <span className="text-xs text-violet-700">{t(tx.amount < 0 ? 'dashboard.received' : 'dashboard.label')}</span>}
                       {tx.note && tx.note.trim() !== title && (
                         <span className="flex items-start gap-1 text-xs font-medium text-violet-700 -mt-1 break-words">
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 4.5l3 3L8 19H5v-3L16.5 4.5z" /></svg>

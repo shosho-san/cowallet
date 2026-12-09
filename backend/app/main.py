@@ -360,6 +360,8 @@ with engine.connect() as _conn:
     _conn.commit()
 
 with engine.begin() as conn:
+    if "reimbursement_case" not in {row[1] for row in conn.execute(text("PRAGMA table_info(bank_transactions)"))}:
+        conn.execute(text("ALTER TABLE bank_transactions ADD COLUMN reimbursement_case JSON"))
     if "is_professional" not in {row[1] for row in conn.execute(text("PRAGMA table_info(bank_transactions)"))}:
         conn.execute(text("ALTER TABLE bank_transactions ADD COLUMN is_professional BOOLEAN NOT NULL DEFAULT 0"))
     if "archived" not in {row[1] for row in conn.execute(text("PRAGMA table_info(categories)"))}:

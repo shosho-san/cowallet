@@ -8,12 +8,14 @@ import { useCategoriesMap } from '../hooks/useCategoriesMap'
 import ChargeForm from '../components/ChargeForm'
 import { parseAmount } from '../utils/amount'
 import MonthOverview from '../components/month/MonthOverview'
+import PendingReimbursements from '../components/month/PendingReimbursements'
 import JointForecast from '../components/month/JointForecast'
 import HeroCard from '../components/month/HeroCard'
 import TransferButton from '../components/month/TransferButton'
 import MonthHeader from '../components/month/MonthHeader'
 import MonthTabs from '../components/month/MonthTabs'
 import ChargesTab from '../components/month/ChargesTab'
+const ReimbursementCase = lazy(() => import('../components/month/ReimbursementCase'))
 const ReimbursementsTab = lazy(() => import('../components/month/ReimbursementsTab'))
 const TransactionsTab = lazy(() => import('../components/month/TransactionsTab'))
 import ChargeOptionsSheet from '../components/month/ChargeOptionsSheet'
@@ -232,7 +234,13 @@ function MonthDetail({ id }) {
         <div className="lg:col-span-2 px-4 lg:px-0 mt-4 lg:mt-0">
 
           {/* Onglets */}
-          {activeTab === 'overview' ? <MonthOverview key={month.id} month={month} bva={bva} /> : <MonthTabs activeTab={activeTab} setActiveTab={setActiveTab} uncategorized={uncategorized} />}
+          {activeTab === 'overview' && <MonthOverview key={month.id} month={month} />}
+          {activeTab === 'pending' && (searchParams.has('case') ? (
+            <Suspense fallback={<p role="status">…</p>}>
+              <ReimbursementCase key={searchParams.get('case')} caseId={searchParams.get('case')} monthId={month.id} />
+            </Suspense>
+          ) : <PendingReimbursements monthId={month.id} />)}
+          {activeTab !== 'overview' && activeTab !== 'pending' && <MonthTabs activeTab={activeTab} setActiveTab={setActiveTab} uncategorized={uncategorized} />}
 
           {activeTab === 'reimbursements' && <Suspense fallback={<p role="status">…</p>}>
             <ReimbursementsTab key={month.id} month={month} categoriesMap={categoriesMap} />

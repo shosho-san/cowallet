@@ -20,7 +20,7 @@ def identity(tx):
         if mandate:
             return "sepa:" + mandate[0]
         # Some imports contain just the shop name and no card flag.
-        if (tx.amount <= 0 or not tx.counts_as_spending or len(raw) > 80
+        if (tx.amount <= 0 or not tx.is_expense_booking or len(raw) > 80
                 or not re.fullmatch(r"[A-ZÀ-ÖØ-Þ0-9][A-ZÀ-ÖØ-Þ0-9 &'’.\-]*", raw)
                 or re.match(r"^(?:PRLV|PRELVT|PR[ÉE]L[ÈE]VEMENT|SEPA|CARTE|PAYMENT|VIREMENT)\b", raw)):
             return None
