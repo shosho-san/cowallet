@@ -392,7 +392,8 @@ with engine.begin() as conn:
     migrate_settlements(conn.exec_driver_sql)
     tx_columns = {row[1] for row in conn.execute(text("PRAGMA table_info(bank_transactions)"))}
     for column, definition in (("is_refund", "BOOLEAN NOT NULL DEFAULT 0"),
-                               ("budget_detail", "VARCHAR"), ("counterpart_account", "VARCHAR")):
+                               ("budget_detail", "VARCHAR"), ("counterpart_account", "VARCHAR"),
+                               ("transaction_label", "VARCHAR(100)")):
         if column not in tx_columns:
             conn.execute(text(f"ALTER TABLE bank_transactions ADD COLUMN {column} {definition}"))
     organized = conn.execute(text(

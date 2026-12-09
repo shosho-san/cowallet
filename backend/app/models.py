@@ -300,6 +300,7 @@ class BankTransaction(Base):
                                    back_populates="paypal_installments")
     paypal_date = Column(String)
     bank_label = Column(String)
+    transaction_label = Column(String(100))
 
     month = relationship("Month", back_populates="bank_transactions")
 
@@ -310,6 +311,7 @@ class BankTransaction(Base):
             self.expense_beneficiary_id = other.expense_beneficiary_id
         if self.expense_share is None:
             self.expense_share = other.expense_share
+        self.transaction_label = self.transaction_label or other.transaction_label
         if other.reimbursement_case:
             inherited = other.reimbursement_case
             current = self.reimbursement_case or {}

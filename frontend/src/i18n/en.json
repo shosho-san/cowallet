@@ -223,7 +223,9 @@
   },
   "sepa": {
     "note": "Mandate note",
-    "rename": "Rename merchant",
+    "allPurchases": "Apply to past and future purchases at this merchant",
+    "editLabel": "Edit transaction label",
+    "labelScope": "Label for this transaction only",
     "aliasScope": "Display name for past and future purchases at this merchant",
     "importFile": "Cowallet rules file (.json)",
     "importHelp": "Choose a Cowallet rules file. Unique matches apply to past and future transactions. Existing notes and names are preserved.",

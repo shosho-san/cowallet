@@ -81,7 +81,7 @@ def report(db, group, month):
                          budget_detail=tx.budget_detail, note=tx.note, is_card=tx.is_card,
                          transfer=bool(tx.transfer_id), bank_details={k: details[k] for k in
                              ("creditor.name", "remittance_information", "credit_debit_indicator") if k in details},
-                         merchant_alias=aliases.get(merchant_aliases.identity(tx)),
+                         transaction_label=tx.transaction_label, merchant_alias=aliases.get(merchant_aliases.identity(tx)),
                          mandate_note=mandate_notes.metadata(tx, notes)["mandate_note"],
                          payer_id=account["user_tag"], payer_name=members.get(account["user_tag"]),
                          is_joint_account=account["is_joint_account"], bank_display_name=account["bank_display_name"],

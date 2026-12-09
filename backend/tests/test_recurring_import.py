@@ -80,3 +80,40 @@ def test_private_import_and_merchant_rename(client, db):
     updated = rows()
     assert updated[second.id]["merchant_alias"] == "My insurer"
     assert updated[second.id]["mandate_note"] is None
+
+
+def test_second_member_can_name_one_unidentified_transaction(client, db):
+    first, second, outsider = [models.User(username=name, password_hash="unused")
+                               for name in ("first", "second", "outsider")]
+    db.add_all([first, second, outsider])
+    db.flush()
+    group = models.Group(user1_id=first.id, user2_id=second.id, invite_code="inside")
+    other = models.Group(user1_id=outsider.id, invite_code="outside")
+    month = models.Month(group=group, label="January", year=2026, month=1)
+    original = "VIREMENT PERMANENT"
+    rows = [models.BankTransaction(month=month, saltedge_id=key, description=original,
+                                   date="2026-01-03", amount=40) for key in ("first-transfer", "next-transfer")]
+    db.add_all([other, *rows])
+    db.commit()
+    url = f"/api/bank/transactions/{rows[0].id}"
+    label = "Versement de janvier"
+
+    def rename(user, value):
+        return client.patch(url, headers=headers(create_access_token(user)), json={"transaction_label": value})
+
+    assert rename(outsider, label).status_code == 404
+    assert rename(second, '  ' + label + '  ').status_code == 200
+    auth = headers(create_access_token(first))
+    report = client.get(f"/api/bank/months/{month.id}/transactions", headers=auth)
+    assert report.status_code == 200, report.text
+    listed = {row["id"]: row for row in report.json()}
+    assert listed[rows[0].id]["can_rename_merchant"] is False
+    assert listed[rows[0].id]["transaction_label"] == label
+    assert listed[rows[0].id]["description"] == original
+    assert listed[rows[1].id]["transaction_label"] is None
+    results = client.get("/api/search", headers=auth, params={"q": label}).json()["transactions"]
+    assert [(r["id"], r["transaction_label"]) for r in results] == [(rows[0].id, label)]
+    assert rename(second, None).status_code == 200
+    db.refresh(rows[0])
+    assert rows[0].transaction_label is None
+    assert rows[0].description == original
