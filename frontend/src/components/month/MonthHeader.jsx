@@ -15,7 +15,7 @@ export default function MonthHeader({ month, prevMonth, nextMonth, months, onMon
     <div className="cw-month-header sticky top-0 z-20 bg-gradient-to-r from-violet-600 to-indigo-600 safe-top px-4 pb-3 lg:pb-4">
       <div className="cw-month-bar max-w-6xl mx-auto lg:px-6 flex items-center gap-2 sm:gap-3 lg:gap-4">
         {stationery && <>
-          <span className="cw-paper-brand">Cowallet</span>
+          <span className="cw-paper-brand">Le Panier de Sous</span>
           <img className="cw-paper-stamp" src={clementines} width="190" height="140" alt="" />
         </>}
         {/* Navigation mois */}
