@@ -167,3 +167,15 @@ main:has(.cw-paper) ~ nav.nav-safe [aria-current="page"] { color: #084a35; }
 .cw-paper-spending .cw-number { color: var(--pine); }
 .cw-paper-chevron { font-size: 1.5rem; }
 .cw-paper-spending[open] .cw-paper-chevron { transform: rotate(90deg); }
+
+.cw-test-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  padding-top: env(safe-area-inset-top);
+}
+.cw-month-header.sticky,
+.cw-bank-import-layout,
+.cw-sidebar {
+  top: var(--test-banner-height, 0px);
+}

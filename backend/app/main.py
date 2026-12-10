@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .database import engine, get_db
 from . import models
-from .auth import get_current_user_optional
+from .auth import account_testing_enabled, get_current_user_optional
 from .routers import auth, passkeys, months, charges, setup, export, stats, settings, categories, payment_methods, users, groups, budget, push, bank, search
 from .routers import reimbursements
 from .settlement_migration import migrate as migrate_settlements
@@ -472,6 +472,7 @@ def get_config(db: Session = Depends(get_db), current_user: models.User = Depend
             return {
                 "setup_needed":        False,
                 "has_group":           True,
+                "account_testing":     account_testing_enabled(),
                 "group_id":            group.id,
                 "group_name":          group.name if group.name not in {"My budget", "Notre budget"} else None,
                 "currency":            group.currency,

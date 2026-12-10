@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { api, clearCache, clearSession } from '../api'
 
+import { clearTestSession, getTestPartner, readUser, saveUser, startTestSession, testingAccount } from '../session'
+
 const AuthContext = createContext(null)
 
 // À la déconnexion, l'appareil cesse de recevoir les notifications de ce compte (téléphone prêté ou
@@ -23,15 +25,31 @@ async function forgetPushOnDevice(token) {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser]     = useState(() => {
-    const stored = localStorage.getItem('user')
-    return stored ? JSON.parse(stored) : null
-  })
+  const [user, setUser]     = useState(readUser)
   const [config, setConfig] = useState(null)
   const [ready, setReady]   = useState(false)
   // Mode sombre retiré (2026-10-19) : seule la couleur du fond changeait, pas les écrans ;
   // un iPhone réglé en sombre pouvait afficher du texte clair sur des cartes blanches.
   const [darkMode, setDarkMode] = useState(false)
+  useEffect(() => {
+    // Une page restaurée par le navigateur doit relire l'identité de son onglet.
+    const onPageShow = event => { if (event.persisted) window.location.reload() }
+    const onStorage = event => {
+      if (event.storageArea !== localStorage || (event.key !== 'user' && event.key !== null)) return
+      const previous = JSON.parse(event.oldValue || 'null')
+      const next = JSON.parse(event.newValue || 'null')
+      if (!next || previous?.userId !== next.userId) {
+        clearTestSession()
+        window.location.reload()
+      }
+    }
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
   useEffect(() => {
     document.documentElement.classList.remove('dark')
     localStorage.removeItem('darkMode')
@@ -52,9 +70,19 @@ export function AuthProvider({ children }) {
       username:    tokenData.username,
       displayName: tokenData.display_name ?? tokenData.username,
     }
-    localStorage.setItem('token', tokenData.access_token)
-    localStorage.setItem('user', JSON.stringify(userData))
+    saveUser(userData)
     setUser(userData)
+  }
+
+  const testPartner = getTestPartner(user, config)
+  function testOtherAccount() {
+    if (!testPartner) return
+    startTestSession({
+      actorId: user.userId,
+      userId: testPartner.id,
+      username: testPartner.login,
+      displayName: testPartner.name,
+    })
   }
 
   function logout() {
@@ -64,6 +92,7 @@ export function AuthProvider({ children }) {
     setUser(null)
     setConfig(null)
     forgetPushOnDevice(token)
+    if (testingAccount) window.location.replace('/login')
   }
 
   async function refreshConfig() {
@@ -74,15 +103,16 @@ export function AuthProvider({ children }) {
 
   // Après un changement de mot de passe, les anciens jetons ne valent plus rien : on garde le nouveau
   function updateToken(token) {
+    // Test requests continue to authenticate with the original member’s token.
+    if (testingAccount) return
     const updated = { ...user, token }
-    localStorage.setItem('token', token)
-    localStorage.setItem('user', JSON.stringify(updated))
+    saveUser(updated)
     setUser(updated)
   }
 
   function updateDisplayName(newDisplayName) {
     const updated = { ...user, displayName: newDisplayName }
-    localStorage.setItem('user', JSON.stringify(updated))
+    saveUser(updated)
     setUser(updated)
   }
 
@@ -98,7 +128,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, config, ready, login, logout, getMyUserKey, refreshConfig, updateDisplayName, updateToken, darkMode, toggleDarkMode }}>
+    <AuthContext.Provider value={{ user, config, ready, login, logout, testPartner, testOtherAccount, getMyUserKey, refreshConfig, updateDisplayName, updateToken, darkMode, toggleDarkMode }}>
       {children}
     </AuthContext.Provider>
   )

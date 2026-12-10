@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { tError } from '../../utils/tError'
+import { useAuth } from '../../context/AuthContext'
 import Section from './Section'
 import Field from './Field'
 import Input from './Input'
@@ -12,6 +13,7 @@ export default function MeSettings({
   showDeleteConfirm, setShowDeleteConfirm, deletePassword, setDeletePassword, deleteError, setDeleteError, deleting, handleDeleteAccount,
 }) {
   const { t, i18n } = useTranslation()
+  const { testPartner, testOtherAccount } = useAuth()
   return (
     <div id="settings-me" className="space-y-4 scroll-mt-4">
     <form onSubmit={handleSave}>
@@ -43,6 +45,10 @@ export default function MeSettings({
         </>)}
       </Section>
     </form>
+    {testPartner && <Section title={t('testAccount.title')}>
+      <p className="text-sm text-slate-600">{t('testAccount.hint')}</p>
+      <button type="button" onClick={testOtherAccount} className="cw-search w-full text-center">{t('testAccount.start', { name: testPartner.name })}</button>
+    </Section>}
     <PasskeySettings />
     {/* Language */}
     <Section title={t('settings.section_language')}>

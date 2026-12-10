@@ -5,7 +5,7 @@ import bcrypt
 from datetime import datetime, timedelta
 import jwt
 from jwt.exceptions import InvalidTokenError
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
@@ -103,23 +103,46 @@ def _user_from_token(token: str, db: Session) -> models.User | None:
     return user if hmac.compare_digest(str(sk), key) else None
 
 
+def account_testing_enabled() -> bool:
+    return os.getenv("ALLOW_ACCOUNT_TESTING") == "1"
+
+
+def _request_user(request: Request, token: str, db: Session) -> models.User | None:
+    actor = _user_from_token(token, db)
+    target = request.headers.get("X-Cowallet-Test-Account")
+    if target is None or actor is None:
+        return actor
+    if account_testing_enabled():
+        group = db.query(models.Group).filter(
+            (models.Group.user1_id == actor.id) | (models.Group.user2_id == actor.id)
+        ).first()
+        if group:
+            partner = group.user2 if group.user1_id == actor.id else group.user1
+            if partner is not None and str(partner.id) == target:
+                return partner
+    raise HTTPException(status_code=403, detail="Test account unavailable")
+
+
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> models.User:
-    user = _user_from_token(credentials.credentials, db)
+    user = _request_user(request, credentials.credentials, db)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
     return user
 
 
 def get_current_user_optional(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme_optional),
     db: Session = Depends(get_db),
 ) -> models.User | None:
-    if not credentials:
-        return None
-    return _user_from_token(credentials.credentials, db)
+    user = _request_user(request, credentials.credentials, db) if credentials else None
+    if user is None and "X-Cowallet-Test-Account" in request.headers:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    return user
 
 
 def get_current_group(

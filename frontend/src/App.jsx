@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import CurrentMonthPage from './pages/CurrentMonthPage'
+import TestAccountBanner from './components/TestAccountBanner'
 import Layout from './components/Layout'
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const MonthDetailPage = lazy(() => import('./pages/MonthDetailPage'))
@@ -44,6 +45,8 @@ function PublicRoute({ children }) {
 export default function App() {
 
   return (
+    <>
+    <TestAccountBanner />
     <Suspense fallback={<LoadingScreen />}>
     <Routes>
       <Route path="/"            element={<PublicRoute><LandingPage /></PublicRoute>} />
@@ -66,5 +69,6 @@ export default function App() {
       <Route path="*"            element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
+    </>
   )
 }

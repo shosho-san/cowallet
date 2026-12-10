@@ -1,4 +1,4 @@
-from .conftest import register, headers, code_for_slot
+from .conftest import register, headers, code_for_slot, create_group
 
 
 def test_register(client):
@@ -36,3 +36,27 @@ def test_login_wrong_password(client):
 def test_protected_route_without_token(client):
     r = client.get("/api/groups/me")
     assert r.status_code == 401
+
+
+def test_account_testing_uses_only_the_current_partner(client, monkeypatch):
+    first = headers(register(client, "camille"))
+    second = headers(register(client, "lou"))
+    group = create_group(client, first)
+    joined = client.post("/api/groups/join", headers=second, json={"invite_code": group["invite_code"]})
+    assert joined.status_code == 200
+    target_id = joined.json()["user2_id"]
+    test_headers = {**first, "X-Cowallet-Test-Account": str(target_id)}
+    monkeypatch.delenv("ALLOW_ACCOUNT_TESTING", raising=False)
+    assert client.get("/api/budget", headers=test_headers).status_code == 403
+
+    monkeypatch.setenv("ALLOW_ACCOUNT_TESTING", "1")
+    assert client.get("/api/budget", headers={"X-Cowallet-Test-Account": str(target_id)}).status_code == 401
+    assert client.get("/api/budget", headers={**first, "X-Cowallet-Test-Account": "999"}).status_code == 403
+    entry = {"type": "income", "label": "Test", "amount": 12}
+    assert client.post("/api/budget", json=entry, headers=test_headers).status_code == 201
+    assert client.get("/api/budget", headers=second).json()[0]["label"] == "Test"
+    assert client.get("/api/budget", headers=first).json() == []
+    reverse = {**second, "X-Cowallet-Test-Account": str(group["user1_id"])}
+    assert client.get("/api/budget", headers=reverse).json() == []
+    monkeypatch.delenv("ALLOW_ACCOUNT_TESTING")
+    assert client.get("/api/budget", headers=test_headers).status_code == 403
