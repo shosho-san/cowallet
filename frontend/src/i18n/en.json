@@ -1,4 +1,13 @@
 {
+  "testAccount": {
+    "title": "Account testing",
+    "start": "Test {{name}}’s account",
+    "hint": "Changes will be saved to the account you test.",
+    "active": "Test mode · {{name}} ({{login}})",
+    "realChanges": "Changes affect real data.",
+    "leave": "Return to my account",
+    "push": "Device notifications stay linked to your usual account."
+  },
   "caseFile": {
     "open": "Open reimbursement case",
     "due": "Follow-ups due",

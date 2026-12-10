@@ -101,10 +101,10 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className={isBankImport ? 'fixed inset-0 flex flex-col lg:flex-row' : 'lg:flex lg:min-h-screen'}>
+    <div className={isBankImport ? 'cw-bank-import-layout fixed inset-0 flex flex-col lg:flex-row' : 'lg:flex lg:min-h-screen'}>
 
       {/* ── Sidebar desktop ───────────────────────────────── */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-gradient-to-b from-violet-700 to-indigo-800 shadow-xl">
+      <aside className="cw-sidebar hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-gradient-to-b from-violet-700 to-indigo-800 shadow-xl">
 
         {/* Logo */}
         <div className="pt-8 pb-4 px-4 border-b border-white/10 flex flex-col items-center">

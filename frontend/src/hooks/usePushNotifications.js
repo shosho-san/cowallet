@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { testingAccount } from '../session'
 import { api } from '../api'
 
 function urlBase64ToUint8Array(base64String) {
@@ -16,7 +17,7 @@ export function usePushNotifications() {
   const [loading, setLoading]       = useState(false)
 
   async function checkSubscription() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
+    if (testingAccount || !('serviceWorker' in navigator) || !('PushManager' in window)) return
     const reg = await navigator.serviceWorker.ready
     const sub = await reg.pushManager.getSubscription()
     setSubscribed(!!sub)
@@ -41,7 +42,7 @@ export function usePushNotifications() {
   }
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
+    if (testingAccount || !('serviceWorker' in navigator) || !('PushManager' in window)) return
 
     // Dégager les anciens service workers (ex: workbox généré par vite-plugin-pwa)
     navigator.serviceWorker.getRegistrations().then(regs => {
@@ -62,7 +63,7 @@ export function usePushNotifications() {
   }, [])
 
   async function subscribe() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
+    if (testingAccount || !('serviceWorker' in navigator) || !('PushManager' in window)) return
     setLoading(true)
     try {
       const perm = await Notification.requestPermission()
@@ -86,6 +87,7 @@ export function usePushNotifications() {
   }
 
   async function unsubscribe() {
+    if (testingAccount) return
     setLoading(true)
     try {
       const reg = await navigator.serviceWorker.ready
@@ -101,7 +103,7 @@ export function usePushNotifications() {
     }
   }
 
-  const supported = 'serviceWorker' in navigator && 'PushManager' in window
+  const supported = !testingAccount && 'serviceWorker' in navigator && 'PushManager' in window
 
   return { supported, permission, subscribed, loading, subscribe, unsubscribe }
 }

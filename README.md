@@ -86,6 +86,10 @@ docker compose exec --user 1000:1000 cowallet python -m app.registration
 
 Chaque personne utilise son code pour s’inscrire. L’assistant `/setup` permet aussi de créer les deux comptes en une fois. Le lien d’invitation sert à rejoindre le foyer et la création d’un compte demande son code d’inscription. Relancer la commande remplace les codes inutilisés. La deuxième inscription ferme les inscriptions. Les comptes existants comptent dans la limite de deux et supprimer un compte ne libère pas de place.
 
+### Tester le compte du partenaire
+
+Sur une instance de test, ajouter `ALLOW_ACCOUNT_TESTING=1` dans l’environnement du service `cowallet` et appliquer la configuration avec `docker compose up -d`. Dans **Réglages → Profil**, chaque membre connecté peut alors ouvrir le compte de l’autre en un clic. Le bandeau indique le compte actif dans cet onglet et permet de revenir au sien. Les modifications portent sur les données réelles du compte testé. Retirer la variable et réappliquer Compose désactive la bascule.
+
 ### Activer la connexion bancaire
 
 1. Générer la paire de clés. Conserver la clé privée sur l’hôte et transmettre uniquement la clé publique à Enable Banking.

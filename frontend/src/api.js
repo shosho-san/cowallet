@@ -1,12 +1,11 @@
-const BASE = '/api'
+import { authHeaders, clearTestSession, getToken, leaveTestSession, testingAccount } from './session.js'
 
-function getToken() {
-  return localStorage.getItem('token')
-}
+const BASE = '/api'
 
 // Déconnexion : on oublie la session mais pas la langue choisie sur l'appareil
 const KEEP_ON_LOGOUT = ['cowallet_lang']
 export function clearSession() {
+  clearTestSession()
   Object.keys(localStorage).filter(k => !KEEP_ON_LOGOUT.includes(k)).forEach(k => localStorage.removeItem(k))
 }
 
@@ -43,16 +42,19 @@ async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...authHeaders(),
     },
     ...options,
   })
 
   if (res.status === 401) {
-    if (token) {
-      clearSession()
-      window.location.href = '/login'
-      return
+    if (testingAccount || token) {
+      if (testingAccount) leaveTestSession()
+      else {
+        clearSession()
+        window.location.replace('/login')
+      }
+      throw new Error('Invalid token')
     }
     const err = await res.json().catch(() => ({}))
     throw new Error(err.detail || 'Invalid credentials')
@@ -62,6 +64,7 @@ async function request(path, options = {}) {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
+    if (testingAccount && res.status === 403 && err.detail === 'Test account unavailable') leaveTestSession()
     // Saisie refusée par le serveur (422) : une liste d'erreurs, pas un texte
     if (Array.isArray(err.detail)) {
       throw new Error(err.detail.some(e => e.type === 'string_too_long') ? 'Text too long' : 'Invalid input')
@@ -114,7 +117,7 @@ export const api = {
 
   exportCsv: async () => {
     const res = await fetch('/api/export/csv', {
-      headers: { Authorization: `Bearer ${getToken()}` },
+      headers: authHeaders(),
     })
     if (!res.ok) throw new Error('Export failed')
     const blob = await res.blob()

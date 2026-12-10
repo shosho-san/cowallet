@@ -1,4 +1,13 @@
 {
+  "testAccount": {
+    "title": "Test de compte",
+    "start": "Tester le compte de {{name}}",
+    "hint": "Les modifications seront enregistrées sur le compte testé.",
+    "active": "Mode test · {{name}} ({{login}})",
+    "realChanges": "Les modifications sont réelles.",
+    "leave": "Revenir à mon compte",
+    "push": "Les notifications de cet appareil restent associées à ton compte habituel."
+  },
   "caseFile": {
     "open": "Ouvrir le dossier de remboursement",
     "due": "Relances à faire",

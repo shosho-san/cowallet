@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { usePush } from '../../context/PushContext'
+import { testingAccount } from '../../session'
 import Section from './Section'
 import NotifRow from './NotifRow'
 
@@ -20,7 +21,7 @@ export default function NotifSettings({ notif, partnerName, toggleNotif }) {
             {permission === 'denied' && <p className="text-xs text-red-500 mt-1">{t('settings.notif_blocked')}</p>}
           </NotifRow>
         ) : (
-          <p className="text-sm text-slate-600">{t('settings.notif_unsupported')}</p>
+          <p className="text-sm text-slate-600">{t(testingAccount ? 'testAccount.push' : 'settings.notif_unsupported')}</p>
         )}
       </Section>
 
