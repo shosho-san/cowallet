@@ -208,10 +208,10 @@ def test_transfers_are_never_guessed_nor_copied(client, db):
     # Classer « Rembours dentiste » en Santé ne doit pas classer le remboursement d'une lampe
     token, g, (oct_,) = _setup(client, db)
     a = _tx(db, oct_, "a", "VIR M SAM DUPONT")
-    _tx(db, oct_, "b", "VIR M SAM DUPONT")
+    b = _tx(db, oct_, "b", "VIR M SAM DUPONT")
     r = client.patch(f"/api/bank/transactions/{a.id}", json={"category": "Santé"}, headers=headers(token))
     assert r.status_code == 200 and r.json()["also_categorized"] == 0
-    assert bank_sync.guess_category(bank_sync.category_index(db, g), "VIR M SAM DUPONT") is None
+    assert bank_sync.guess_classification(bank_sync.category_index(db, g), b) == (None, None)
     assert {t.saltedge_id: t.category for t in db.query(models.BankTransaction)} == {"a": "Santé", "b": None}
 
 
@@ -409,3 +409,69 @@ def test_complete_missing_paypal_from_receipt(client, db):
     assert response.status_code == 200
     options = client.get(f"/api/bank/months/{month.id}/transactions", headers=headers(token)).json()
     assert next(row for row in options if row["id"] == debit.id)["paypal_candidates"][0]["id"] == wallet.id
+
+
+def test_recurring_mandate_keeps_category_and_detail(client, db, monkeypatch):
+    token, group, (october, november) = _setup(client, db, ((2026, 10, "Oct"), (2026, 11, "Nov")))
+    conn = db.query(models.BankConnection).one()
+    conn.provider_name = "LCL"
+    account = db.query(models.BankAccount).one()
+    db.add(models.Category(group_id=group.id, name="Logement"))
+    db.add(models.BankAccount(connection_id=conn.id, saltedge_account_id="acc-2", name="Autre compte"))
+    db.commit()
+
+    def statement(ref, period):
+        return f"PRLV SEPA ASSUREUR {period} ICS.FR12ZZZ123456 .RUM.{ref}"
+
+    # Older bookings may have bank provenance but no stable account key yet.
+    old = _tx(db, october, "classified", statement("CONTRAT-A", "OCT"))
+    old.source_user_id, old.source_provider = conn.user_id, conn.provider_name
+    pending = _tx(db, november, "pending", statement("CONTRAT-A", "NOV"))
+    pending.source_account_key = account.profile_key
+    db.commit()
+    auth = headers(token)
+    fields = {"category": "Logement", "budget_detail": "Assurance habitation"}
+    response = client.patch(f"/api/bank/transactions/{old.id}", json=fields, headers=auth)
+    assert response.status_code == 200 and response.json()["also_categorized"] == 1
+    db.refresh(pending)
+    assert (pending.category, pending.budget_detail) == ("Logement", "Assurance habitation")
+
+    def bookings(uid, *args):
+        def debit(key, ref):
+            row = _eb(key, "PRELVT SEPA RECU D/O CONFRERE", 29, date="2026-11-10")
+            row["remittance_information"].append(statement(ref, "NOVEMBRE"))
+            return row
+        if uid == "acc-2":
+            return [debit("other-account", "CONTRAT-A")]
+        return [debit("renewal", "CONTRAT-A"), debit("other-contract", "CONTRAT-B")]
+
+    monkeypatch.setattr(enablebanking, "get_transactions", bookings)
+    report = bank_sync.auto_import(db, today=datetime.date(2026, 11, 12))
+    assert report[0]["auto_categorized"] == 1
+    rows = {tx.saltedge_id: tx for tx in db.query(models.BankTransaction)}
+    renewal = rows["renewal"]
+    assert (renewal.category, renewal.budget_detail) == ("Logement", "Assurance habitation")
+    assert rows["other-contract"].category is None and rows["other-account"].category is None
+
+    # Recover an already imported booking through the month action, without reimporting.
+    renewal.category = renewal.budget_detail = None
+    db.commit()
+    action = f"/api/bank/months/{november.id}/categorize"
+    assert client.post(action, headers=auth).json() == {"categorized": 1}
+    db.refresh(renewal)
+    assert (renewal.category, renewal.budget_detail) == ("Logement", "Assurance habitation")
+    assert client.post(action, headers=auth).json() == {"categorized": 0}
+
+
+def test_franprix_card_label_on_import_and_month_action(client, db, monkeypatch):
+    token, _, (month,) = _setup(client, db)
+    label = "CARTE 12345 CB FRANPRIX LE STADE 12/10/26 CBLM"
+    monkeypatch.setattr(enablebanking, "get_transactions", lambda *args: [_eb("new-card", label, 10)])
+    report = bank_sync.auto_import(db, today=datetime.date(2026, 10, 13))
+    assert report[0]["auto_categorized"] == 1
+    assert db.query(models.BankTransaction).filter_by(saltedge_id="new-card").one().category == "Alimentation"
+    pending = _tx(db, month, "pending-card", "CARTE 789 CB FRANPRIX LE STADE 10/10/26 CBLM")
+    _tx(db, month, "transfer", "VIR FRANPRIX LE STADE")
+    assert client.post(f"/api/bank/months/{month.id}/categorize", headers=headers(token)).json() == {"categorized": 1}
+    db.refresh(pending)
+    assert pending.category == "Alimentation"

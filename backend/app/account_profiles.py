@@ -67,10 +67,16 @@ def bank_display_names(db, members):
                                                     models.BankConnection.display_name.isnot(None)).all())
 
 
+def account_key(tx, identified):
+    sig = signature(tx.source_user_id, tx.source_provider, tx.account_name)
+    keys = identified.get(sig, set())
+    return tx.source_account_key or (next(iter(keys)) if len(keys) == 1 else legacy_key(sig))
+
+
 def display(tx, identified, prefs, assigned, members, bank_names, use_import_owner=True):
     sig = signature(tx.source_user_id, tx.source_provider, tx.account_name)
     keys = identified.get(sig, set())
-    key = tx.source_account_key or (next(iter(keys)) if len(keys) == 1 else legacy_key(sig))
+    key = account_key(tx, identified)
     pref = prefs.get(key) or (prefs.get(legacy_key(sig)) if len(keys) <= 1 else None)
     profile = pref.profile if pref else "auto"
     joint = profile == "joint" or (profile == "auto" and " ".join(sig[2].split()) in
