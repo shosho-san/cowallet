@@ -16,7 +16,7 @@ from .. import account_links, paypal_installments, spending
 from ..settlements import Ledger
 from ..database import get_db
 from .. import planned_payments, joint_forecast, recurring_import, mandate_notes, merchant_aliases, account_profiles, manual_matching, bpri_details, models, enablebanking, bank_sync, paypal_matching, transfer_matching
-from ..bank_categories import category_group, default_budget_detail, SUBCATEGORIES
+from ..bank_categories import category_group, SUBCATEGORIES
 from ..auth import get_current_user, get_current_group
 from ..limiter import client_ip
 
@@ -749,11 +749,11 @@ def categorize_month(month_id: int, db: Session = Depends(get_db), group: models
     pending = db.query(models.BankTransaction).filter_by(month_id=month_id, category=None)
     index = bank_sync.category_index(db, group)
     count = 0
-    for tx_id, description in pending.with_entities(models.BankTransaction.id, models.BankTransaction.description).all():
-        category = bank_sync.guess_category(index, description)
+    for tx in pending.all():
+        category, detail = bank_sync.guess_classification(index, tx)
         if category:
-            fields = {"category": category, "budget_detail": default_budget_detail(category, description)}
-            count += pending.filter_by(id=tx_id).update(fields, synchronize_session=False)
+            fields = {"category": category, "budget_detail": detail}
+            count += pending.filter_by(id=tx.id).update(fields, synchronize_session=False)
     db.commit()
     return {"categorized": count}
 
@@ -823,20 +823,21 @@ def categorize_transaction(
         tx.note = (body.note or "").strip() or None
     # Les autres transactions du même commerçant encore sans catégorie suivent (« EPICERIE CENTRE » une fois pour toutes)
     also = 0
-    key = bank_sync.merchant_key(tx.description)
     if "category" in sent:
         tx.category = body.category
         if body.category and body.category not in transfer_matching.CATEGORIES:
             tx.contribution_user_id = None
-    if "category" in sent and body.category and key:
+    if "category" in sent and body.category:
+        _, identified = account_profiles.catalog(db, group)
+        keys = set(bank_sync.category_keys(tx, identified))
         for other in db.query(models.BankTransaction).filter(
             models.BankTransaction.month_id.in_(group_month_ids),
             models.BankTransaction.category.is_(None),
             models.BankTransaction.id != tx.id,
         ).all():
-            if (not other.transfer_id and (other.amount < 0) == (tx.amount < 0)
-                    and bank_sync.merchant_key(other.description) == key):
+            if keys.intersection(bank_sync.category_keys(other, identified)):
                 other.category = body.category
+                other.budget_detail = tx.budget_detail
                 also += 1
     result = {"id": tx.id, "category": tx.category, "note": tx.note, "also_categorized": also}
     if "category" in sent and body.category in transfer_matching.CATEGORIES:

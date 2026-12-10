@@ -14,7 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from . import models, enablebanking, bpri_details, bank_categories, paypal_matching, transfer_matching
+from . import account_profiles, mandate_notes, models, enablebanking, bpri_details, bank_categories, paypal_matching, transfer_matching
 
 logger = logging.getLogger(__name__)
 
@@ -323,36 +323,55 @@ def merchant_group(description: str, is_card: bool = None, detail: str = None) -
     return key, desc, "other"
 
 
-def category_index(db: Session, group: models.Group) -> tuple:
-    """(libellé exact -> catégorie, commerçant -> catégorie), d'après les transactions déjà catégorisées
-    du groupe ; la plus récente l'emporte. Une catégorie supprimée depuis n'est plus proposée."""
-    exact, by_merchant = {}, {}
-    names = [c.name for c in db.query(models.Category).filter_by(group_id=group.id, archived=False).all()]
-    past = (
-        db.query(models.BankTransaction)
-        .join(models.Month)
-        .filter(models.Month.group_id == group.id, models.BankTransaction.category.in_(names))
-        .order_by(models.BankTransaction.date.desc())
-        .all()
-    )
-    for t in past:
-        exact.setdefault(t.description, t.category)
-        key = merchant_key(t.description)
-        if key:
-            by_merchant.setdefault(key, t.category)
-    return exact, by_merchant, set(names)
+def category_keys(tx, identified):
+    """Prefer a complete mandate on its account over any changing statement text."""
+    label = tx.description
+    if not (label or "").strip() or tx.transfer_id or is_generic(label) or is_transfer(label):
+        return ()
+    mandate = None if tx.paypal_id else mandate_notes.identity(tx)
+    if mandate:
+        details = tx.bank_details or {}
+        if any(is_generic(text) for text in (tx.detail, details.get("creditor.name"),
+                                             details.get("remittance_information")) if text):
+            return ()
+        return (("mandate", account_profiles.account_key(tx, identified), *mandate),)
+    # This bank heading is shared by unrelated creditors.
+    if paypal_matching.LCL_DIRECT_DEBIT.match(label.strip()):
+        return ()
+    direction = tx.amount < 0
+    merchant = merchant_key(label)
+    if not merchant:
+        return ()
+    return (("exact", direction, label), ("merchant", direction, merchant))
 
 
-def guess_category(index: tuple, description: str):
-    if is_generic(description) or is_transfer(description):
-        return None
-    exact, by_merchant, names = index
-    learned = exact.get(description) or by_merchant.get(merchant_key(description))
-    if learned:
-        return learned
-    rule = bank_categories.match_rule(bank_categories.normalized_label(description))
-    if rule:
-        return next((name for name in rule[1] if name in names), None)
+def category_index(db: Session, group: models.Group):
+    names = {c.name for c in db.query(models.Category).filter_by(group_id=group.id, archived=False)}
+    _, identified = account_profiles.catalog(db, group)
+    learned = {}
+    past = (db.query(models.BankTransaction).join(models.Month)
+            .filter(models.Month.group_id == group.id, models.BankTransaction.category.in_(names))
+            .order_by(models.BankTransaction.date.desc(), models.BankTransaction.id.desc()))
+    for tx in past:
+        detail = tx.budget_detail if tx.budget_detail in bank_categories.SUBCATEGORIES.get(tx.category, ()) else None
+        for key in category_keys(tx, identified):
+            learned.setdefault(key, (tx.category, detail))
+    return learned, names, identified
+
+
+def guess_classification(index, tx):
+    learned, names, identified = index
+    keys = category_keys(tx, identified)
+    for key in keys:
+        if key in learned:
+            category, detail = learned[key]
+            return category, detail or bank_categories.default_budget_detail(category, tx.description)
+    if keys:
+        rule = bank_categories.match_rule(bank_categories.normalized_label(tx.description))
+        if rule:
+            category = next((name for name in rule[1] if name in names), None)
+            return category, bank_categories.default_budget_detail(category, tx.description)
+    return None, None
 
 
 def add_transactions(db: Session, group: models.Group, month: models.Month, items: list, connection=None) -> dict:
@@ -380,7 +399,6 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
         if db.query(models.BankTransaction.id).filter_by(transfer_id=tx["saltedge_id"]).first():
             skipped += 1
             continue
-        cat = guess_category(index, tx["description"])
         values = dict(
             month_id=month.id,
             saltedge_id=tx["saltedge_id"],
@@ -393,8 +411,6 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
             detail=tx.get("detail"),
             card_last4=tx.get("card_last4"),
             purchase_date=tx.get("purchase_date"),
-            category=cat,
-            budget_detail=bank_categories.default_budget_detail(cat, tx["description"]),
         )
         table = models.BankTransaction.__table__
         # Keep both import identifiers valid after the wallet row is folded into the bank debit.
@@ -488,11 +504,13 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
                 skipped += 1
                 continue
         values.update(provenance)
+        category, detail = guess_classification(index, models.BankTransaction(**values))
+        values.update(category=category, budget_detail=detail)
         outcome = db.execute(insert(models.BankTransaction).values(**values).on_conflict_do_nothing(
             index_elements=["saltedge_id"]))
         if outcome.rowcount:
             imported += 1
-            auto_categorized += bool(cat)
+            auto_categorized += bool(category)
         else:
             skipped += 1
     if connection and items:

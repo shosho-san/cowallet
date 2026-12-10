@@ -5,9 +5,8 @@ from fastapi import HTTPException
 from sqlalchemy.dialects.sqlite import insert
 
 from . import mandate_notes, models
-from .bank_categories import INTERMEDIARY, TRANSFER, statement_text
+from .bank_categories import CARD_PREFIX, INTERMEDIARY, TRANSFER, statement_text
 
-_CARD = re.compile(r"^(?:CARTE\s+\d+\s+)?CB\s+")
 _DATE = re.compile(r"\s+\d{2}/\d{2}(?:/\d{2,4})?\s*$")
 
 
@@ -43,7 +42,7 @@ def identity(tx):
     raw = statement_text(tx.description)
     if not raw or tx.transfer_id or TRANSFER.match(raw) or raw.startswith(("RETRAIT", "CB RETRAIT")):
         return None
-    if not tx.is_card and not _CARD.match(raw):
+    if not tx.is_card and not CARD_PREFIX.match(raw):
         mandate = mandate_notes.identity(tx)
         if mandate:
             return "sepa:" + mandate[0]
@@ -52,7 +51,7 @@ def identity(tx):
                 or not re.fullmatch(r"[A-ZÀ-ÖØ-Þ0-9][A-ZÀ-ÖØ-Þ0-9 &'’.\-]*", raw)
                 or re.match(r"^(?:PRLV|PRELVT|PR[ÉE]L[ÈE]VEMENT|SEPA|CARTE|PAYMENT|VIREMENT)\b", raw)):
             return None
-    name = _CARD.sub("", raw).removeprefix("CRV*").strip()
+    name = CARD_PREFIX.sub("", raw).removeprefix("CRV*").strip()
     name = _DATE.sub("", re.split(r"\s+CBLM\b", name, maxsplit=1)[0]).strip()
     if not name or INTERMEDIARY.match(name) or name.startswith("RETRAIT") or not any(c.isalpha() for c in name):
         return None

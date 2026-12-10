@@ -70,6 +70,7 @@ RULES = (
     (r"COTISATION MENSUELLE CARTE", ("Bank fees",)),
     (r"RETRAIT DU", ("Cash withdrawal",)),
 )
+CARD_PREFIX = re.compile(r"^(?:CARTE\s+\d+\s+)?CB\s+")
 TRANSFER = re.compile(r"^VIR(?:EMENT)?\b")
 INTERMEDIARY = re.compile(r"^(PAYPAL|SWILE|SUMUP)\b")
 
@@ -81,7 +82,7 @@ def statement_text(text):
 def normalized_label(description):
     value = unicodedata.normalize("NFD", description or "")
     value = "".join(c for c in value if not unicodedata.combining(c)).upper().strip()
-    value = re.sub(r"^(?:CB\s+)?(?:CRV\*\s*)?", "", value)
+    value = CARD_PREFIX.sub("", value).removeprefix("CRV*").lstrip()
     value = re.sub(r"^PRLV SEPA\s+", "", value)
     return re.sub(r"\s+\d{2}/\d{2}(?:/\d{2,4})?$", "", value).strip()
 
