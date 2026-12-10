@@ -517,7 +517,7 @@ async def spa_handler(full_path: str):
                 headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             return FileResponse(str(candidate), headers=headers)
         import re
-        if not re.fullmatch(r"(?:|setup|login|register|group-setup|invite/[^/]+|months(?:/[^/]+)?|history|search|budget|settings(?:/[^/]+)?|bank/callback|bank/import/[^/]+)/?", full_path):
+        if not re.fullmatch(r"(?:|home|operations|together|setup|login|register|group-setup|invite/[^/]+|months(?:/[^/]+)?|history|search|budget|settings(?:/[^/]+)?|bank/callback|bank/import/[^/]+)/?", full_path):
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         return FileResponse(str(_FRONTEND_DIST / "index.html"))
     return {"detail": "Frontend not available"}

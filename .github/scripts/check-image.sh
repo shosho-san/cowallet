@@ -36,7 +36,11 @@ docker exec --user 1000:1000 "$name" python -c '
 from pathlib import Path
 import shutil
 import sqlite3
+from urllib.request import urlopen
 from webauthn import generate_registration_options
+for path in ("/home", "/operations", "/together", "/settings/me"):
+    with urlopen(f"http://127.0.0.1:8000{path}", timeout=5) as response:
+        assert response.headers.get_content_type() == "text/html", path
 for tool in ("mount", "nsenter", "infocmp"):
     assert shutil.which(tool) is None, f"Unexpected runtime executable: {tool}"
     for directory in ("/bin", "/usr/bin"):
