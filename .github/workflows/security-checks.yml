@@ -129,6 +129,35 @@ jobs:
             echo 'docs_only=true' >> "$GITHUB_OUTPUT"
           fi
       - run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --redact
+  required:
+    name: Cowallet CI
+    needs: [secrets, backend, image, codeql]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify required results
+        env:
+          SECRETS: ${{ needs.secrets.result }}
+          DOCS_ONLY: ${{ needs.secrets.outputs.docs_only }}
+          BACKEND: ${{ needs.backend.result }}
+          IMAGE: ${{ needs.image.result }}
+          CODEQL: ${{ needs.codeql.result }}
+        run: |
+          if [[ "$SECRETS" != success ]]; then
+            echo "::error::Secret scanning must succeed on every PR."
+            exit 1
+          fi
+
+          expected=success
+          if [[ "$DOCS_ONLY" == true ]]; then
+            expected=skipped
+          fi
+
+          if [[ "$BACKEND" != "$expected" || "$IMAGE" != "$expected" || "$CODEQL" != "$expected" ]]; then
+            echo "::error::Expected $expected for backend, image and CodeQL. Got $BACKEND, $IMAGE and $CODEQL."
+            exit 1
+          fi
   publish:
     needs: [backend, image, codeql, secrets]
     if: >-
