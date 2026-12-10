@@ -12,6 +12,8 @@ permissions:
   contents: read
 jobs:
   backend:
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -27,6 +29,8 @@ jobs:
       - run: pip install pip-audit
       - run: pip-audit -r requirements-dev.txt
   image:
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     env:
       TRIVY_IMAGE: aquasec/trivy:0.77.0
@@ -91,6 +95,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   codeql:
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -106,11 +112,52 @@ jobs:
       - uses: github/codeql-action/analyze@v4
   secrets:
     runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Identify documentation-only PRs
+        id: scope
+        if: github.event_name == 'pull_request'
+        run: |
+          # GitHub checks out the PR's test merge. Its first parent is the base.
+          if git diff --quiet --no-renames --ignore-submodules=none HEAD^1 HEAD -- . \
+            ':(top,exclude,literal)README.md' ':(top,exclude,literal)CONDITIONS.md' \
+            ':(top,exclude,glob)docs/**/*.md' ':(top,exclude,glob)docs/**/*.png'; then
+            echo 'docs_only=true' >> "$GITHUB_OUTPUT"
+          fi
       - run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --redact
+  required:
+    name: Cowallet CI
+    needs: [secrets, backend, image, codeql]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify required results
+        env:
+          SECRETS: ${{ needs.secrets.result }}
+          DOCS_ONLY: ${{ needs.secrets.outputs.docs_only }}
+          BACKEND: ${{ needs.backend.result }}
+          IMAGE: ${{ needs.image.result }}
+          CODEQL: ${{ needs.codeql.result }}
+        run: |
+          if [[ "$SECRETS" != success ]]; then
+            echo "::error::Secret scanning must succeed on every PR."
+            exit 1
+          fi
+
+          expected=success
+          if [[ "$DOCS_ONLY" == true ]]; then
+            expected=skipped
+          fi
+
+          if [[ "$BACKEND" != "$expected" || "$IMAGE" != "$expected" || "$CODEQL" != "$expected" ]]; then
+            echo "::error::Expected $expected for backend, image and CodeQL. Got $BACKEND, $IMAGE and $CODEQL."
+            exit 1
+          fi
   publish:
     needs: [backend, image, codeql, secrets]
     if: >-
