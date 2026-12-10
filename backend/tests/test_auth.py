@@ -39,9 +39,10 @@ def test_protected_route_without_token(client):
 
 
 def test_account_testing_uses_only_the_current_partner(client, monkeypatch):
-    first = headers(register(client, "camille"))
+    first_token = register(client, "camille")
+    first = headers(first_token)
     second = headers(register(client, "lou"))
-    group = create_group(client, first)
+    group = create_group(client, first_token)
     joined = client.post("/api/groups/join", headers=second, json={"invite_code": group["invite_code"]})
     assert joined.status_code == 200
     target_id = joined.json()["user2_id"]
