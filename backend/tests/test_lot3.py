@@ -475,3 +475,35 @@ def test_franprix_card_label_on_import_and_month_action(client, db, monkeypatch)
     assert client.post(f"/api/bank/months/{month.id}/categorize", headers=headers(token)).json() == {"categorized": 1}
     db.refresh(pending)
     assert pending.category == "Alimentation"
+
+
+def test_morning_import_preserves_card_category_across_statement_formats(client, db, monkeypatch):
+    token, group, _ = _setup(client, db)
+    db.add(models.Category(group_id=group.id, name="Shopping"))
+    db.commit()
+    previous = _eb("original", "CARTE 12345 CB BOUTIQUE DEMO 05/10/26 CBLM", 18)
+    statement = [previous]
+    monkeypatch.setattr(enablebanking, "get_transactions", lambda *args: statement)
+    today = datetime.date(2026, 10, 20)
+    bank_sync.auto_import(db, today=today)
+    original = db.query(models.BankTransaction).one()
+    original_id = original.id
+    auth = headers(token)
+    url = f"/api/bank/transactions/{original_id}"
+    assert client.patch(url, json={"category": "Alimentation"}, headers=auth).status_code == 200
+
+    statement.extend([
+        _eb("repeat", "CARTE 789 CB BOUTIQUE DEMO 12/10/26 CBLM", 9),
+        _eb("different", "CARTE 12345 CB AUTRE BOUTIQUE 12/10/26 CBLM", 18),
+    ])
+    report = bank_sync.auto_import(db, today=today)[0]
+    assert (report["imported"], report["skipped"], report["auto_categorized"]) == (2, 1, 1)
+    # A deliberate override on one booking survives another read of the same bank IDs.
+    assert client.patch(url, json={"category": "Shopping"}, headers=auth).status_code == 200
+    report = bank_sync.auto_import(db, today=today)[0]
+    assert (report["imported"], report["skipped"]) == (0, 3)
+    db.expire_all()
+    rows = {tx.saltedge_id: tx for tx in db.query(models.BankTransaction)}
+    assert (rows["original"].id, rows["original"].category) == (original_id, "Shopping")
+    assert rows["repeat"].category == "Alimentation"
+    assert rows["different"].category is None

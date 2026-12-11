@@ -5,9 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy.dialects.sqlite import insert
 
 from . import mandate_notes, models
-from .bank_categories import CARD_PREFIX, INTERMEDIARY, TRANSFER, statement_text
-
-_DATE = re.compile(r"\s+\d{2}/\d{2}(?:/\d{2,4})?\s*$")
+from .bank_categories import CARD_PREFIX, INTERMEDIARY, TRANSFER, card_merchant_name, statement_text
 
 
 def paypal_payee(tx):
@@ -51,8 +49,7 @@ def identity(tx):
                 or not re.fullmatch(r"[A-ZÀ-ÖØ-Þ0-9][A-ZÀ-ÖØ-Þ0-9 &'’.\-]*", raw)
                 or re.match(r"^(?:PRLV|PRELVT|PR[ÉE]L[ÈE]VEMENT|SEPA|CARTE|PAYMENT|VIREMENT)\b", raw)):
             return None
-    name = CARD_PREFIX.sub("", raw).removeprefix("CRV*").strip()
-    name = _DATE.sub("", re.split(r"\s+CBLM\b", name, maxsplit=1)[0]).strip()
+    name = card_merchant_name(raw)
     if not name or INTERMEDIARY.match(name) or name.startswith("RETRAIT") or not any(c.isalpha() for c in name):
         return None
     return name
