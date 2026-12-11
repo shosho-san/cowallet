@@ -10,11 +10,12 @@ import unicodedata
 import time
 from collections import Counter
 
+from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from . import account_profiles, mandate_notes, models, enablebanking, bpri_details, bank_categories, paypal_matching, transfer_matching
+from . import card_reimports, account_profiles, mandate_notes, models, enablebanking, bpri_details, bank_categories, paypal_matching, transfer_matching
 
 logger = logging.getLogger(__name__)
 
@@ -377,7 +378,8 @@ def guess_classification(index, tx):
 def add_transactions(db: Session, group: models.Group, month: models.Month, items: list, connection=None) -> dict:
     """Enregistre des transactions dans un mois, sans doublon, avec la catégorie devinée.
     items : dicts avec saltedge_id, date, description, amount, account_name, is_card, is_debit."""
-    if connection and any(not item.get("is_debit", True) for item in items):
+    lcl = connection and re.search(r"\b(?:LCL|Cr[eé]dit Lyonnais)\b", connection.provider_name or "", re.I)
+    if connection and items and (lcl or any(not item.get("is_debit", True) for item in items)):
         # Obtain the SQLite write lock before reading aliases or asking the user to confirm a match.
         db.query(models.Group).filter_by(id=group.id).update(
             {models.Group.id: models.Group.id}, synchronize_session=False)
@@ -396,6 +398,9 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
     imported = auto_categorized = 0
     skipped = skipped_sources
     for tx in items:
+        if tx["saltedge_id"] in source_ids:
+            skipped += 1
+            continue
         if db.query(models.BankTransaction.id).filter_by(transfer_id=tx["saltedge_id"]).first():
             skipped += 1
             continue
@@ -504,6 +509,26 @@ def add_transactions(db: Session, group: models.Group, month: models.Month, item
                 skipped += 1
                 continue
         values.update(provenance)
+        choice = tx.get("match_card_id")
+        if lcl and choice != 0:
+            options = card_reimports.candidates(db, values)
+            if options and choice is None:
+                review.append({"id": key, "kind": "card", "options": [
+                    {"id": row.id, "account": row.account_name, "description": row.description,
+                     "category": row.category} for row in options]})
+                continue
+            if choice is not None:
+                keeper = next((row for row in options if row.id == choice), None)
+                if keeper is None:
+                    # An idempotent retry may arrive after a separate import.
+                    if db.query(models.BankTransaction.id).filter_by(saltedge_id=key).first():
+                        skipped += 1
+                        continue
+                    raise HTTPException(409, "Card match no longer available")
+                db.add(models.ManualSource(transaction_id=keeper.id, import_id=key, original=values.copy()))
+                source_ids.add(key)
+                skipped += 1
+                continue
         category, detail = guess_classification(index, models.BankTransaction(**values))
         values.update(category=category, budget_detail=detail)
         outcome = db.execute(insert(models.BankTransaction).values(**values).on_conflict_do_nothing(
@@ -555,7 +580,8 @@ def auto_import(db: Session, today: datetime.date = None, only: set = None) -> l
         for ym, month in sorted(months.items(), reverse=True):
             items = [{**t, "saltedge_id": t["id"]} for t in txs if t["date"][:7] == ym]
             res = add_transactions(db, group, month, items, conn)
-            logger.info("Import automatique, %s : %s", month.label, res)
-            report.append({"connection_id": conn.id, "group_id": group.id, "month_id": month.id,
+            logger.info("Import automatique, %s : %d nouvelles, %d à vérifier",
+                        month.label, res["imported"], len(res.get("review", [])))
+            report.append({"connection_id": conn.id, "user_id": conn.user_id, "group_id": group.id, "month_id": month.id,
                            "month": month.label, **res})
     return report

@@ -63,3 +63,31 @@ it('demande la banque à importer avant de lire les opérations', async () => {
   fireEvent.click(paypal)
   await waitFor(() => expect(api.getBankTransactions).toHaveBeenCalledWith('2026-12-01', '2026-12-31', 7))
 })
+
+it('permet de conserver une fiche quand une carte revient sous une autre référence', async () => {
+  api.getMonth.mockResolvedValue({ year: 2026, month: 12 })
+  api.getBankStatus.mockResolvedValue({ connections: [{ id: 1, provider_name: 'LCL' }] })
+  api.getMonthTransactions.mockResolvedValue([])
+  api.getBankTransactions.mockResolvedValue([
+    { id: 'new-id', description: 'CB CAFE DEMO', date: '2026-12-07', amount: 12, is_debit: true },
+  ])
+  api.importTransactions.mockResolvedValueOnce({ review: [{ id: 'new-id', kind: 'card',
+    options: [{ id: 9, account: 'Compte perso', category: 'Restaurants', description: 'CAFE DEMO' }] }] })
+    .mockResolvedValueOnce({ imported: 0 })
+  render(<MemoryRouter initialEntries={['/bank/import/1']}>
+    <Routes>
+      <Route path="/bank/import/:monthId" element={<BankImportPage />} />
+      <Route path="/months/:id" element={<div>Mois</div>} />
+    </Routes>
+  </MemoryRouter>)
+  fireEvent.click(await screen.findByRole('checkbox', { name: /CAFE DEMO/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Importer 1 transaction' }))
+  const select = await screen.findByRole('combobox')
+  expect(screen.getByRole('button', { name: 'Confirmer les choix' })).toBeDisabled()
+  fireEvent.change(select, { target: { value: '9' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmer les choix' }))
+  await screen.findByText('Mois')
+  expect(api.importTransactions).toHaveBeenLastCalledWith(expect.objectContaining({
+    transactions: [expect.objectContaining({ saltedge_id: 'new-id', match_card_id: 9 })],
+  }))
+})

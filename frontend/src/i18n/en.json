@@ -952,12 +952,12 @@
     "error_no_accounts": "The bank authorised access without sharing any account, so nothing could be imported. Try again; if it shows a list of accounts, tick your joint account. Your previous connection is kept."
   },
   "bank_import": {
-    "review_credits": "Review incoming transfers",
-    "review_hint": "The other transactions have been processed. Choose a matching transfer or import each pending credit separately.",
-    "choose_credit": "Choose a transfer",
-    "separate_credit": "Import as a separate credit",
+    "review_credits": "Review transactions",
+    "review_hint": "Choose the booking to keep for a duplicate or the matching transfer for a credit. Import a different payment separately.",
+    "choose_credit": "Choose a booking",
+    "separate_credit": "Import as a separate transaction",
     "confirm_credits": "Confirm choices",
-    "review_later": "Leave these credits for later",
+    "review_later": "Review later",
     "choose_bank": "Choose a bank to import",
     "title": "Import transactions",
     "debits_only": "Debits only",
