@@ -1,0 +1,45 @@
+name: Rescan published Docker image
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_IMAGE: aquasec/trivy:0.77.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pull the published image and record its digest
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$image:latest"
+          ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image:latest")
+          mkdir -p "$RUNNER_TEMP/reports"
+          echo "$ref" > "$RUNNER_TEMP/reports/image.txt"
+          echo "Scanning $ref" >> "$GITHUB_STEP_SUMMARY"
+          image_id=$(docker image inspect --format '{{.Id}}' "$ref")
+          docker image save -o "$RUNNER_TEMP/published.tar" "$image_id"
+      - name: Scan with the current Trivy database
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/published.tar:/image.tar:ro" \
+            -v "$RUNNER_TEMP/reports:/reports" "$TRIVY_IMAGE" image --input /image.tar \
+            --list-all-pkgs --format json --output /reports/trivy.json
+      - name: Save scan evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-trivy
+          path: ${{ runner.temp }}/reports/
+          if-no-files-found: error
+      - name: Apply the release policy
+        run: python3 .github/scripts/trivy-release-policy.py "$RUNNER_TEMP/reports/trivy.json"

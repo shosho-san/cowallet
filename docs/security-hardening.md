@@ -4,7 +4,7 @@ Before deployment, back up SQLite consistently (stop the container or use SQLite
 
 Before upgrading Cortex, back up SQLite and check that the service account can read and write the mounted data directory, database, journal, WAL and SHM files. The entrypoint runs the server with the configured numeric IDs (default 1000:1000) and reports permission failures. It leaves host ownership management to the NAS administrator. Verify the running server IDs with `docker compose exec cowallet sh -c 'grep -E "^(Uid|Gid):" /proc/1/status'`.
 
-Security checks compare Bookworm and Trixie on the PR using a single Trivy vulnerability database download. Each trivy artifact shows its distribution and HIGH/CRITICAL counts in its name, and contains the manifest digest, a JSON report, and a CycloneDX SBOM. The publish workflow promotes the scanned Trixie digest after all required jobs succeed. HIGH and CRITICAL findings on the release image generate a GitHub Actions warning. A successful scan, report upload and smoke test are required for publication.
+Security checks compare Bookworm and Trixie on the PR using a single Trivy vulnerability database download. Each trivy artifact shows its distribution and HIGH/CRITICAL counts in its name, and contains the manifest digest, a JSON report, and a CycloneDX SBOM. The publish workflow promotes the scanned Trixie digest after all required jobs succeed. Any CRITICAL vulnerability or secret finding, or a HIGH vulnerability with a nonempty Trivy FixedVersion, fails the release check. Other HIGH findings remain visible in the report. The weekly read-only rescan resolves the published latest image to its digest and applies the same policy with updated vulnerability data. Its report is available in the Rescan published Docker image workflow.
 
 Remaining work includes refresh token rotation, per-device revocation, migration away from localStorage, and cross-group authorization tests.
 
@@ -22,4 +22,6 @@ The [scan on PR #2](https://github.com/shosho-san/cowallet/actions/runs/46966255
 | acl | 1 | CVE-2026-54369 | libacl1 is installed. Assess indirect uses of the affected file ACL operations until a patched package is available. |
 | perl | 1 | CVE-2026-9538 | perl-base was present. The affected Archive::Tar module was absent from the Debian file inventory. |
 
-The file inventory describes the scanned release candidate. The CI smoke test now checks the three excluded executables on each built image. Trivy continues to inspect every installed package. Record any future vendor fix against the exact package version and repeat the scan before release.
+The [10 December release scan](https://github.com/shosho-san/cowallet/actions/runs/48596049871) recorded 47 HIGH findings across 11 CVEs and zero CRITICAL findings. The three OpenSSL packages included the Debian update 3.5.10-1~deb13u1. The runtime smoke test checks the three excluded executables and the absence of systemd-homed and Archive/Tar.pm under /usr and /opt.
+
+For libacl1, the entrypoint drops privileges with gosu before testing access to /data and starting Uvicorn. Its privileged steps read numeric IDs and validate configuration. The script calls no ACL management utilities. This source review covers the default startup path; indirect library use and NAS-specific overrides remain unverified.
