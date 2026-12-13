@@ -23,7 +23,6 @@ def main(path):
                 fixable_high += severity == "HIGH"
         for secret in result.get("Secrets", []):
             if secret["Severity"] == "CRITICAL":
-                print(f"CRITICAL secret finding: {secret['RuleID']}")
                 critical += 1
 
     print(f"Release policy: {critical} CRITICAL and {fixable_high} fixable HIGH findings.")
