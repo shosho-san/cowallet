@@ -45,6 +45,9 @@ for tool in ("mount", "nsenter", "infocmp"):
     assert shutil.which(tool) is None, f"Unexpected runtime executable: {tool}"
     for directory in ("/bin", "/usr/bin"):
         assert not (Path(directory) / tool).exists(), (directory, tool)
+for root in (Path("/usr"), Path("/opt")):
+    for component in ("systemd-homed", "Archive/Tar.pm"):
+        assert not any(root.rglob(component)), f"Unexpected runtime component: {component}"
 status = Path("/proc/1/status").read_text().splitlines()
 for field in ("Uid:", "Gid:"):
     assert next(line for line in status if line.startswith(field)).split()[1:] == ["1000"] * 4

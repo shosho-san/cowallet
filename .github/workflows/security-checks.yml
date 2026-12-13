@@ -72,15 +72,9 @@ jobs:
           name: trivy-bookworm-${{ steps.comparison_image.outputs.high || 'unknown' }}-HIGH-${{ steps.comparison_image.outputs.critical || 'unknown' }}-CRITICAL
           path: ${{ runner.temp }}/reports/bookworm/
           if-no-files-found: error
-      - name: Report HIGH and CRITICAL findings on the release image
+      - name: Apply the release policy to Trixie
         if: ${{ !cancelled() && steps.release_image.outcome == 'success' }}
-        env:
-          HIGH: ${{ steps.release_image.outputs.high }}
-          CRITICAL: ${{ steps.release_image.outputs.critical }}
-        run: |
-          if [[ "$HIGH" != 0 || "$CRITICAL" != 0 ]]; then
-            echo "::warning::Release image has $HIGH HIGH and $CRITICAL CRITICAL Trivy findings. See the Trixie scan report."
-          fi
+        run: python3 .github/scripts/trivy-release-policy.py "$RUNNER_TEMP/reports/trixie/trivy.json"
       - name: Save the approved release image
         if: >-
           success() && github.event_name != 'pull_request' &&
