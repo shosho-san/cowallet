@@ -93,12 +93,14 @@ def send_bank_expiry_reminders():
 
 
 NOTIF_IMPORT = {
-    "en": {"one": "1 new transaction", "many": "{n} new transactions",
+    "en": {"card_review": "Possible duplicate card payments", "card_hint": "Open the bank import to review the matching payments.",
+           "one": "1 new transaction", "many": "{n} new transactions",
            "todo": "{label} · {k} to categorise", "done": "{label} · all categorised",
            "error": "This morning's bank import failed",
            "error_limit": "Your bank limits how often it can be read: next try tomorrow morning.",
            "error_other": "Check your bank access in Settings."},
-    "fr": {"one": "1 nouvelle transaction", "many": "{n} nouvelles transactions",
+    "fr": {"card_review": "Paiements carte en double ?", "card_hint": "Vérifie les achats proposés dans l’import bancaire.",
+           "one": "1 nouvelle transaction", "many": "{n} nouvelles transactions",
            "todo": "{label} · {k} à catégoriser", "done": "{label} · toutes catégorisées",
            "error": "L'import bancaire de ce matin a échoué",
            "error_limit": "La banque limite le nombre de lectures : nouvel essai demain matin.",
@@ -129,6 +131,9 @@ def notify_import_results(db, report: list):
             send_notification(db, user_id, title=title, body=body, url=url, kind="bank")
 
     for r in report:
+        if any(item.get("kind") == "card" for item in r.get("review", ())):
+            send_notification(db, r["user_id"], title=txt["card_review"], body=txt["card_hint"],
+                              url=f"/bank/import/{r['month_id']}", kind="bank")
         key = f"bank_import_failing:{r['connection_id']}"
         flag = db.get(models.AppConfig, key)
         if "error" not in r:

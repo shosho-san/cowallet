@@ -111,7 +111,8 @@ export default function BankImportPage() {
         month_id: parseInt(monthId),
         connection_id: connectionId || banks[0]?.id,
         transactions: batch.map(tx => ({
-          match_transfer_id: review ? choices[tx.id] : undefined,
+          ...(review?.find(item => item.id === tx.id)?.kind === 'card'
+            ? { match_card_id: choices[tx.id] } : { match_transfer_id: review ? choices[tx.id] : undefined }),
           saltedge_id:  tx.id,
           currency:     tx.currency,
           date:         tx.date,
@@ -191,7 +192,8 @@ export default function BankImportPage() {
             onChange={event => setChoices({ ...choices, [item.id]: Number(event.target.value) })}>
             <option value="" disabled>{t('bank_import.choose_credit')}</option>
             {item.options.map(option => <option key={option.id} value={option.id}>
-              {option.account} → {tx.account_name} · {option.description} (#{option.id})
+              {item.kind === 'card' ? [option.account, option.category].filter(Boolean).join(' · ')
+                : `${option.account} → ${tx.account_name}`} · {option.description} (#{option.id})
             </option>)}
             <option value="0">{t('bank_import.separate_credit')}</option>
           </select>

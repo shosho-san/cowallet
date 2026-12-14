@@ -73,6 +73,7 @@ def _check_return_to(return_to: str, request: Request) -> str:
 
 class TransactionImportItem(BaseModel):
     account_id: Optional[int] = None
+    match_card_id: Optional[Annotated[int, Field(ge=0)]] = None
     match_transfer_id: Optional[Annotated[int, Field(ge=0)]] = None
     currency: Optional[Annotated[str, Field(min_length=3, max_length=3)]] = None
     saltedge_id:  Annotated[str, Field(min_length=1, max_length=200)]
