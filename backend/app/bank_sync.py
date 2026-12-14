@@ -287,12 +287,14 @@ def merchant_key(description: str, raw: bool = False) -> str:
         return s
     if is_generic(description) or is_transfer(description):
         return ""
-    label = bank_categories.normalized_label(s)
+    card = bool(bank_categories.CARD_PREFIX.match(s.lstrip())) or s.lstrip().startswith("CRV*")
+    label = (bank_categories.card_merchant_name(bank_categories.statement_text(s)) if card
+             else bank_categories.normalized_label(s))
     rule = bank_categories.match_rule(label)
     if rule:
         # Une boucherie identifiée par son activité peut être un commerce différent.
         return label if rule[0] == "BOUCHERIE" else rule[0]
-    if s.startswith(("CB ", "CRV*")):
+    if card:
         return label
     if s.startswith("PRLV SEPA "):
         s = s[len("PRLV SEPA "):]

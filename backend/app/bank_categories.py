@@ -79,6 +79,12 @@ def statement_text(text):
     return " ".join(unicodedata.normalize("NFKC", str(text or "")).upper().split())
 
 
+def card_merchant_name(label):
+    name = CARD_PREFIX.sub("", label).removeprefix("CRV*").strip()
+    name = re.split(r"\s+CBLM\b", name, maxsplit=1)[0].strip()
+    return re.sub(r"\s+\d{2}/\d{2}(?:/\d{2,4})?$", "", name).strip()
+
+
 def normalized_label(description):
     value = unicodedata.normalize("NFD", description or "")
     value = "".join(c for c in value if not unicodedata.combining(c)).upper().strip()
